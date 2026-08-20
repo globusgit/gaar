@@ -181,7 +181,7 @@ export default function CreateWorkOrderPage() {
   };
 
   return (
-    <div className="space-y-6 px-0 md:px-4 lg:px-8">
+    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
       <PageHeader title="Create Work Order" />
 
       <div className="bg-white rounded-lg border p-6">

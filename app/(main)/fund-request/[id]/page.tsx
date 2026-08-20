@@ -381,7 +381,7 @@ export default function EditFR() {
   };
 
   return (
-    <div className="space-y-4 px-0 md:px-4 lg:px-8">
+    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
       <PageHeader title="Edit Fund Request" />
 
       {message && (

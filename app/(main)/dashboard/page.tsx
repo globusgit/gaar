@@ -601,7 +601,7 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 space-y-4 px-0 md:px-4 lg:px-8">
+    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
       {/* Header */}
       <PageHeader title="Dashboard" />
       <div className="mb-8"></div>

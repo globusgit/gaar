@@ -6,8 +6,6 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 
 import { useSession } from "next-auth/react";
 
-import PageHeader from "@/app/_components/PageHeader";
-
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -16,6 +14,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import { Pencil } from "lucide-react";
@@ -137,7 +140,16 @@ export default function FundRequestList() {
       key: "description",
       label: "Description",
       render: (value) => (
-        <span className="truncate max-w-[200px] block">{value}</span>
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild>
+            <span className="truncate max-w-[200px] block cursor-default">
+              {value}
+            </span>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+            {value || "-"}
+          </HoverCardContent>
+        </HoverCard>
       ),
     },
     {
@@ -167,11 +179,46 @@ export default function FundRequestList() {
   ];
 
   return (
-    <div className="space-y-4 *:px-0 md:px-4 lg:px-8">
-      <div className="flex items-center justify-between">
-        <PageHeader title="Fund Requests" />
-        {isAdmin && (
-          <Select value={scope} onValueChange={(value) => { setScope(value as "all" | "mine"); setPage(1); }}>
+    <DataTable
+      data={data}
+      loading={isLoading}
+      columns={columns}
+      page={page}
+      totalPages={totalPages}
+      totalRecords={totalRecords}
+      onPageChange={setPage}
+      limit={limit}
+      onLimitChange={setLimit}
+      searchValue={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Search..."
+      onCreate={() => router.push("/fund-request/create")}
+      createLabel="FR"
+      onExport={handleExport}
+      sortField={sortField}
+      sortOrder={sortOrder}
+      onSort={handleSort}
+      renderActions={(row) => (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-orange-500 hover:text-orange-700"
+          onClick={() => router.push(`/fund-request/${row._id}`)}
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+      )}
+      emptyMessage="No Data Found"
+      title="Fund Requests"
+      filterSlot={
+        isAdmin ? (
+          <Select
+            value={scope}
+            onValueChange={(value) => {
+              setScope(value as "all" | "mine");
+              setPage(1);
+            }}
+          >
             <SelectTrigger className="w-[180px]">
               <SelectValue placeholder="Select scope" />
             </SelectTrigger>
@@ -180,41 +227,8 @@ export default function FundRequestList() {
               <SelectItem value="mine">My Fund Requests</SelectItem>
             </SelectContent>
           </Select>
-        )}
-      </div>
-
-      <DataTable
-        data={data}
-        loading={isLoading}
-        columns={columns}
-        page={page}
-        totalPages={totalPages}
-        totalRecords={totalRecords}
-        onPageChange={setPage}
-        limit={limit}
-        onLimitChange={setLimit}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search..."
-        onCreate={() => router.push("/fund-request/create")}
-        createLabel="FR"
-        onExport={handleExport}
-        sortField={sortField}
-        sortOrder={sortOrder}
-        onSort={handleSort}
-        renderActions={(row) => (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-orange-500 hover:text-orange-700"
-            onClick={() => router.push(`/fund-request/${row._id}`)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-        )}
-        emptyMessage="No Data Found"
-        title=""
-      />
-    </div>
+        ) : null
+      }
+    />
   );
 }

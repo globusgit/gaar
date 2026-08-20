@@ -226,7 +226,7 @@ export default function PaymentForm({ id }: { id?: string }) {
   );
 
   return (
-    <div className="space-y-4 px-0 md:px-4 lg:px-8">
+    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
       {/* Header */}
       <div className="bg-gradient-to-r from-cyan-500 to-cyan-900 text-white text-center py-2 rounded-xl text-lg font-semibold shadow">
         {id ? "Edit Payment" : "Create Payment"}

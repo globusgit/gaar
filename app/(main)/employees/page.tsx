@@ -140,6 +140,7 @@ export default function EmployeeList() {
         </Button>
       )}
       emptyMessage={isFetching ? "Loading..." : "No employees found"}
+      title="Employees"
     />
   );
 }

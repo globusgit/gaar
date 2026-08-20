@@ -186,7 +186,7 @@ export default function EditWorkOrderPage() {
 
   return (
     <>
-    <div className="space-y-4 px-0 md:px-4 lg:px-8">
+    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
       <PageHeader title="Edit Work Order" />
       {isReadOnly && (
         <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded">

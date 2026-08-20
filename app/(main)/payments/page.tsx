@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 
 import { Button } from "@/components/ui/button";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import { Check, X, Pencil } from "lucide-react";
@@ -118,6 +123,18 @@ export default function PaymentList() {
       key: "description",
       label: "Description",
       sortable: true,
+      render: (value) => (
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild>
+            <span className="truncate max-w-[200px] block cursor-default">
+              {value}
+            </span>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+            {value || "-"}
+          </HoverCardContent>
+        </HoverCard>
+      ),
     },
     {
       key: "requestAmount",

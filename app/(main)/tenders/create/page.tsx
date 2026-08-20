@@ -215,7 +215,7 @@ export default function CreateTenderPage() {
   }
 
   return (
-    <div className="space-y-4 *:px-0 md:px-4 lg:px-8">
+    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
       <PageHeader title="Create Tender" />
 
       <form onSubmit={handleSubmit} className="space-y-6">

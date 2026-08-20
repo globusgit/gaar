@@ -61,6 +61,8 @@ interface DataTableProps<T> {
   renderActions?: (row: T) => ReactNode;
   showTotalRecords?: boolean;
   title?: string;
+  /** Optional custom control(s) rendered in the toolbar, between the search box and the rows-per-page select. */
+  filterSlot?: ReactNode;
 }
 
 export default function DataTable<T>({
@@ -85,6 +87,7 @@ export default function DataTable<T>({
   renderActions,
   showTotalRecords = true,
   title,
+  filterSlot,
 }: DataTableProps<T>) {
   const hasActions = !!renderActions;
   const totalColumns = columns.length + (hasActions ? 1 : 0);
@@ -102,7 +105,7 @@ export default function DataTable<T>({
   return (
     <section className="space-y-4 p-3 sm:p-4 lg:p-6" aria-busy={loading}>
       {title && (
-        <h1 className="rounded-xl bg-gradient-to-r from-cyan-800 to-cyan-950 px-4 py-3 text-lg font-semibold text-white shadow-sm">{title}</h1>
+        <h1 className="bg-gradient-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 rounded-md text-lg font-semibold">{title}</h1>
       )}
 
       {/* Toolbar */}
@@ -121,13 +124,12 @@ export default function DataTable<T>({
           />
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
-          {showTotalRecords && (
-            <span className="mr-auto text-sm font-medium text-slate-600 md:mr-0">
-              Total Records: {totalRecords}
-            </span>
-          )}
+        <div className="flex justify-center w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
+          {filterSlot}
+        </div>
 
+        <div className="flex justify-center w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
+        
           <select
             className="border rounded-md px-2 py-1.5 text-sm h-9 w-16"
             value={limit}

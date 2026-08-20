@@ -26,8 +26,13 @@ export async function GET(req) {
         { phone: { $regex: search, $options: "i" } }
       ]
     }
-    const total = await Employee.countDocuments(query);
-    const employees = await Employee.find(query);
+
+    const skip = (page - 1) * limit;
+
+    const [total, employees] = await Promise.all([
+      Employee.countDocuments(query),
+      Employee.find(query).skip(skip).limit(limit),
+    ]);
 
     return NextResponse.json({
       data: employees,

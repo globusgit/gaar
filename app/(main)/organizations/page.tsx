@@ -151,6 +151,7 @@ export default function OrganizationPage() {
         </Button>
       )}
       emptyMessage="No organizations found."
+      title="Organizations"
     />
   );
 }

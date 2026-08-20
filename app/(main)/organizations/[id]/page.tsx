@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import PageHeader from "@/app/_components/PageHeader";
 
 export default function EditOrganizationPage() {
   const params = useParams();
@@ -238,9 +239,9 @@ export default function EditOrganizationPage() {
 
   return (
     <div className="p-6">
-      <div className="max-w-5xl mx-auto bg-white shadow rounded-xl p-6">
-        <h1 className="text-2xl font-semibold mb-6">Edit Organization</h1>
-
+      <PageHeader title="Edit Organization" />
+      <div className="bg-white shadow rounded-xl border border-cyan-100 p-6 mt-5">
+        
         <form
           onSubmit={handleSubmit}
           className="grid grid-cols-1 md:grid-cols-2 gap-5"

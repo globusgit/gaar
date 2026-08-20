@@ -90,7 +90,7 @@ export default function CreateClientPage() {
   };
 
   return (
-    <div className="space-y-6 px-0 md:px-4 lg:px-8">
+    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
       <PageHeader title="Create Client" />
 
       <form onSubmit={handleSubmit} className="space-y-6">
