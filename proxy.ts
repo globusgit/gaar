@@ -35,6 +35,22 @@ const MODULE_MAP: Record<string, string> = {
   "/api/ai": "ai",
 };
 
+// Personal-account routes: every authenticated user manages their own
+// profile and password regardless of which business modules they're
+// assigned. These must never be gated behind the "settings" or
+// "employees" module.
+const PERSONAL_ACCOUNT_PATHS = [
+  "/settings/profile",
+  "/settings/change-password",
+  "/api/employee/profile",
+];
+
+function isPersonalAccountPath(pathname: string): boolean {
+  return PERSONAL_ACCOUNT_PATHS.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+}
+
 function getModuleForPath(pathname: string): string | null {
   for (const [route, module] of Object.entries(MODULE_MAP)) {
     if (pathname === route || pathname.startsWith(`${route}/`)) {
@@ -86,6 +102,11 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(
       new URL("/settings/change-password", req.url),
     );
+  }
+
+  // Personal-account routes bypass all module gating below.
+  if (isPersonalAccountPath(pathname)) {
+    return NextResponse.next();
   }
 
   const role = token.role as string | undefined;

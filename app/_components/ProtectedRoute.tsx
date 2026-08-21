@@ -22,6 +22,20 @@ const MODULE_MAP: Record<string, string> = {
   "/settings": "settings",
 };
 
+// Personal-account routes: every authenticated user manages their own
+// profile and password regardless of which business modules they're
+// assigned. These must never be gated behind the "settings" module.
+const PERSONAL_ACCOUNT_PATHS = [
+  "/settings/profile",
+  "/settings/change-password",
+];
+
+function isPersonalAccountPath(pathname: string): boolean {
+  return PERSONAL_ACCOUNT_PATHS.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+}
+
 function getModuleForPath(pathname: string): string | null {
   for (const [route, module] of Object.entries(MODULE_MAP)) {
     if (pathname === route || pathname.startsWith(`${route}/`)) {
@@ -47,6 +61,10 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
 
     if (isFirstLogin && pathname !== "/settings/change-password") {
       router.replace("/settings/change-password");
+      return;
+    }
+
+    if (isPersonalAccountPath(pathname)) {
       return;
     }
 
