@@ -527,7 +527,7 @@ export default function DashboardPage() {
             icon: FileText,
             iconBg: "bg-orange-600",
             children: (
-              <>
+              <div className="grid grid-cols-2 gap-3">
                 <StatItem
                   icon={FileText}
                   label="Total"
@@ -564,7 +564,7 @@ export default function DashboardPage() {
                   value={tenderStats?.lostTenders || 0}
                   color="bg-red-500"
                 />
-              </>
+              </div>
             ),
           },
         ]
