@@ -10,6 +10,29 @@ import { FormSelect } from "@/components/ui/form-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import EmployeeSearch from "@/app/_components/EmployeeSearch";
 import PageHeader from "@/app/_components/PageHeader";
+import { ADMIN_MODULES, BASIC_USER_MODULES } from "@/lib/userModules";
+
+const ACCOUNTANT_MODULES = [
+  "dashboard",
+  "employees",
+  "clients",
+  "work-orders",
+  "fund-request",
+  "payments",
+  "receivables",
+];
+
+const ADMINISTRATOR_MODULES = ADMIN_MODULES.filter((m) => m !== "employees");
+
+// Mirrors the role resolution in app/api/employee/route.js so the form's
+// default checkbox selection always matches what the backend would assign.
+function getDefaultModulesForForm(designation: string, isManager: boolean): string[] {
+  if (designation === "Director") return [...ADMIN_MODULES];
+  if (designation === "Administrator") return [...ADMINISTRATOR_MODULES];
+  if (designation === "ACCOUNTANT") return [...ACCOUNTANT_MODULES];
+  if (isManager) return [...ADMINISTRATOR_MODULES];
+  return [...BASIC_USER_MODULES];
+}
 
 type FormData = {
   name: string;
@@ -63,6 +86,7 @@ export default function CreateEmployee() {
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [modulesManuallyEdited, setModulesManuallyEdited] = useState(false);
 
   const fetchManagerUrl = useCallback(
     (query: string) => {
@@ -175,6 +199,7 @@ export default function CreateEmployee() {
       setSuccessMessage(
         `Employee created successfully! Login: ${data.user?.username || form.employeeId} / Password set by administrator`,
       );
+      setModulesManuallyEdited(false);
       setForm({
         name: "",
         employeeId: "",
@@ -334,7 +359,13 @@ export default function CreateEmployee() {
               label="Designation"
               value={form.designation}
               onValueChange={(value) => {
-                setForm({ ...form, designation: value });
+                setForm((prev) => ({
+                  ...prev,
+                  designation: value,
+                  modules: modulesManuallyEdited
+                    ? prev.modules
+                    : getDefaultModulesForForm(value, prev.isManager),
+                }));
                 if (errors.designation)
                   setErrors({ ...errors, designation: false });
               }}
@@ -352,10 +383,13 @@ export default function CreateEmployee() {
                 <Checkbox
                   checked={form.isManager}
                   onCheckedChange={(checked) =>
-                    setForm({
-                      ...form,
+                    setForm((prev) => ({
+                      ...prev,
                       isManager: checked === true,
-                    })
+                      modules: modulesManuallyEdited
+                        ? prev.modules
+                        : getDefaultModulesForForm(prev.designation, checked === true),
+                    }))
                   }
                 />
                 <span className="text-sm text-slate-600">Yes</span>
@@ -388,6 +422,7 @@ export default function CreateEmployee() {
                       id={`module-${module.value}`}
                       checked={form.modules.includes(module.value)}
                       onCheckedChange={(checked) => {
+                        setModulesManuallyEdited(true);
                         setForm((prev) => ({
                           ...prev,
                           modules: checked

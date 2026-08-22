@@ -25,6 +25,37 @@ export const BASIC_USER_MODULES: UserModule[] = [
   "settings",
 ];
 
+export const ADMIN_MODULES: UserModule[] = [
+  "dashboard",
+  "fund-request",
+  "payments",
+  "receivables",
+  "employees",
+  "clients",
+  "work-orders",
+  "tenders",
+  "settings",
+];
+
+export const ADMINISTRATOR_MODULES: UserModule[] = ADMIN_MODULES.filter(
+  (m) => m !== "employees",
+);
+
+export const ORG_USER_MODULES: UserModule[] = [
+  "dashboard",
+  "fund-request",
+  "payments",
+  "receivables",
+  "employees",
+  "clients",
+  "work-orders",
+  "tenders",
+  "organizations",
+  "users",
+  "settings",
+  "master-lists",
+];
+
 const USER_MODULE_SET = new Set<string>(USER_MODULES);
 
 export function normalizeUserModules(value: unknown): UserModule[] | null {

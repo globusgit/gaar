@@ -8,6 +8,7 @@ import { getPhotoUploadMessage, saveEmployeePhoto } from "@/lib/employeePhoto";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, hasModuleAccess, canAssignRole } from "@/lib/apiGuard";
+import { ADMIN_MODULES, ADMINISTRATOR_MODULES, ORG_USER_MODULES } from "@/lib/userModules";
 
 const ALL_MODULES = [
   "dashboard",
@@ -32,18 +33,9 @@ function getDefaultModules(role) {
     case "SYS_ADMIN":
       return ALL_MODULES;
     case "ADMIN":
-      return ALL_MODULES.filter((m) => m !== "system-settings");
+      return ADMIN_MODULES;
     case "MANAGER":
-      return [
-        "dashboard",
-        "employees",
-        "clients",
-        "work-orders",
-        "tenders",
-        "fund-request",
-        "payments",
-        "receivables",
-      ];
+      return ADMINISTRATOR_MODULES;
     case "ACCOUNTANT":
       return [
         "dashboard",
@@ -55,7 +47,7 @@ function getDefaultModules(role) {
         "receivables",
       ];
     case "ORG_USER":
-      return ALL_MODULES;
+      return ORG_USER_MODULES;
     default:
       return ["dashboard", "fund-request", "payments", "settings"];
   }
@@ -144,7 +136,10 @@ export async function POST(req) {
 
     let requestedRole = "USER";
     if (formData.get("isManager") === "true") requestedRole = "MANAGER";
-    if (formData.get("designation") === "Director") requestedRole = "ADMIN";
+    if (
+      formData.get("designation") === "Director" ||
+      formData.get("designation") === "Administrator"
+    ) requestedRole = "ADMIN";
     if (formData.get("designation") === "ACCOUNTANT") requestedRole = "ACCOUNTANT";
     if (!canAssignRole(token, requestedRole)) {
       return NextResponse.json(

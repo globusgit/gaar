@@ -2,25 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import User from "@/models/User";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
-import { BASIC_USER_MODULES } from "@/lib/userModules";
-
-const ORG_USER_DEFAULT_MODULES = [
-  "dashboard",
-  "fund-request",
-  "payments",
-  "receivables",
-  "employees",
-  "clients",
-  "work-orders",
-  "tenders",
-  "organizations",
-  "users",
-  "ai",
-  "settings",
-  "master-lists",
-  "system-settings",
-  "audit-logs",
-];
+import { BASIC_USER_MODULES, ORG_USER_MODULES, USER_MODULES } from "@/lib/userModules";
 
 export async function GET(req) {
   const token = await requireAuth(req);
@@ -41,12 +23,12 @@ export async function GET(req) {
     // Older organization-contact accounts were created before modules were
     // assigned. Restore only their established default access.
     if (user.role === "ORG_USER" && (!Array.isArray(user.modules) || user.modules.length === 0)) {
-      user.modules = ORG_USER_DEFAULT_MODULES;
+      user.modules = ORG_USER_MODULES;
       await user.save();
     }
 
     if (user.role === "SYS_ADMIN" && (!Array.isArray(user.modules) || user.modules.length === 0)) {
-      user.modules = ORG_USER_DEFAULT_MODULES;
+      user.modules = [...USER_MODULES];
       await user.save();
     }
 
