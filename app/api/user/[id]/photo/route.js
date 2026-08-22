@@ -3,9 +3,8 @@ import connectDB from "@/lib/mongoose";
 import User from "@/models/User";
 import Employee from "@/models/Employee";
 import { requireAuth } from "@/lib/apiGuard";
-import fs from "fs";
 import path from "path";
-import { EMPLOYEE_UPLOAD_DIR } from "@/lib/uploadConfig";
+import { getPhotoUploadMessage, saveEmployeePhoto } from "@/lib/employeePhoto";
 import { logActivity } from "@/lib/activityLog";
 
 function getSafeFileName(originalName) {
@@ -69,25 +68,15 @@ export async function PUT(req, { params }) {
       );
     }
 
-    if (!fs.existsSync(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR)) {
-      fs.mkdirSync(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR, { recursive: true });
-    }
-
     const safeName = getSafeFileName(file.name);
-    const fullPath = path.join(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR, safeName);
-
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-
-    fs.writeFileSync(/* turbopackIgnore: true */ fullPath, buffer);
+    await saveEmployeePhoto(file, safeName, String(user.orgId));
 
     if (employee) {
       employee.photo = safeName;
       await employee.save();
-    } else {
-      user.photo = safeName;
-      await user.save();
     }
+    user.photo = safeName;
+    await user.save();
 
     await logActivity({
       activity: "Profile Picture Updated",
@@ -104,6 +93,10 @@ export async function PUT(req, { params }) {
     );
   } catch (err) {
     console.error("Profile picture update error:", err);
+    const photoMessage = getPhotoUploadMessage(err);
+    if (photoMessage) {
+      return NextResponse.json({ message: photoMessage }, { status: 400 });
+    }
     return NextResponse.json(
       { message: "Something went wrong. Please try again." },
       { status: 500 }

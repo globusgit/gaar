@@ -23,9 +23,7 @@ const NavBar = ({ menuButton }: { menuButton?: React.ReactNode }) => {
 
   useEffect(() => {
     if (!session?.user?.orgId || !username) return;
-    fetch(
-      `/api/employee/by-empId?orgId=${session.user.orgId}&empId=${username}`,
-    )
+    fetch(`/api/employee/profile?empId=${encodeURIComponent(username)}`)
       .then((res) => res.json())
       .then((data) => {
         if (data) {

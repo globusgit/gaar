@@ -3,9 +3,8 @@ import connectDB from "@/lib/mongoose";
 import Employee from "@/models/Employee";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
-import fs from "fs";
 import path from "path";
-import { EMPLOYEE_UPLOAD_DIR } from "@/lib/uploadConfig";
+import { getPhotoUploadMessage, saveEmployeePhoto } from "@/lib/employeePhoto";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, hasModuleAccess, canAssignRole } from "@/lib/apiGuard";
@@ -156,16 +155,8 @@ export async function POST(req) {
 
     let fileName = "default-avatar.jpg";
     if (file && typeof file !== "string") {
-      if (!fs.existsSync(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR)) {
-        fs.mkdirSync(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR, { recursive: true });
-      }
       fileName = getSafeFileName(file.name || "upload.jpg");
-      const filePath = path.join(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR, fileName);
-
-      const bytes = await file.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-
-      fs.writeFileSync(/* turbopackIgnore: true */ filePath, buffer);
+      await saveEmployeePhoto(file, fileName, String(orgId));
     }
 
     const emp = await Employee.create({
@@ -228,6 +219,10 @@ export async function POST(req) {
     return NextResponse.json({ message: "Employee created successfully" }, { status: 201 });
   } catch (err) {
     console.error("Employee creation error:", err);
+    const photoMessage = getPhotoUploadMessage(err);
+    if (photoMessage) {
+      return NextResponse.json({ message: photoMessage }, { status: 400 });
+    }
     if (err?.code === 11000) {
       const duplicateField = err?.keyPattern?.phone ? "phone number" : "employee ID";
       return NextResponse.json(
@@ -277,17 +272,8 @@ export async function PUT(req) {
   const file = formData.get("photo");
 
   if (file && typeof file !== "string" && file.size > 0) {
-    if (!fs.existsSync(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR)) {
-      fs.mkdirSync(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR, { recursive: true });
-    }
-
     const safeName = getSafeFileName(file.name);
-    const fullPath = path.join(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR, safeName);
-
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-
-    fs.writeFileSync(/* turbopackIgnore: true */ fullPath, buffer);
+    await saveEmployeePhoto(file, safeName, String(token.orgId));
 
     updateData.photo = safeName;
   }

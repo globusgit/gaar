@@ -4,9 +4,8 @@ import Employee from "@/models/Employee";
 import User from "@/models/User";
 import { logActivity } from "@/lib/activityLog";
 import { requireAuth, hasModuleAccess } from "@/lib/apiGuard";
-import fs from "fs";
 import path from "path";
-import { EMPLOYEE_UPLOAD_DIR } from "@/lib/uploadConfig";
+import { saveEmployeePhoto } from "@/lib/employeePhoto";
 
 export async function GET(req, { params }) {
   const token = await requireAuth(req);
@@ -81,17 +80,8 @@ const modulesValue = formData.getAll("modules");
    const file = formData.get("photo");
 
    if (file && typeof file !== "string" && file.size > 0) {
-     if (!fs.existsSync(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR)) {
-       fs.mkdirSync(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR, { recursive: true });
-     }
-
      const safeName = getSafeFileName(file.name);
-     const fullPath = path.join(/* turbopackIgnore: true */ EMPLOYEE_UPLOAD_DIR, safeName);
-
-     const bytes = await file.arrayBuffer();
-     const buffer = Buffer.from(bytes);
-
-     fs.writeFileSync(/* turbopackIgnore: true */ fullPath, buffer);
+     await saveEmployeePhoto(file, safeName, String(token.orgId));
 
      updateData.photo = safeName;
    }

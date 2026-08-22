@@ -3,6 +3,7 @@ import path from "path";
 import { UPLOAD_DIR } from "@/lib/uploadConfig";
 import Employee from "@/models/Employee";
 import User from "@/models/User";
+import EmployeePhoto from "@/models/EmployeePhoto";
 import connectDB from "@/lib/mongoose";
 import { requireAuth } from "@/lib/apiGuard";
 
@@ -10,6 +11,8 @@ const MIME_TYPES = {
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
   pdf: "application/pdf",
   xls: "application/vnd.ms-excel",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -30,6 +33,7 @@ export async function GET(req, context) {
 
     const decodedPath = fileParts.map((p) => decodeURIComponent(p));
     const isSystemAdmin = token.role === "SYS_ADMIN";
+    let photoOrgId = null;
 
     if (decodedPath[0] === "employees") {
       const fileName = decodedPath[1];
@@ -41,13 +45,30 @@ export async function GET(req, context) {
         return Response.redirect(new URL("/default-avatar.jpg", req.url), 307);
       }
 
+      await connectDB();
+      const photoScope = isSystemAdmin ? { photo: fileName } : { photo: fileName, orgId: token.orgId };
+      const [employee, user] = await Promise.all([
+        Employee.findOne(photoScope).select("orgId").lean(),
+        User.findOne(photoScope).select("orgId").lean(),
+      ]);
+
       if (!isSystemAdmin) {
-        await connectDB();
-        const [employee, user] = await Promise.all([
-          Employee.exists({ photo: fileName, orgId: token.orgId }),
-          User.exists({ photo: fileName, orgId: token.orgId }),
-        ]);
         if (!employee && !user) return new Response("Forbidden", { status: 403 });
+      }
+      photoOrgId = String(employee?.orgId || user?.orgId || token.orgId);
+
+      const storedPhoto = await EmployeePhoto.findOne({
+        orgId: photoOrgId,
+        fileName,
+      }).select("+data contentType").lean();
+
+      if (storedPhoto?.data) {
+        return new Response(new Uint8Array(storedPhoto.data), {
+          headers: {
+            "Content-Type": storedPhoto.contentType,
+            "Cache-Control": "private, max-age=3600",
+          },
+        });
       }
     } else if (decodedPath[1] === "fund-requests") {
       if (!isSystemAdmin && decodedPath[0] !== token.orgId) {
@@ -73,6 +94,19 @@ export async function GET(req, context) {
     const fileName = decodedPath[decodedPath.length - 1];
 
     const ext = fileName.split(".").pop()?.toLowerCase();
+
+    if (decodedPath[0] === "employees" && photoOrgId) {
+      await EmployeePhoto.findOneAndUpdate(
+        { orgId: photoOrgId, fileName },
+        {
+          $set: {
+            contentType: MIME_TYPES[ext] || "application/octet-stream",
+            data: fileBuffer,
+          },
+        },
+        { upsert: true },
+      );
+    }
 
     return new Response(fileBuffer, {
       headers: {

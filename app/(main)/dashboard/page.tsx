@@ -72,6 +72,33 @@ type DashboardData = {
   totalSuspendedWorkOrders?: number;
 };
 
+const DASHBOARD_REQUEST_TIMEOUT_MS = 15_000;
+
+async function fetchDashboardData(
+  url: string,
+  fallback: Record<string, unknown> = {},
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(
+    () => controller.abort(),
+    DASHBOARD_REQUEST_TIMEOUT_MS,
+  );
+
+  try {
+    return await fetch(url, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    console.error(`Dashboard request failed: ${url}`, error);
+    return new Response(JSON.stringify(fallback), {
+      headers: { "Content-Type": "application/json" },
+    });
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 export default function DashboardPage() {
   const { data: session, status } = useSession();
 
@@ -175,37 +202,37 @@ export default function DashboardPage() {
           orgRes,
         ] = await Promise.all([
           userModulesRef.current.includes("receivables")
-            ? fetch(`/api/receivable/dashboard?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/receivable/dashboard?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("payments")
-            ? fetch(`/api/payment/dashboard?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/payment/dashboard?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("work-orders")
-            ? fetch(`/api/work-order/dashboard?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/work-order/dashboard?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("work-orders")
-            ? fetch(`/api/work-order/dashboard/amc?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/work-order/dashboard/amc?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("fund-request")
-            ? fetch(`/api/fund-request/filtered?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/fund-request/filtered?orgId=${orgId}`, { data: [] })
             : Promise.resolve(new Response(JSON.stringify({ data: [] }), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("receivables")
-            ? fetch(`/api/receivable/dashboard/filtered?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/receivable/dashboard/filtered?orgId=${orgId}`, { data: [] })
             : Promise.resolve(new Response(JSON.stringify({ data: [] }), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("employees")
-            ? fetch(`/api/employee/dashboard?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/employee/dashboard?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("clients")
-            ? fetch(`/api/client/dashboard?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/client/dashboard?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("tenders")
-            ? fetch(`/api/tender/dashboard?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/tender/dashboard?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("users")
-            ? fetch(`/api/user/dashboard?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/user/dashboard?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("organizations")
-            ? fetch(`/api/organization/dashboard?orgId=${orgId}`, { cache: "no-store" })
+            ? fetchDashboardData(`/api/organization/dashboard?orgId=${orgId}`)
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
         ]);
 
@@ -291,20 +318,8 @@ export default function DashboardPage() {
 
     fetchDashboard();
 
-    const interval = setInterval(fetchDashboard, 30000);
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        fetchDashboard();
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
     return () => {
       isMounted = false;
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [status, orgId, userModulesKey]);
 
