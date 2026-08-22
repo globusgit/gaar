@@ -102,7 +102,6 @@ async function fetchDashboardData(
 export default function DashboardPage() {
   const { data: session, status } = useSession();
 
-  const orgId = session?.user?.orgId;
   const jwtModules = session?.user?.modules || [];
   const [userModules, setUserModules] = useState<string[]>(jwtModules);
   const userModulesRef = useRef<string[]>(jwtModules);
@@ -111,7 +110,7 @@ export default function DashboardPage() {
   const userModulesKey = userModules.join("|");
 
   useEffect(() => {
-    if (!orgId) return;
+    if (status !== "authenticated" || !session?.user?.id) return;
 
     let isMounted = true;
 
@@ -134,7 +133,7 @@ export default function DashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [orgId]);
+  }, [session?.user?.id, status]);
 
   const [loading, setLoading] = useState(status === "loading");
 
@@ -178,7 +177,12 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    if (status !== "authenticated" || !orgId) return;
+    if (status !== "authenticated") {
+      if (status !== "loading") {
+        setLoading(false);
+      }
+      return;
+    }
 
     let isMounted = true;
 
@@ -202,37 +206,37 @@ export default function DashboardPage() {
           orgRes,
         ] = await Promise.all([
           userModulesRef.current.includes("receivables")
-            ? fetchDashboardData(`/api/receivable/dashboard?orgId=${orgId}`)
+            ? fetchDashboardData("/api/receivable/dashboard")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("payments")
-            ? fetchDashboardData(`/api/payment/dashboard?orgId=${orgId}`)
+            ? fetchDashboardData("/api/payment/dashboard")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("work-orders")
-            ? fetchDashboardData(`/api/work-order/dashboard?orgId=${orgId}`)
+            ? fetchDashboardData("/api/work-order/dashboard")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("work-orders")
-            ? fetchDashboardData(`/api/work-order/dashboard/amc?orgId=${orgId}`)
+            ? fetchDashboardData("/api/work-order/dashboard/amc")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("fund-request")
-            ? fetchDashboardData(`/api/fund-request/filtered?orgId=${orgId}`, { data: [] })
+            ? fetchDashboardData("/api/fund-request/filtered", { data: [] })
             : Promise.resolve(new Response(JSON.stringify({ data: [] }), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("receivables")
-            ? fetchDashboardData(`/api/receivable/dashboard/filtered?orgId=${orgId}`, { data: [] })
+            ? fetchDashboardData("/api/receivable/dashboard/filtered", { data: [] })
             : Promise.resolve(new Response(JSON.stringify({ data: [] }), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("employees")
-            ? fetchDashboardData(`/api/employee/dashboard?orgId=${orgId}`)
+            ? fetchDashboardData("/api/employee/dashboard")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("clients")
-            ? fetchDashboardData(`/api/client/dashboard?orgId=${orgId}`)
+            ? fetchDashboardData("/api/client/dashboard")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("tenders")
-            ? fetchDashboardData(`/api/tender/dashboard?orgId=${orgId}`)
+            ? fetchDashboardData("/api/tender/dashboard")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("users")
-            ? fetchDashboardData(`/api/user/dashboard?orgId=${orgId}`)
+            ? fetchDashboardData("/api/user/dashboard")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
           userModulesRef.current.includes("organizations")
-            ? fetchDashboardData(`/api/organization/dashboard?orgId=${orgId}`)
+            ? fetchDashboardData("/api/organization/dashboard")
             : Promise.resolve(new Response(JSON.stringify({}), { headers: { "Content-Type": "application/json" } })),
         ]);
 
@@ -321,7 +325,7 @@ export default function DashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [status, orgId, userModulesKey]);
+  }, [status, userModulesKey]);
 
   if (status === "loading" || loading) {
     return (

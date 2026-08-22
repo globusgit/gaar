@@ -25,6 +25,7 @@ export async function GET(req, { params }) {
       { status: 404 }
     );
   }
+  // Check if the user has access to the organization
 
   const scope = await requireOrgScope(req, data.orgId, token.orgId);
   if (scope instanceof Response) return scope;
