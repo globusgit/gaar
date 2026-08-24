@@ -14,6 +14,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 
 import { FileSpreadsheet, Pencil, Plus } from "lucide-react";
 import { formatDate } from "@/lib/dateUtil";
@@ -172,7 +177,18 @@ export default function ReceivablesPage() {
                     </Button>
                   </TableCell>
 
-                  <TableCell>{item.description}</TableCell>
+                  <TableCell>
+                    <HoverCard openDelay={150}>
+                      <HoverCardTrigger asChild>
+                        <span className="truncate max-w-[200px] block cursor-default">
+                          {item.description}
+                        </span>
+                      </HoverCardTrigger>
+                      <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+                        {item.description || "-"}
+                      </HoverCardContent>
+                    </HoverCard>
+                  </TableCell>
 
                   <TableCell>₹{item.receivableAmount || 0}</TableCell>
                   <TableCell>₹{item.balanceReceivableAmount || 0}</TableCell>
