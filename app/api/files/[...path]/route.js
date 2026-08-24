@@ -63,7 +63,15 @@ export async function GET(req, context) {
       }).select("+data contentType").lean();
 
       if (storedPhoto?.data) {
-        return new Response(new Uint8Array(storedPhoto.data), {
+        // storedPhoto.data comes from a .lean() query, so for a Buffer-typed
+        // schema field it arrives as a raw BSON Binary wrapper, not a plain
+        // Buffer/Uint8Array. Passing that straight into `new Uint8Array()`
+        // silently yields a 0-byte array (a "successful" but empty image).
+        // Buffer.from(...) below unwraps whichever shape we actually got.
+        const photoBytes = Buffer.isBuffer(storedPhoto.data)
+          ? storedPhoto.data
+          : Buffer.from(storedPhoto.data.buffer ?? storedPhoto.data);
+        return new Response(new Uint8Array(photoBytes), {
           headers: {
             "Content-Type": storedPhoto.contentType,
             "Cache-Control": "private, max-age=3600",
