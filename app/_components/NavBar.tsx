@@ -16,7 +16,7 @@ import { useNotifications } from "./NotificationContext";
 
 const NavBar = ({ menuButton }: { menuButton?: React.ReactNode }) => {
   const { data: session } = useSession();
-  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+  const { notifications, unreadCount, markAsRead, markAllAsRead, clearAll } = useNotifications();
 
   const username = session?.user?.username;
   const [employeeData, setEmployeeData] = useState<any>(null);
@@ -41,62 +41,79 @@ const NavBar = ({ menuButton }: { menuButton?: React.ReactNode }) => {
     router.push("/");
   };
 
+  const notificationBell = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="relative text-slate-700 hover:bg-cyan-50 hover:text-cyan-900" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}>
+          <Bell className="h-5 w-5" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+              {unreadCount}
+            </span>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="z-[60] w-[calc(100vw-2rem)] max-w-80">
+        <DropdownMenuLabel className="flex justify-between items-center gap-2">
+          Notifications
+          <div className="flex items-center gap-3">
+            {unreadCount > 0 && (
+              <button
+                onClick={markAllAsRead}
+                className="text-xs text-cyan-700 hover:underline"
+              >
+                Mark all read
+              </button>
+            )}
+            {notifications.length > 0 && (
+              <button
+                onClick={clearAll}
+                className="text-xs text-red-600 hover:underline"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {notifications.length === 0 ? (
+          <div className="p-4 text-sm text-slate-500 text-center">
+            No notifications
+          </div>
+        ) : (
+          <div className="max-h-[320px] overflow-y-auto">
+            {notifications.map((notification) => (
+              <DropdownMenuItem
+                key={notification._id}
+                className="cursor-pointer"
+                onClick={() => markAsRead(notification._id)}
+              >
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-sm">{notification.title}</span>
+                    {!notification.read && (
+                      <span className="h-2 w-2 bg-cyan-500 rounded-full" />
+                    )}
+                  </div>
+                  <span className="text-xs text-slate-500">{notification.message}</span>
+                </div>
+              </DropdownMenuItem>
+            ))}
+          </div>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <header className="sticky top-0 z-30 flex min-h-16 w-full items-center justify-between border-b bg-white/95 px-3 shadow-sm backdrop-blur sm:px-5">
       <div className="flex items-center gap-2">
         {menuButton}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative text-slate-700 hover:bg-cyan-50 hover:text-cyan-900" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}>
-              <Bell className="h-5 w-5" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                  {unreadCount}
-                </span>
-              )}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="z-[60] w-[calc(100vw-2rem)] max-w-80">
-            <DropdownMenuLabel className="flex justify-between items-center">
-              Notifications
-              {unreadCount > 0 && (
-                <button
-                  onClick={markAllAsRead}
-                  className="text-xs text-cyan-700 hover:underline"
-                >
-                  Mark all read
-                </button>
-              )}
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {notifications.length === 0 ? (
-              <div className="p-4 text-sm text-slate-500 text-center">
-                No notifications
-              </div>
-            ) : (
-              notifications.slice(0, 5).map((notification) => (
-                <DropdownMenuItem
-                  key={notification._id}
-                  className="cursor-pointer"
-                  onClick={() => markAsRead(notification._id)}
-                >
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-sm">{notification.title}</span>
-                      {!notification.read && (
-                        <span className="h-2 w-2 bg-cyan-500 rounded-full" />
-                      )}
-                    </div>
-                    <span className="text-xs text-slate-500">{notification.message}</span>
-                  </div>
-                </DropdownMenuItem>
-              ))
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
 
       <div className="flex items-center gap-3">
+        {notificationBell}
+
         <div className="hidden md:flex justify-between items-center gap-5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

@@ -18,7 +18,6 @@ export async function createNotification(input: CreateNotificationInput) {
       title: input.title,
       message: input.message,
       type: input.type ?? "info",
-      read: false,
       createdAt: new Date(),
     };
 

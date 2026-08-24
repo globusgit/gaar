@@ -18,7 +18,7 @@ type NotificationContextType = {
   addNotification: (notification: Omit<Notification, "_id" | "createdAt" | "read">) => void;
   markAsRead: (id: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
-  clearAll: () => void;
+  clearAll: () => Promise<void>;
   refresh: () => Promise<void>;
 };
 
@@ -79,10 +79,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     );
 
     try {
-      await fetch(`/api/notification?notificationId=${id}`, {
+      await fetch("/api/notification", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ read: true }),
+        body: JSON.stringify({ notificationIds: [id] }),
       });
     } catch (err) {
       console.error("Failed to mark notification as read:", err);
@@ -90,7 +90,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   };
 
   const markAllAsRead = async () => {
-    const unreadIds = notifications.filter((n) => !n.read).map((n) => n._id);
+    // Send every currently-loaded notification id, not just the ones we
+    // think are unread client-side — the server determines ownership and
+    // correctly handles org-wide notifications with no userId field.
+    const allIds = notifications.map((n) => n._id);
+    if (allIds.length === 0) return;
 
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
 
@@ -98,15 +102,30 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       await fetch("/api/notification", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notificationIds: unreadIds, read: true }),
+        body: JSON.stringify({ notificationIds: allIds }),
       });
     } catch (err) {
       console.error("Failed to mark all notifications as read:", err);
     }
   };
 
-  const clearAll = () => {
+  const clearAll = async () => {
+    const previous = notifications;
     setNotifications([]);
+
+    try {
+      const res = await fetch("/api/notification?all=true", {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        // Restore on failure so the user isn't misled into thinking it worked.
+        setNotifications(previous);
+      }
+    } catch (err) {
+      console.error("Failed to clear notifications:", err);
+      setNotifications(previous);
+    }
   };
 
   return (
