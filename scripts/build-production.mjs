@@ -4,7 +4,12 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 const projectRoot = process.cwd();
-const deploymentId = `${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
+// Deployments provide a stable ID (normally the Git commit). Reuse it so the
+// build output, the runtime, and every instance behind a proxy agree. Local
+// builds still get a unique ID when none is supplied.
+const deploymentId =
+  process.env.NEXT_DEPLOYMENT_ID?.trim() ||
+  `${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
 const deploymentFile = path.join(projectRoot, ".deployment-id");
 const nextBin = path.join(projectRoot, "node_modules", "next", "dist", "bin", "next");
 
