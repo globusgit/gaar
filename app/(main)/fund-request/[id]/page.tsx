@@ -72,13 +72,17 @@ export default function EditFR() {
   const [approveDialogOpen, setApproveDialogOpen] = useState(false);
   const [unapproveDialogOpen, setUnapproveDialogOpen] = useState(false);
   const [docs, setDocs] = useState<
-    { _id: string; fileName: string; filePath: string; fileType: string }[]
+    { _id: string; fileName: string; filePath: string; fileType: string; invoiceNo?: string }[]
   >([]);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [docFile, setDocFile] = useState<File | null>(null);
+  const [docInvoiceNo, setDocInvoiceNo] = useState("");
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [editingDocId, setEditingDocId] = useState<string | null>(null);
+  const [editInvoiceNoValue, setEditInvoiceNoValue] = useState("");
+  const [savingInvoiceNo, setSavingInvoiceNo] = useState(false);
 
-  const [previewDoc, setPreviewDoc] = useState<{ _id: string; fileName: string; filePath: string; fileType: string } | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ _id: string; fileName: string; filePath: string; fileType: string; invoiceNo?: string } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [isPreviewMaximized, setIsPreviewMaximized] = useState(false);
   const [payments, setPayments] = useState<any[]>([]);
@@ -311,6 +315,7 @@ export default function EditFR() {
       const uploadForm = new FormData();
       uploadForm.append("file", docFile);
       uploadForm.append("requestNo", form.frNo as string);
+      uploadForm.append("invoiceNo", docInvoiceNo);
 
       const res = await fetch("/api/fund-request/upload", {
         method: "POST",
@@ -323,6 +328,7 @@ export default function EditFR() {
       }
 
       setDocFile(null);
+      setDocInvoiceNo("");
       setUploadDialogOpen(false);
 
       const docsRes = await fetch(
@@ -336,6 +342,31 @@ export default function EditFR() {
       alert(err.message || "Upload failed");
     } finally {
       setUploadingDoc(false);
+    }
+  };
+
+  const saveInvoiceNo = async (docId: string) => {
+    setSavingInvoiceNo(true);
+    try {
+      const res = await fetch(`/api/fund-request/documents/${docId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invoiceNo: editInvoiceNoValue }),
+      });
+
+      if (!res.ok) {
+        const data = await safeJson(res, {}) as { message?: string };
+        throw new Error(data.message || "Failed to update Invoice No.");
+      }
+
+      setDocs((prev) =>
+        prev.map((d) => (d._id === docId ? { ...d, invoiceNo: editInvoiceNoValue } : d)),
+      );
+      setEditingDocId(null);
+    } catch (err: any) {
+      alert(err.message || "Failed to update Invoice No.");
+    } finally {
+      setSavingInvoiceNo(false);
     }
   };
 
@@ -777,8 +808,8 @@ export default function EditFR() {
                 const isImage = doc.fileType.startsWith("image/");
                 const isPdf = doc.fileType === "application/pdf";
                 return (
+                  <div key={doc._id}>
                   <button
-                    key={doc._id}
                     onClick={async () => {
                       setPreviewDoc(doc);
                       setPreviewOpen(true);
@@ -827,7 +858,56 @@ export default function EditFR() {
                       </div>
                     )}
                   </button>
-                );
+
+                  {editingDocId === doc._id ? (
+                    <div
+                      className="flex items-center gap-1 mt-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Input
+                        type="text"
+                        value={editInvoiceNoValue}
+                        onChange={(e) => setEditInvoiceNoValue(e.target.value)}
+                        placeholder="Invoice No."
+                        className="h-7 text-xl"
+                        autoFocus
+                      />
+                      <Button
+                        size="sm"
+                        className="h-7 px-2 bg-cyan-900 hover:bg-cyan-600"
+                        disabled={savingInvoiceNo}
+                        onClick={() => saveInvoiceNo(doc._id)}
+                      >
+                        {savingInvoiceNo ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          "Save"
+                        )}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2"
+                        onClick={() => setEditingDocId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingDocId(doc._id);
+                        setEditInvoiceNoValue(doc.invoiceNo || "");
+                      }}
+                      className="text-[21px] text-slate-500 hover:text-cyan-700 mt-1 text-center truncate w-full"
+                    >
+                      {doc.invoiceNo ? `Invoice: ${doc.invoiceNo}` : "+ Add Invoice No."}
+                    </button>
+                  )}
+                </div>
+              );
               })}
             </div>
           </div>
@@ -849,11 +929,21 @@ export default function EditFR() {
                     setDocFile(e.target.files?.[0] || null)
                   }
                 />
+                <Input
+                  type="text"
+                  placeholder="Invoice No."
+                  value={docInvoiceNo}
+                  onChange={(e) => setDocInvoiceNo(e.target.value)}
+                />
               </div>
               <DialogFooter>
                 <Button
                   variant="outline"
-                  onClick={() => setUploadDialogOpen(false)}
+                  onClick={() => {
+                    setUploadDialogOpen(false);
+                    setDocFile(null);
+                    setDocInvoiceNo("");
+                  }}
                 >
                   Cancel
                 </Button>
@@ -1026,7 +1116,10 @@ export default function EditFR() {
                   {previewDoc?.fileName || "Document Preview"}
                 </DialogTitle>
                 {previewDoc?.fileType && (
-                  <DialogDescription>{previewDoc.fileType}</DialogDescription>
+                  <DialogDescription>
+                    {previewDoc.fileType}
+                    {previewDoc.invoiceNo ? ` · Invoice: ${previewDoc.invoiceNo}` : ""}
+                  </DialogDescription>
                 )}
               </div>
               <Button

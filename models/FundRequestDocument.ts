@@ -18,6 +18,10 @@ const FundRequestDocumentSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    invoiceNo: {
+      type: String,
+      default: "",
+    },
     uploadedBy: {
       type: String,
     },

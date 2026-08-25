@@ -84,7 +84,7 @@ export default function CreateFR() {
     orgId: "",
   });
 
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<{ file: File; invoiceNo: string }[]>([]);
   const [uploading, setUploading] = useState(false);
 
   const [lists, setLists] = useState<Record<string, ListItem[]>>({
@@ -248,10 +248,11 @@ export default function CreateFR() {
         setUploading(true);
 
         await Promise.all(
-          files.map(async (file) => {
+          files.map(async ({ file, invoiceNo }) => {
             const formData = new FormData();
             formData.append("file", file);
             formData.append("requestNo", frNo);
+            formData.append("invoiceNo", invoiceNo);
 
             await fetch("/api/fund-request/upload", {
               method: "POST",
@@ -435,24 +436,51 @@ export default function CreateFR() {
                 accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
                 onChange={(e) => {
                   const selected = Array.from(e.target.files || []);
-                  setFiles((prev) => [...prev, ...selected]);
+                  setFiles((prev) => [
+                    ...prev,
+                    ...selected.map((file) => ({ file, invoiceNo: "" })),
+                  ]);
                 }}
               />
 
               {files.length > 0 && (
-                <div className="flex flex-wrap gap-2">
+                <div className="space-y-2">
                   {files.map((f, i) => (
-                    <span
+                    <div
                       key={i}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white border text-xs text-slate-700"
+                      className="flex items-center gap-2 px-2 py-1 rounded-md bg-white border text-lg text-slate-700"
                     >
-                      {f.type.startsWith("image/") ? (
-                        <ImageIcon className="h-3 w-3" />
+                      {f.file.type.startsWith("image/") ? (
+                        <ImageIcon className="h-3 w-3 shrink-0" />
                       ) : (
-                        <FileText className="h-3 w-3" />
+                        <FileText className="h-3 w-3 shrink-0" />
                       )}
-                      {f.name}
-                    </span>
+                      <span className="truncate max-w-[160px]">{f.file.name}</span>
+                      <Input
+                        type="text"
+                        placeholder="Invoice No."
+                        value={f.invoiceNo}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setFiles((prev) =>
+                            prev.map((item, idx) =>
+                              idx === i ? { ...item, invoiceNo: value } : item,
+                            ),
+                          );
+                        }}
+                        className="h-7 text-lg flex-1"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFiles((prev) => prev.filter((_, idx) => idx !== i))
+                        }
+                        className="text-slate-400 hover:text-red-500 shrink-0"
+                        aria-label="Remove file"
+                      >
+                        ×
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}

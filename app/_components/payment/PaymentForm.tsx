@@ -59,7 +59,7 @@ export default function PaymentForm({ id }: { id?: string }) {
     orgId: "",
   });
   const [docs, setDocs] = useState<
-    { _id: string; fileName: string; filePath: string; fileType: string }[]
+    { _id: string; fileName: string; filePath: string; fileType: string; invoiceNo?: string }[]
   >([]);
 
   const isAuthorized = form?.isAuthorized;
@@ -508,9 +508,16 @@ export default function PaymentForm({ id }: { id?: string }) {
                             ) : (
                               <FileText className="h-6 w-6 text-slate-400 flex-shrink-0" />
                             )}
-                            <span className="text-xs text-slate-700 truncate">
-                              {doc.fileName}
-                            </span>
+                            <div className="min-w-0 flex flex-col">
+                              <span className="text-xs text-slate-700 truncate">
+                                {doc.fileName}
+                              </span>
+                              {doc.invoiceNo && (
+                                <span className="text-[10px] text-slate-500 truncate">
+                                  Invoice: {doc.invoiceNo}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         );
                       })}

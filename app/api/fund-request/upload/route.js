@@ -17,6 +17,7 @@ export async function POST(req) {
 
     const file = formData.get("file");
     const requestNo = formData.get("requestNo");
+    const invoiceNo = formData.get("invoiceNo");
 
     if (!file || !requestNo || typeof requestNo !== "string" || !/^[A-Za-z0-9_-]+$/.test(requestNo)) {
       return NextResponse.json(
@@ -49,6 +50,7 @@ export async function POST(req) {
       fileName: file.name,
       filePath: `/api/files/${orgId}/fund-requests/${requestNo}/${storedName}`,
       fileType: file.type || path.extname(file.name).substring(1),
+      invoiceNo: typeof invoiceNo === "string" ? invoiceNo.trim() : "",
       uploadedBy: token.username,
       orgId,
     });

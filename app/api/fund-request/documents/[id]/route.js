@@ -6,6 +6,49 @@ import fs from "fs";
 import path from "path";
 import { UPLOAD_DIR } from "@/lib/uploadConfig";
 
+export async function PATCH(req, { params }) {
+  try {
+    await connectDB();
+
+    const token = await requireAuth(req);
+    if (token instanceof Response) return token;
+
+    const { id } = await params;
+    const body = await req.json();
+    const invoiceNo = typeof body?.invoiceNo === "string" ? body.invoiceNo.trim() : "";
+
+    const doc = await FundRequestDocument.findById(id);
+
+    if (!doc) {
+      return NextResponse.json(
+        { message: "Document not found" },
+        { status: 404 },
+      );
+    }
+
+    if (doc.orgId !== token.orgId) {
+      return NextResponse.json(
+        { message: "Forbidden" },
+        { status: 403 },
+      );
+    }
+
+    doc.invoiceNo = invoiceNo;
+    await doc.save();
+
+    return NextResponse.json(
+      { message: "Invoice No. updated successfully", data: doc },
+      { status: 200 },
+    );
+  } catch (err) {
+    console.error("Document invoiceNo update error:", err);
+    return NextResponse.json(
+      { message: "Something went wrong!" },
+      { status: 500 },
+    );
+  }
+}
+
 export async function DELETE(req, { params }) {
   try {
     await connectDB();
