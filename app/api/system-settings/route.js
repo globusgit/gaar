@@ -8,8 +8,9 @@ const DEFAULT_ORG_ID = "GLOBAL";
 
 const ALLOWED_CONFIG_KEYS = new Set([
   "appName", "appVersion", "timezone", "currency", "dateFormat",
-  "emailHost", "emailPort", "emailUser", "emailPassword",
-  "smtpHost", "smtpPort", "smtpUser", "smtpPassword",
+  "supportEmail", "maxLoginAttempts", "sessionTimeout", "autoLogout",
+  "emailEnabled", "smtpHost", "smtpPort", "smtpUser", "smtpPassword",
+  "smtpSecure", "emailFrom",
 ]);
 
 export async function GET(req) {
@@ -30,7 +31,7 @@ export async function GET(req) {
     const settings = {};
 
     configs.forEach((c) => {
-      settings[c.name] = c.value;
+      settings[c.name] = c.name === "smtpPassword" ? "********" : c.value;
     });
 
     return NextResponse.json({ data: settings }, { status: 200 });
@@ -73,6 +74,7 @@ export async function POST(req) {
     }
 
     for (const key of allowedKeys) {
+      if (key === "smtpPassword" && (!settings[key] || settings[key] === "********")) continue;
       const value = String(settings[key]);
       await Config.findOneAndUpdate(
         { name: key, orgId },

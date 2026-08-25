@@ -1,0 +1,153 @@
+import nodemailer from "nodemailer";
+import Config from "@/models/Config";
+import Employee from "@/models/Employee";
+import type { Types } from "mongoose";
+
+type FundRequestEmail = {
+  _id: Types.ObjectId | string;
+  frNo: string;
+  amount: number;
+  requestedBy: string;
+  requestedById?: string;
+  paymentPriority?: string;
+  description?: string;
+  orgId: string;
+};
+
+type MailSettings = {
+  emailEnabled?: string;
+  smtpHost?: string;
+  smtpPort?: string;
+  smtpUser?: string;
+  smtpPassword?: string;
+  smtpSecure?: string;
+  emailFrom?: string;
+};
+
+const EMAIL_SETTING_NAMES = [
+  "emailEnabled", "smtpHost", "smtpPort", "smtpUser", "smtpPassword",
+  "smtpSecure", "emailFrom",
+];
+
+function escapeHtml(value: unknown) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function uniqueEmails(values: Array<string | null | undefined>) {
+  return [...new Set(values.map((value) => value?.trim().toLowerCase()).filter(Boolean))] as string[];
+}
+
+async function getMailSettings(orgId: string): Promise<MailSettings | null> {
+  const configs = await Config.find({ orgId, name: { $in: EMAIL_SETTING_NAMES } }).lean();
+  const settings = Object.fromEntries(configs.map((config) => [config.name, config.value])) as MailSettings;
+  if (settings.emailEnabled !== "true" || !settings.smtpHost || !settings.smtpPort || !settings.emailFrom) {
+    return null;
+  }
+  return settings;
+}
+
+async function send(orgId: string, recipients: string[], subject: string, html: string) {
+  const to = uniqueEmails(recipients);
+  if (to.length === 0) return { sent: false, reason: "no-recipients" };
+
+  const settings = await getMailSettings(orgId);
+  if (!settings) return { sent: false, reason: "email-disabled-or-incomplete" };
+
+  const port = Number(settings.smtpPort);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    console.error("Email notification skipped: invalid SMTP port");
+    return { sent: false, reason: "invalid-smtp-port" };
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: settings.smtpHost,
+    port,
+    secure: settings.smtpSecure === "true",
+    auth: settings.smtpUser
+      ? { user: settings.smtpUser, pass: settings.smtpPassword || "" }
+      : undefined,
+  });
+
+  try {
+    await transporter.sendMail({ from: settings.emailFrom, to, subject, html });
+    return { sent: true };
+  } catch (error) {
+    console.error("Email notification delivery failed:", error);
+    return { sent: false, reason: "delivery-failed" };
+  }
+}
+
+function requestDetails(fr: FundRequestEmail, appUrl: string) {
+  const url = `${appUrl.replace(/\/$/, "")}/fund-request/${encodeURIComponent(String(fr._id))}`;
+  return `<p><strong>Request:</strong> ${escapeHtml(fr.frNo)}</p>
+    <p><strong>Requester:</strong> ${escapeHtml(fr.requestedBy)}</p>
+    <p><strong>Amount:</strong> ₹${Number(fr.amount || 0).toLocaleString("en-IN")}</p>
+    <p><strong>Priority:</strong> ${escapeHtml(fr.paymentPriority || "Not specified")}</p>
+    <p><strong>Description:</strong> ${escapeHtml(fr.description || "Not provided")}</p>
+    <p><a href="${escapeHtml(url)}">Open this fund request in GAAR</a></p>`;
+}
+
+export async function emailApproversForNewFundRequest(fr: FundRequestEmail, appUrl: string) {
+  try {
+    const approvers = await Employee.find({
+      orgId: fr.orgId,
+      designation: { $regex: /^director$/i },
+      status: "Active",
+      email: { $exists: true, $nin: [null, ""] },
+    }).select("email").lean();
+
+    return await send(
+      fr.orgId,
+      approvers.map((employee) => employee.email),
+      `[GAAR] ${fr.frNo} requires approval`,
+      `<p>A new fund request was submitted for approval.</p>${requestDetails(fr, appUrl)}`,
+    );
+  } catch (error) {
+    console.error("New fund request email notification failed:", error);
+    return { sent: false, reason: "notification-failed" };
+  }
+}
+
+export async function emailRequesterForFundRequestStatus(
+  fr: FundRequestEmail,
+  status: "Approved" | "Authorized" | "Rejected" | "Unapproved",
+  appUrl: string,
+) {
+  try {
+    if (!fr.requestedById) return { sent: false, reason: "requester-not-linked" };
+    const requester = await Employee.findOne({ _id: fr.requestedById, orgId: fr.orgId })
+      .select("email")
+      .lean();
+
+    return await send(
+      fr.orgId,
+      requester?.email ? [requester.email] : [],
+      `[GAAR] ${fr.frNo} ${status.toLowerCase()}`,
+      `<p>Your fund request has been <strong>${escapeHtml(status.toLowerCase())}</strong>.</p>${requestDetails(fr, appUrl)}`,
+    );
+  } catch (error) {
+    console.error("Fund request status email notification failed:", error);
+    return { sent: false, reason: "notification-failed" };
+  }
+}
+
+export async function sendSmtpTestEmail(orgId: string, recipient: string, appUrl: string) {
+  try {
+    return await send(
+      orgId,
+      [recipient],
+      "[GAAR] Email configuration test",
+      `<p>Your GAAR email notification configuration is working correctly.</p>
+       <p><strong>Environment:</strong> ${escapeHtml(appUrl)}</p>
+       <p>No fund request was created by this test.</p>`,
+    );
+  } catch (error) {
+    console.error("SMTP test email failed:", error);
+    return { sent: false, reason: "notification-failed" };
+  }
+}

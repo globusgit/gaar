@@ -5,10 +5,20 @@ import PaymentInfo from "@/models/PaymentInfo";
 import Employee from "@/models/Employee";
 import FundRequestDocument from "@/models/FundRequestDocument";
 import { requireAuth, hasModuleAccess } from "@/lib/apiGuard";
+import { logActivity } from "@/lib/activityLog";
+import { emailRequesterForFundRequestStatus } from "@/lib/email";
 
 const SAFE_FR_UPDATE_FIELDS = [
   "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
 ];
+
+function getStatusEvent(before, after) {
+  if (before.status !== "Rejected" && after.status === "Rejected") return "Rejected";
+  if (!before.isAuthorized && after.isAuthorized) return "Authorized";
+  if (!before.isApproved && after.isApproved) return "Approved";
+  if (before.isApproved && !after.isApproved) return "Unapproved";
+  return null;
+}
 
 export async function GET(req, { params }) {
   await connectDB();
@@ -107,6 +117,16 @@ export async function PUT(req, { params }) {
       if (body[f] !== undefined) update[f] = body[f];
     }
 
+    if (body.status === "Rejected") {
+      if (token.designation !== "Director") {
+        return NextResponse.json(
+          { error: "Forbidden: Only Directors can reject fund requests" },
+          { status: 403 },
+        );
+      }
+      update.status = "Rejected";
+    }
+
     if (body.isApproved && !existingFR.isApproved) {
       update.status = "Pending Authorization";
     }
@@ -141,6 +161,8 @@ export async function PUT(req, { params }) {
         { status: 500 },
       );
     }
+
+    const statusEvent = getStatusEvent(existingFR, fr);
 
     if (fr.isAuthorized) {
       try {
@@ -207,6 +229,15 @@ export async function PUT(req, { params }) {
       } catch (logError) {
         console.error("Activity log error:", logError);
       }
+    }
+
+
+    if (statusEvent) {
+      await emailRequesterForFundRequestStatus(
+        fr,
+        statusEvent,
+        process.env.NEXT_PUBLIC_API_BASE_URL || new URL(req.url).origin,
+      );
     }
 
     return NextResponse.json({ message: "Updated Successfully" });

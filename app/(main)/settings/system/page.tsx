@@ -5,8 +5,6 @@ import { useSession } from "next-auth/react";
 
 import PageHeader from "@/app/_components/PageHeader";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
 import { Input } from "@/components/ui/input";
 
 import { Button } from "@/components/ui/button";
@@ -24,9 +22,18 @@ export default function SystemSettingsPage() {
     maxLoginAttempts: "5",
     sessionTimeout: "30",
     autoLogout: "true",
+    emailEnabled: "false",
+    smtpHost: "",
+    smtpPort: "587",
+    smtpUser: "",
+    smtpPassword: "",
+    smtpSecure: "false",
+    emailFrom: "",
   });
 
   const [saving, setSaving] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testRecipient, setTestRecipient] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -38,6 +45,7 @@ export default function SystemSettingsPage() {
           const data = await res.json();
           if (data?.data) {
             setSettings((prev) => ({ ...prev, ...data.data }));
+            if (data.data.supportEmail) setTestRecipient(data.data.supportEmail);
           }
         }
       } catch (err) {
@@ -77,10 +85,28 @@ export default function SystemSettingsPage() {
       } else {
         setMessage(data.message || "Failed to save settings");
       }
-    } catch (err) {
+    } catch {
       setMessage("Something went wrong");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setSendingTest(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/system-settings/test-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orgId, recipient: testRecipient }),
+      });
+      const data = await res.json();
+      setMessage(data.message || (res.ok ? "Test email sent successfully!" : "Failed to send test email"));
+    } catch {
+      setMessage("Failed to send test email");
+    } finally {
+      setSendingTest(false);
     }
   };
 
@@ -165,6 +191,92 @@ export default function SystemSettingsPage() {
                 <option value="true">Enabled</option>
                 <option value="false">Disabled</option>
               </select>
+            </div>
+
+            <div className="md:col-span-2 border-t pt-6">
+              <h2 className="text-lg font-semibold text-slate-900">Fund Request Email Notifications</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Notify Directors when requests are submitted and requesters when their status changes.
+              </p>
+            </div>
+
+            <div>
+              <Label>Email Notifications</Label>
+              <select
+                name="emailEnabled"
+                value={settings.emailEnabled}
+                onChange={(e) => setSettings({ ...settings, emailEnabled: e.target.value })}
+                className="w-full border rounded-md p-2"
+              >
+                <option value="false">Disabled</option>
+                <option value="true">Enabled</option>
+              </select>
+            </div>
+
+            <div>
+              <Label>From Email</Label>
+              <Input name="emailFrom" type="email" value={settings.emailFrom} onChange={handleChange} placeholder="notifications@example.com" />
+            </div>
+
+            <div>
+              <Label>SMTP Host</Label>
+              <Input name="smtpHost" value={settings.smtpHost} onChange={handleChange} placeholder="smtp.example.com" />
+            </div>
+
+            <div>
+              <Label>SMTP Port</Label>
+              <Input name="smtpPort" type="number" min="1" max="65535" value={settings.smtpPort} onChange={handleChange} />
+            </div>
+
+            <div>
+              <Label>SMTP Username</Label>
+              <Input name="smtpUser" autoComplete="off" value={settings.smtpUser} onChange={handleChange} />
+            </div>
+
+            <div>
+              <Label>SMTP Password</Label>
+              <Input name="smtpPassword" type="password" autoComplete="new-password" value={settings.smtpPassword} onChange={handleChange} />
+              {settings.smtpPassword === "********" && (
+                <p className="mt-1 text-xs text-slate-500">A password is saved. Enter a new value only to replace it.</p>
+              )}
+            </div>
+
+            <div>
+              <Label>Secure Connection (TLS)</Label>
+              <select
+                name="smtpSecure"
+                value={settings.smtpSecure}
+                onChange={(e) => setSettings({ ...settings, smtpSecure: e.target.value })}
+                className="w-full border rounded-md p-2"
+              >
+                <option value="false">STARTTLS / Port 587</option>
+                <option value="true">TLS / Port 465</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-2 rounded-lg border border-cyan-200 bg-cyan-50 p-4">
+              <Label htmlFor="testRecipient">Test Recipient Email</Label>
+              <div className="mt-2 flex flex-col gap-3 sm:flex-row">
+                <Input
+                  id="testRecipient"
+                  type="email"
+                  value={testRecipient}
+                  onChange={(e) => setTestRecipient(e.target.value)}
+                  placeholder="recipient@example.com"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sendingTest || !testRecipient}
+                  onClick={handleSendTestEmail}
+                  className="shrink-0"
+                >
+                  {sendingTest ? "Sending..." : "Send Test Email"}
+                </Button>
+              </div>
+              <p className="mt-2 text-xs text-slate-600">
+                Uses the currently saved SMTP settings and does not create a fund request.
+              </p>
             </div>
           </div>
 

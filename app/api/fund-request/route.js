@@ -6,6 +6,7 @@ import Config from "@/models/Config";
 import Employee from "@/models/Employee";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
+import { emailApproversForNewFundRequest } from "@/lib/email";
 import { requireAuth, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
 
 const SAFE_FR_CREATE_FIELDS = [
@@ -167,6 +168,11 @@ export async function POST(req) {
       "Fund request created",
       `Fund Request ${fr.frNo} was submitted for approval.`,
       "info"
+    );
+
+    await emailApproversForNewFundRequest(
+      fr,
+      process.env.NEXT_PUBLIC_API_BASE_URL || new URL(req.url).origin,
     );
 
     return NextResponse.json(
