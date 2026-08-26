@@ -287,7 +287,7 @@ export default function PaymentForm({ id }: { id?: string }) {
             </div>
 
             <div>
-              <Label>Payment To</Label>
+              
 
               <div>
                 <Label>Payment To</Label>

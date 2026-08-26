@@ -338,7 +338,7 @@ export default function CreateEmployee() {
                 error={errors.orgId ? "* This is Mandatory" : undefined}
               >
                 <FormSelect
-                  label="Organization"
+                  label=""
                   value={form.orgId}
                   onValueChange={(value) => {
                     setForm({ ...form, orgId: value });
@@ -349,8 +349,7 @@ export default function CreateEmployee() {
                     label: o.orgName,
                   }))}
                   placeholder="Select organization"
-                  required
-                  error={errors.orgId ? "* This is Mandatory" : undefined}
+                  
                 />
               </FormField>
             )}
