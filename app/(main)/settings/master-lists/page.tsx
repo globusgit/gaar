@@ -79,6 +79,8 @@ export default function MasterListsPage() {
   const [editValue, setEditValue] = useState("");
   const [newItem, setNewItem] = useState("");
   const [message, setMessage] = useState("");
+  const [verticalOptions, setVerticalOptions] = useState<ListItem[]>([]);
+  const [subVerticalParent, setSubVerticalParent] = useState("");
 
   const isMountedRef = useRef(true);
 
@@ -89,41 +91,19 @@ export default function MasterListsPage() {
     };
   }, []);
 
-  const fetchSubVerticals = useCallback(async (orgId: string): Promise<ListItem[]> => {
-    const res = await fetch(
-      `/api/system-list?listName=VERTICAL&orgId=${orgId}`,
-    );
+  // The parent Vertical whose sub-verticals we're currently viewing/editing.
+  // Sub-verticals are stored as SystemList entries whose listName is the exact
+  // parent Vertical's listItem value (e.g. listName: "Manpower services"),
+  // which is how Tender/Fund Request/Work Order/Payment/Receivable forms look
+  // them up via fetchList(form.vertical, orgId).
+  const activeListName =
+    selectedList === "Sub Vertical" ? subVerticalParent : selectedList;
+
+  const fetchVerticalOptions = useCallback(async (): Promise<ListItem[]> => {
+    const res = await fetch(`/api/system-list?listName=VERTICAL&orgId=${orgId}`);
     const data = await res.json();
-    const verticals = normalizeList(data);
-
-    const parentNames = verticals.map((v) => v.listItem);
-
-    if (parentNames.length === 0) {
-      return [];
-    }
-
-    const subPromises = parentNames.map((name: string) =>
-      fetch(
-        `/api/system-list?listName=${encodeURIComponent(name)}&orgId=${orgId}`,
-      ).then((r) => r.json()),
-    );
-
-    const subResults = await Promise.all(subPromises);
-    const seen = new Set<string>();
-    const allSubs: ListItem[] = [];
-
-    subResults.forEach((result) => {
-      const subItems = normalizeList(result);
-      subItems.forEach((item) => {
-        if (item && item._id && item.listItem && !seen.has(item.listItem)) {
-          seen.add(item.listItem);
-          allSubs.push({ _id: item._id, listItem: item.listItem });
-        }
-      });
-    });
-
-    return allSubs;
-  }, []);
+    return normalizeList(data);
+  }, [orgId]);
 
   const fetchItems = useCallback(async () => {
     if (!selectedList) {
@@ -131,15 +111,24 @@ export default function MasterListsPage() {
       return;
     }
 
+    if (selectedList === "Sub Vertical") {
+      const verticals = await fetchVerticalOptions();
+      if (isMountedRef.current) {
+        setVerticalOptions(verticals);
+      }
+
+      if (!subVerticalParent) {
+        if (isMountedRef.current) {
+          setItems([]);
+        }
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
-      if (selectedList === "Sub Vertical") {
-        const allSubs = await fetchSubVerticals(orgId);
-        if (isMountedRef.current) {
-          setItems(allSubs);
-        }
-      } else if (selectedList === "Country") {
+      if (selectedList === "Country") {
         const res = await fetch(`/api/country-info?masterList=true`);
         const data = await res.json();
         const normalized = normalizeList(data);
@@ -148,7 +137,7 @@ export default function MasterListsPage() {
         }
       } else {
         const res = await fetch(
-          `/api/system-list?listName=${selectedList}&orgId=${orgId}`,
+          `/api/system-list?listName=${encodeURIComponent(activeListName)}&orgId=${orgId}`,
         );
         const data = await res.json();
         const normalized = normalizeList(data);
@@ -163,7 +152,7 @@ export default function MasterListsPage() {
         setLoading(false);
       }
     }
-  }, [selectedList, orgId, fetchSubVerticals]);
+  }, [selectedList, subVerticalParent, activeListName, orgId, fetchVerticalOptions]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -173,6 +162,11 @@ export default function MasterListsPage() {
   const handleAddItem = async () => {
     if (!newItem.trim() || !selectedList) return;
 
+    if (selectedList === "Sub Vertical" && !subVerticalParent) {
+      setMessage("Select a parent Vertical first");
+      return;
+    }
+
     try {
       const isCountry = selectedList === "Country";
       const res = await fetch(isCountry ? "/api/country-info" : "/api/system-list", {
@@ -181,7 +175,7 @@ export default function MasterListsPage() {
         body: JSON.stringify(
           isCountry
             ? { listItem: newItem.trim() }
-            : { listName: selectedList, listItem: newItem.trim(), orgId },
+            : { listName: activeListName, listItem: newItem.trim(), orgId },
         ),
       });
 
@@ -300,6 +294,7 @@ export default function MasterListsPage() {
                 }`}
                 onClick={() => {
                   setSelectedList(list);
+                  setSubVerticalParent("");
                   setMessage("");
                 }}
               >
@@ -318,17 +313,50 @@ export default function MasterListsPage() {
           <CardContent>
             {selectedList ? (
               <div className="space-y-4">
+                {selectedList === "Sub Vertical" && (
+                  <div>
+                    <label className="text-sm font-medium block mb-1">
+                      Parent Vertical
+                    </label>
+                    <select
+                      className="border rounded-lg p-2 w-full"
+                      value={subVerticalParent}
+                      onChange={(e) => setSubVerticalParent(e.target.value)}
+                    >
+                      <option value="">Select a Vertical</option>
+                      {verticalOptions.map((v) => (
+                        <option key={v._id} value={v.listItem}>
+                          {v.listItem}
+                        </option>
+                      ))}
+                    </select>
+                    {verticalOptions.length === 0 && (
+                      <p className="text-xs text-slate-500 mt-1">
+                        Add a Vertical first, then come back here to add its sub-verticals.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex gap-2">
                   <Input
-                    placeholder={`Add new ${selectedList.toLowerCase()}`}
+                    placeholder={
+                      selectedList === "Sub Vertical"
+                        ? subVerticalParent
+                          ? `Add new sub-vertical under ${subVerticalParent}`
+                          : "Select a parent Vertical above first"
+                        : `Add new ${selectedList.toLowerCase()}`
+                    }
                     value={newItem}
                     onChange={(e) => setNewItem(e.target.value)}
+                    disabled={selectedList === "Sub Vertical" && !subVerticalParent}
                     onKeyDown={(e) =>
                       e.key === "Enter" && handleAddItem()
                     }
                   />
                   <Button
                     onClick={handleAddItem}
+                    disabled={selectedList === "Sub Vertical" && !subVerticalParent}
                     className="bg-cyan-900 hover:bg-cyan-700"
                   >
                     Add
@@ -419,7 +447,9 @@ export default function MasterListsPage() {
                             colSpan={3}
                             className="text-center py-6 text-slate-500"
                           >
-                            No items found
+                            {selectedList === "Sub Vertical" && !subVerticalParent
+                              ? "Select a parent Vertical above to view its sub-verticals"
+                              : "No items found"}
                           </TableCell>
                         </TableRow>
                       )}
