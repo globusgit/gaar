@@ -7,7 +7,8 @@ import { notifyOrg } from "@/lib/notification";
 import { requireAuth, sanitizeRegex } from "@/lib/apiGuard";
 import bcrypt from "bcryptjs";
 import { seedSystemLists } from "@/lib/seedSystemLists";
-import { ADMIN_MODULES } from "@/lib/userModules";
+//import { ADMIN_MODULES } from "@/lib/userModules";
+import { USER_MODULES } from "@/lib/userModules";
 
 export async function POST(req) {
   const token = await requireAuth(req);
@@ -130,10 +131,10 @@ export async function POST(req) {
          password: hashedPassword,
          employeeName: contactName,
          status: "Active",
-         role: "ADMIN",
+         role: "ORG_USER",
          isFirstLogin: true,
          orgId: createdOrg.orgId,
-         modules: ADMIN_MODULES,
+         modules: USER_MODULES,
        });
       const newOrgUserCreated = await User.create(newOrgUser);
       if (newOrgUserCreated) {

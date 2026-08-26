@@ -29,6 +29,7 @@ type DashboardCardProps = {
   icon: IconType;
   iconBg: string;
   children: React.ReactNode;
+  className?: string;
 };
 
 type StatItemProps = {
@@ -530,8 +531,9 @@ export default function DashboardPage() {
             title: "Tenders",
             icon: FileText,
             iconBg: "bg-orange-600",
+            className: "xl:col-span-3",
             children: (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-7">
                 <StatItem
                   icon={FileText}
                   label="Total"
@@ -626,13 +628,14 @@ export default function DashboardPage() {
       <div className="mb-8"></div>
 
       {/* Top Cards */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-8">
         {cards.map((card) => (
           <DashboardCard
             key={card.title}
             title={card.title}
             icon={card.icon}
             iconBg={card.iconBg}
+            className={card.className}
           >
             {card.children}
           </DashboardCard>
@@ -788,9 +791,10 @@ function DashboardCard({
   icon: Icon,
   iconBg,
   children,
+  className = "xl:col-span-2",
 }: DashboardCardProps) {
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
+    <div className={`rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${className}`}>
       <div className="mb-5 flex items-center gap-3">
         <div className={`rounded-2xl p-3 ${iconBg}`}>
           <Icon className="h-6 w-6 text-white" />

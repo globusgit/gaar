@@ -135,14 +135,14 @@ export default function EditOrganizationPage() {
     }
   };
 
-  // States API based on country
+    // States API based on country
   const fetchStates = async (country: string) => {
     try {
       const res = await fetch(`/api/country-info/states?country=${country}`);
 
       if (!res.ok) {
         console.error("Failed to fetch states:", res.status);
-        setStates([]);
+        setStates(formData.state ? [{ value: formData.state, label: formData.state }] : []);
         return;
       }
 
@@ -154,6 +154,19 @@ export default function EditOrganizationPage() {
             label: item.state,
           }))
         : [];
+
+      // Make sure the organization's currently saved state is always
+      // selectable/visible, even if it's missing from the fetched list
+      // (e.g. legacy data, casing mismatch, or the list not covering it).
+      if (
+        formData.state &&
+        !mapped.some(
+          (item) =>
+            item.value.toLowerCase() === formData.state.toLowerCase(),
+        )
+      ) {
+        mapped.unshift({ value: formData.state, label: formData.state });
+      }
 
       setStates(mapped);
     } catch (error) {
