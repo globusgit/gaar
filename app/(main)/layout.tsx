@@ -27,7 +27,7 @@ const layout = ({children} : {children: React.ReactNode}) => {
           fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] bg-cyan-900 lg:w-[16%] lg:max-w-none xl:w-[14%]
           transform transition-transform duration-300 ease-in-out
           lg:relative lg:translate-x-0
-          overflow-y-auto overflow-x-hidden
+          overflow-hidden
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
         `}>
           <SideNav/>
