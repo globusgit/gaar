@@ -1107,7 +1107,7 @@ export default function EditFR() {
       </Dialog>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className={isPreviewMaximized ? "max-w-[95vw] w-[95vw] h-[90vh] overflow-y-auto" : "max-w-4xl"}>
+        <DialogContent className={isPreviewMaximized ? "sm:max-w-[95vw] max-w-[95vw] w-[95vw] h-[90vh] overflow-y-auto" : "sm:max-w-4xl max-w-4xl"}>
           <DialogHeader>
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -1139,14 +1139,18 @@ export default function EditFR() {
                 <img
                   src={previewDoc.filePath}
                   alt={previewDoc.fileName}
-                  className="max-h-[60vh] object-contain rounded"
+                  className={
+                    isPreviewMaximized
+                      ? "max-h-[80vh] max-w-full object-contain rounded"
+                      : "max-h-[60vh] object-contain rounded"
+                  }
                 />
               )}
               {previewDoc && previewDoc.fileType === "application/pdf" && (
                 <iframe
                   src={previewDoc.filePath}
                   title={previewDoc.fileName}
-                  className="w-full h-[60vh] rounded"
+                  className={isPreviewMaximized ? "w-full h-[80vh] rounded" : "w-full h-[60vh] rounded"}
                 />
               )}
               {previewDoc && !previewDoc.fileType.startsWith("image/") && previewDoc.fileType !== "application/pdf" && (
