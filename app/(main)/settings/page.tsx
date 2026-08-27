@@ -25,7 +25,7 @@ const settingsSections = [
       "Manage dropdown lists like states, designations, verticals, priorities, payment types, tender status, and more.",
     icon: ListChecks,
     href: "/settings/master-lists",
-    roles: ["SYS_ADMIN", "ADMIN"],
+    roles: ["SYS_ADMIN"],
   },
   {
     title: "Organization Settings",
@@ -33,7 +33,7 @@ const settingsSections = [
       "Configure organization profile, prefixes, date/time formats, and currency settings.",
     icon: Building2,
     href: "/settings/organization",
-    roles: ["SYS_ADMIN", "ADMIN"],
+    roles: ["SYS_ADMIN"],
   },
   {
     title: "User & Role Management",
@@ -41,7 +41,7 @@ const settingsSections = [
       "Manage users, roles, and permissions. Assign roles and control access to modules.",
     icon: Users,
     href: "/users",
-    roles: ["SYS_ADMIN", "ADMIN"],
+    roles: ["SYS_ADMIN"],
   },
   {
     title: "Change Password",
@@ -65,7 +65,7 @@ const settingsSections = [
       "View system activity logs and audit trails for compliance and security monitoring.",
     icon: Shield,
     href: "/settings/audit-logs",
-    roles: ["SYS_ADMIN", "ADMIN"],
+    roles: ["SYS_ADMIN"],
   },
 ];
 
