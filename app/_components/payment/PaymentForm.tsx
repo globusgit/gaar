@@ -22,12 +22,24 @@ import {
 } from "@/components/ui/table";
 
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+
+import {
   Plus,
   Save,
   IndianRupee,
   CheckCircle2,
   ShieldCheck,
   FileText,
+  Download,
+  Maximize2,
+  Minimize2,
+  ExternalLink,
 } from "lucide-react";
 
 export default function PaymentForm({ id }: { id?: string }) {
@@ -61,6 +73,31 @@ export default function PaymentForm({ id }: { id?: string }) {
   const [docs, setDocs] = useState<
     { _id: string; fileName: string; filePath: string; fileType: string; invoiceNo?: string }[]
   >([]);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<
+    { _id: string; fileName: string; filePath: string; fileType: string; invoiceNo?: string } | null
+  >(null);
+  const [isPreviewMaximized, setIsPreviewMaximized] = useState(false);
+
+  const downloadDocument = async (doc: { fileName: string; filePath: string }) => {
+    try {
+      const res = await fetch(doc.filePath);
+
+      if (!res.ok) throw new Error("Download failed");
+
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = doc.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err.message || "Download failed");
+    }
+  };
 
   const isAuthorized = form?.isAuthorized;
   const isPaid = form?.status === "Paid";
@@ -495,9 +532,15 @@ export default function PaymentForm({ id }: { id?: string }) {
                       {docs.map((doc) => {
                         const isImage = doc.fileType.startsWith("image/");
                         return (
-                          <div
+                          <button
+                            type="button"
                             key={doc._id}
-                            className="border rounded-md p-2 bg-white flex items-center gap-2 max-w-[200px]"
+                            onClick={() => {
+                              setPreviewDoc(doc);
+                              setPreviewOpen(true);
+                              setIsPreviewMaximized(false);
+                            }}
+                            className="border rounded-md p-2 bg-white flex items-center gap-2 max-w-[200px] text-left hover:border-cyan-500 hover:shadow-sm transition"
                           >
                             {isImage ? (
                               <img
@@ -518,7 +561,7 @@ export default function PaymentForm({ id }: { id?: string }) {
                                 </span>
                               )}
                             </div>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -929,6 +972,110 @@ export default function PaymentForm({ id }: { id?: string }) {
           </div>
         </div>
       </div>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent
+          className={
+            isPreviewMaximized
+              ? "sm:max-w-[95vw] max-w-[95vw] w-[95vw] h-[90vh] overflow-y-auto"
+              : "sm:max-w-4xl max-w-4xl"
+          }
+        >
+          <DialogHeader>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-cyan-700" />
+                  {previewDoc?.fileName || "Document Preview"}
+                </DialogTitle>
+                {previewDoc?.fileType && (
+                  <DialogDescription>
+                    {previewDoc.fileType}
+                    {previewDoc.invoiceNo ? ` · Invoice: ${previewDoc.invoiceNo}` : ""}
+                  </DialogDescription>
+                )}
+              </div>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setIsPreviewMaximized((v) => !v)}
+                title={isPreviewMaximized ? "Restore" : "Maximize"}
+              >
+                {isPreviewMaximized ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="border rounded-lg bg-gray-50 flex items-center justify-center min-h-[200px]">
+              {previewDoc && previewDoc.fileType.startsWith("image/") && (
+                <img
+                  src={previewDoc.filePath}
+                  alt={previewDoc.fileName}
+                  className={
+                    isPreviewMaximized
+                      ? "max-h-[80vh] max-w-full object-contain rounded"
+                      : "max-h-[60vh] object-contain rounded"
+                  }
+                />
+              )}
+              {previewDoc && previewDoc.fileType === "application/pdf" && (
+                <iframe
+                  src={previewDoc.filePath}
+                  title={previewDoc.fileName}
+                  className={isPreviewMaximized ? "w-full h-[80vh] rounded" : "w-full h-[60vh] rounded"}
+                />
+              )}
+              {previewDoc &&
+                !previewDoc.fileType.startsWith("image/") &&
+                previewDoc.fileType !== "application/pdf" && (
+                  <div className="flex flex-col items-center justify-center gap-3 py-12">
+                    <FileText className="h-16 w-16 text-slate-300" />
+                    <p className="text-sm text-slate-600">
+                      Inline preview is not available for this file type.
+                    </p>
+                    <Button
+                      variant="outline"
+                      onClick={() => window.open(previewDoc.filePath, "_blank")}
+                      className="gap-2"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      Open in new tab
+                    </Button>
+                  </div>
+                )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => previewDoc && downloadDocument(previewDoc)}
+                className="gap-2"
+              >
+                <Download className="h-4 w-4" />
+                Download
+              </Button>
+
+              <div className="flex-1" />
+
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setPreviewOpen(false);
+                  setPreviewDoc(null);
+                  setIsPreviewMaximized(false);
+                }}
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
