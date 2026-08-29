@@ -29,6 +29,7 @@ export default function ReceivableForm({ id }: { id?: string }) {
   const [form, setForm] = useState<any>({});
   const [transactions, setTransactions] = useState<any[]>([]);
   const [showReceiveForm, setShowReceiveForm] = useState(false);
+  const [isOldEntry, setIsOldEntry] = useState(false);
 
   const [verticals, setVerticals] = useState<any[]>([]);
   const [subVerticals, setSubVerticals] = useState<any[]>([]);
@@ -455,6 +456,24 @@ const handleSubmit = async () => {
             </CardContent>
           </Card>
 
+          {!id && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant={isOldEntry ? "default" : "outline"}
+                aria-pressed={isOldEntry}
+                onClick={() => setIsOldEntry((current) => !current)}
+                className={
+                  isOldEntry
+                    ? "bg-cyan-900 hover:bg-cyan-700"
+                    : "border-cyan-900 text-cyan-900 hover:bg-cyan-50"
+                }
+              >
+                Old Enteries
+              </Button>
+            </div>
+          )}
+
           {/* TENDER & WORK ORDER */}
           <Card className="overflow-hidden border-0 shadow-lg rounded-2xl">
             <CardHeader className="py-3 px-5 border-b bg-white">
@@ -473,8 +492,11 @@ const handleSubmit = async () => {
 
                   <Input
                     value={form.tenderNo || ""}
-                    className="bg-muted"
-                    readOnly
+                    className={isOldEntry ? "" : "bg-muted"}
+                    readOnly={!isOldEntry}
+                    onChange={(e) =>
+                      setForm({ ...form, tenderNo: e.target.value })
+                    }
                   />
                 </div>
 
@@ -482,36 +504,59 @@ const handleSubmit = async () => {
                   <Label className="font-bold">Tender Description</Label>
 
                   <Input
-                    readOnly
-                    className="bg-slate-100 border-slate-200 rounded-xl"
+                    readOnly={!isOldEntry}
+                    className={
+                      isOldEntry
+                        ? "rounded-xl"
+                        : "bg-slate-100 border-slate-200 rounded-xl"
+                    }
                     value={form.tenderDesc || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, tenderDesc: e.target.value })
+                    }
                   />
                 </div>
 
                 <div>
                 <Label className="font-bold">Work Order No</Label>
-                <WorkOrderSearch
-                  orgId={orgId}
-                  value={form.woNo}
-                  onSelect={(wo) => {
-                    setForm({
-                      ...form,
-                      woNo: wo.woNo,
-                      woTitle: wo.woTitle,
-                      tenderNo: wo.tenderNo || form.tenderNo,
-                      tenderName: wo.tenderDesc || form.tenderName || "",
-                    });
-                  }}
-                />
+                {isOldEntry ? (
+                  <Input
+                    value={form.woNo || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, woNo: e.target.value })
+                    }
+                  />
+                ) : (
+                  <WorkOrderSearch
+                    orgId={orgId}
+                    value={form.woNo}
+                    onSelect={(wo) => {
+                      setForm({
+                        ...form,
+                        woNo: wo.woNo,
+                        woTitle: wo.woTitle,
+                        tenderNo: wo.tenderNo || form.tenderNo,
+                        tenderName: wo.tenderDesc || form.tenderName || "",
+                      });
+                    }}
+                  />
+                )}
               </div>
 
                 <div>
                   <Label className="font-bold">Work Order Title</Label>
 
                   <Input
-                    readOnly
-                    className="bg-slate-100 border-slate-200 rounded-xl"
+                    readOnly={!isOldEntry}
+                    className={
+                      isOldEntry
+                        ? "rounded-xl"
+                        : "bg-slate-100 border-slate-200 rounded-xl"
+                    }
                     value={form.woTitle || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, woTitle: e.target.value })
+                    }
                   />
                 </div>
               </div>
