@@ -27,6 +27,7 @@ interface User {
   employeeName: string;
   username: string;
   role: string;
+  name?: string;
 }
 
 interface Props {
@@ -48,14 +49,32 @@ export default function UserSearch({ orgId, value, onSelect, placeholder = "Sear
     const delay = setTimeout(async () => {
       try {
         setLoading(true);
-        const res = await fetch(
+
+        const userRes = await fetch(
           `/api/user/search?search=${encodeURIComponent(search)}&orgId=${orgId}`,
         );
 
-        const data = await res.json();
+        const userData = await userRes.json();
 
-        if (res.ok) {
-          setUsers(data.data || []);
+        if (userRes.ok && (userData.data || []).length > 0) {
+          setUsers(userData.data || []);
+          return;
+        }
+
+        const employeeRes = await fetch(
+          `/api/employee/search?search=${encodeURIComponent(search)}&limit=20&orgId=${orgId}`,
+        );
+
+        const employeeData = await employeeRes.json();
+
+        if (employeeRes.ok) {
+          const employees = (employeeData.data || []).map((employee: any) => ({
+            _id: employee._id,
+            employeeName: employee.name || employee.employeeName || "",
+            username: employee.phone || employee.empId || employee.email || "",
+            role: employee.designation || "EMPLOYEE",
+          }));
+          setUsers(employees);
         } else {
           setUsers([]);
         }
