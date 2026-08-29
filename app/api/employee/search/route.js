@@ -31,7 +31,7 @@ export async function GET(req) {
 
     const [total, employees] = await Promise.all([
       Employee.countDocuments(query),
-      Employee.find(query).skip(skip).limit(limit),
+      Employee.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
     ]);
 
     return NextResponse.json({

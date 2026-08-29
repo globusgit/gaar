@@ -223,7 +223,7 @@ export async function GET(req) {
     }
 
     const [orgs, total] = await Promise.all([
-      Organization.find(query).skip(skip).limit(limit),
+      Organization.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
       Organization.countDocuments(query),
     ]);
     return NextResponse.json(

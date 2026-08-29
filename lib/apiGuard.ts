@@ -71,6 +71,11 @@ export function sanitizeSortField(field: string): string {
     "isApproved",
     "isAuthorized",
     "role",
+    "client",
+    "clientId",
+    "website",
+    "emailId",
+    "state",
     "_id",
   ]);
   return allowed.has(field) ? field : "createdAt";

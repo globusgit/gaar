@@ -72,6 +72,9 @@ export async function GET(req) {
     const orgId = token.orgId;
     const search = searchParams.get("search") || "";
 
+    const sortField = sanitizeSortField(searchParams.get("sortField") || "createdAt");
+    const sortOrder = searchParams.get("sortOrder") === "asc" ? 1 : -1;
+
     const query = { orgId };
 
     if (search) {
@@ -87,7 +90,7 @@ export async function GET(req) {
     }
 
     const [clients, total] = await Promise.all([
-      Client.find(query).skip(skip).limit(limit),
+      Client.find(query).sort({ [sortField]: sortOrder }).skip(skip).limit(limit),
       Client.countDocuments(query),
     ]);
     return NextResponse.json(

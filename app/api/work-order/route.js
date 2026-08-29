@@ -111,7 +111,7 @@ export async function GET(req) {
     }
 
     const [workOrders, total] = await Promise.all([
-      WorkOrder.find(query).skip(skip).limit(limit),
+      WorkOrder.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
       WorkOrder.countDocuments(query),
     ]);
     return NextResponse.json(

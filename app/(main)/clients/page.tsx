@@ -22,6 +22,7 @@ type Client = {
 };
 
 type SortField =
+  | "createdAt"
   | "client"
   | "clientId"
   | "website"
@@ -37,8 +38,8 @@ export default function ClientsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const [sortField, setSortField] = useState<SortField>("client");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [sortField, setSortField] = useState<SortField>("createdAt");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {

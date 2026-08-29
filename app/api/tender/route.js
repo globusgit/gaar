@@ -132,7 +132,7 @@ export async function GET(req) {
     }
 
     const [tenders, total] = await Promise.all([
-      TenderInfo.find(query).skip(skip).limit(limit),
+      TenderInfo.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
       TenderInfo.countDocuments(query),
     ]);
 

@@ -74,9 +74,9 @@ export async function GET(req) {
     const skip = (page - 1) * limit;
     const orgId = token.orgId;
 
-    const [employees, total] = await Promise.all([
-      Employee.find({ orgId }).skip(skip).limit(limit),
-      Employee.countDocuments({ orgId }),
+    const [total, employees] = await Promise.all([
+      Employee.countDocuments(query),
+      Employee.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
     ]);
 
     return NextResponse.json(

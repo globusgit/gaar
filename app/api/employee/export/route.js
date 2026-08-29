@@ -25,7 +25,7 @@ export async function GET(req) {
     ];
   }
 
-  const data = await Employee.find(query).lean();
+  const data = await Employee.find(query).sort({ createdAt: -1 }).lean();
 
   const worksheet = XLSX.utils.json_to_sheet(data);
   const workbook = XLSX.utils.book_new();
