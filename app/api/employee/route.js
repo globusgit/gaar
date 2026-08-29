@@ -72,11 +72,36 @@ export async function GET(req) {
     const page = parseInt(searchParams.get("page")) || 1;
     const limit = parseInt(searchParams.get("limit")) || 20;
     const skip = (page - 1) * limit;
-    const orgId = token.orgId;
+    const search = searchParams.get("search") || "";
 
-    const [total, employees] = await Promise.all([
-      Employee.countDocuments(query),
+    const requestedOrgId = searchParams.get("orgId");
+    const orgId = token.role === "SYS_ADMIN" && requestedOrgId
+      ? requestedOrgId
+      : token.orgId;
+
+    const query = { orgId };
+
+    // Only filter to managers when explicitly requested (e.g. by the
+    // Reporting Manager picker) — the default listing should still show
+    // every employee.
+    if (searchParams.get("isManager") === "true") {
+      query.isManager = true;
+    }
+
+    if (search) {
+      const escapedSearch = sanitizeRegex(search);
+      query.$or = [
+        { name: { $regex: escapedSearch, $options: "i" } },
+        { empId: { $regex: escapedSearch, $options: "i" } },
+        { phone: { $regex: escapedSearch, $options: "i" } },
+        { email: { $regex: escapedSearch, $options: "i" } },
+        { designation: { $regex: escapedSearch, $options: "i" } },
+      ];
+    }
+
+    const [employees, total] = await Promise.all([
       Employee.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
+      Employee.countDocuments(query),
     ]);
 
     return NextResponse.json(

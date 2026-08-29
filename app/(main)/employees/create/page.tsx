@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { FormSelect } from "@/components/ui/form-select";
 import { Checkbox } from "@/components/ui/checkbox";
-import EmployeeSearch from "@/app/_components/EmployeeSearch";
+import UserSearch from "@/app/_components/searches/UserSearch";
 import PageHeader from "@/app/_components/PageHeader";
+import EmployeeSearch from "@/app/_components/EmployeeSearch";
 import { ADMIN_MODULES, BASIC_USER_MODULES } from "@/lib/userModules";
 
 const ACCOUNTANT_MODULES = [
@@ -88,12 +89,15 @@ export default function CreateEmployee() {
   const [errorMessage, setErrorMessage] = useState("");
   const [modulesManuallyEdited, setModulesManuallyEdited] = useState(false);
 
-  const fetchManagerUrl = useCallback(
-    (query: string) => {
-      return `/api/user/search?search=${query}&orgId=${orgId}`;
-    },
-    [orgId],
-  );
+  const isDirector = form.designation === "Director";
+
+  const fetchManagerUrl = useMemo(() => {
+  const targetOrgId = form.orgId || orgId;
+  return (query: string) =>
+    `/api/employee?search=${encodeURIComponent(query)}&limit=20&isManager=true${
+      targetOrgId ? `&orgId=${encodeURIComponent(targetOrgId)}` : ""
+    }`;
+}, [form.orgId, orgId]);
 
   useEffect(() => {
     const fetchDesignation = async () => {
@@ -151,7 +155,7 @@ export default function CreateEmployee() {
       phone: !form.phone.trim(),
       email: !form.email.trim(),
       designation: !form.designation.trim(),
-      managerName: !form.managerName.trim(),
+      managerName: !isDirector && !form.managerName.trim(),
       modules: form.modules.length === 0,
     };
 
@@ -358,15 +362,25 @@ export default function CreateEmployee() {
               label="Designation"
               value={form.designation}
               onValueChange={(value) => {
+                const becameDirector = value === "Director";
                 setForm((prev) => ({
                   ...prev,
                   designation: value,
+                  // Directors sit at the top of the hierarchy, so clear any
+                  // previously selected reporting manager.
+                  managerId: becameDirector ? "" : prev.managerId,
+                  managerName: becameDirector ? "" : prev.managerName,
                   modules: modulesManuallyEdited
                     ? prev.modules
                     : getDefaultModulesForForm(value, prev.isManager),
                 }));
-                if (errors.designation)
-                  setErrors({ ...errors, designation: false });
+                if (errors.designation || (becameDirector && errors.managerName)) {
+                  setErrors((prev) => ({
+                    ...prev,
+                    designation: false,
+                    ...(becameDirector ? { managerName: false } : {}),
+                  }));
+                }
               }}
               options={designations.map((d) => ({ value: d.listItem, label: d.listItem }))}
               placeholder="Select designation"
@@ -443,25 +457,35 @@ export default function CreateEmployee() {
 
             <div className="md:col-span-2">
               <label className="text-sm font-medium text-slate-700 block mb-2">
-                Reporting Manager <span className="text-red-500">*</span>
+                Reporting Manager{" "}
+                {!isDirector && <span className="text-red-500">*</span>}
+                {isDirector && (
+                  <span className="text-slate-400 font-normal">
+                    (not required for Director)
+                  </span>
+                )}
               </label>
               <EmployeeSearch
-                placeholder="Search manager..."
+                placeholder={
+                  isDirector
+                    ? "No reporting manager needed"
+                    : "Search manager..."
+                }
                 value={form.managerName}
                 fetchUrl={fetchManagerUrl}
-                displayField="employeeName"
+                displayField="name"
                 error={!!errors.managerName}
                 onSelect={(m) => {
                   setForm({
                     ...form,
                     managerId: m._id,
-                    managerName: m.employeeName,
+                    managerName: m.name,
                   });
                   if (errors.managerName)
                     setErrors({ ...errors, managerName: false });
                 }}
               />
-              {errors.managerName && (
+              {!isDirector && errors.managerName && (
                 <p className="text-sm text-red-600 mt-1">
                   * This is Mandatory
                 </p>

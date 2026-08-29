@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import connectDB from "@/lib/mongoose"
 import Employee from "@/models/Employee"
 import User from "@/models/User"
-import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard"
+import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, canAccessOrg } from "@/lib/apiGuard"
 
 export async function GET(req) {
   const token = await requireAuth(req);
@@ -12,7 +12,15 @@ export async function GET(req) {
 
   const { searchParams } = new URL(req.url)
   const search = sanitizeRegex(searchParams.get("search") || "")
-  const orgId = token.orgId
+  const requestedOrgId = searchParams.get("orgId")
+  // Honor an explicit ?orgId= only when the caller is allowed to see it
+  // (their own org, or SYS_ADMIN). This matters when a SYS_ADMIN/ADMIN is
+  // creating an employee under a different organization than their own —
+  // otherwise the manager search would always scope to the caller's org
+  // and return "no user found" for every other org.
+  const orgId = requestedOrgId && canAccessOrg(token, requestedOrgId)
+    ? requestedOrgId
+    : token.orgId
   const page = parseInt(searchParams.get("page")) || 1
   const limit = parseInt(searchParams.get("limit")) || 10
   const skip = (page - 1) * limit
