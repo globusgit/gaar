@@ -91,10 +91,25 @@ export async function PUT(req, { params }) {
       returnDocument: "after",
     });
 
-    if (updated && modules.length > 0) {
+    if (updated) {
+      const userUpdate = {
+        $set: {
+          employeeName: updated.name,
+          empId: updated.empId,
+          username: updated.empId,
+        },
+      };
+
+      if (modules.length > 0) {
+        userUpdate.$set.modules = modules;
+      }
+
       await User.updateOne(
-        { username: updated.empId, orgId: token.orgId },
-        { $set: { modules } },
+        {
+          orgId: token.orgId,
+          $or: [{ username: existing.empId }, { empId: existing.empId }],
+        },
+        userUpdate,
       );
     }
 

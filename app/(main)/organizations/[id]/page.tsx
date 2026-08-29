@@ -56,6 +56,39 @@ export default function EditOrganizationPage() {
     regDate: "",
   });
 
+  const ensureListItemValue = (items: any[], currentValue: string) => {
+    const safeValue = (currentValue || "").trim();
+    if (!safeValue) return items;
+
+    const hasMatch = items.some(
+      (item) =>
+        String(item?.listItem ?? item?.value ?? item?.label ?? "")
+          .trim()
+          .toLowerCase() === safeValue.toLowerCase(),
+    );
+
+    if (hasMatch) return items;
+
+    return [{ _id: `fallback-${safeValue}`, listItem: safeValue }, ...items];
+  };
+
+  const normalizeText = (value: string | null | undefined) =>
+    String(value ?? "").trim();
+
+  const ensureCountryStateValue = (items: any[], currentValue: string) => {
+    const safeValue = normalizeText(currentValue);
+    if (!safeValue) return items;
+
+    const hasMatch = items.some((item) => {
+      const itemValue = normalizeText(item?.value ?? item?.label ?? "");
+      return itemValue.toLowerCase() === safeValue.toLowerCase();
+    });
+
+    if (hasMatch) return items;
+
+    return [{ value: safeValue, label: safeValue }, ...items];
+  };
+
   useEffect(() => {
     if (id) {
       fetchOrganization();
@@ -65,12 +98,8 @@ export default function EditOrganizationPage() {
     fetchLists();
   }, [id]);
 
-  // Fetch states whenever country changes
-  useEffect(() => {
-    if (formData.country) {
-      fetchStates(formData.country);
-    }
-  }, [formData.country]);
+  // State options are loaded only when the selected country is known
+  // to avoid race conditions with the organization record fetch.
 
   const fetchOrganization = async () => {
     try {
@@ -82,7 +111,7 @@ export default function EditOrganizationPage() {
 
       const data = await res.json();
 
-      setFormData({
+      const nextForm = {
         orgName: data.orgName || "",
         contactName: data.contactName || "",
         contactDesignation: data.contactDesignation || "",
@@ -91,8 +120,8 @@ export default function EditOrganizationPage() {
         website: data.website || "",
         address: data.address || "",
         city: data.city || "",
-        state: data.state || "",
-        country: data.country || "",
+        state: normalizeText(data.state),
+        country: normalizeText(data.country),
         pincode: data.pincode || "",
         status: data.status || "",
         pan: data.pan || "",
@@ -103,7 +132,15 @@ export default function EditOrganizationPage() {
         regDate: data.regDate
           ? new Date(data.regDate).toISOString().split("T")[0]
           : "",
-      });
+      };
+
+      setFormData(nextForm);
+
+      if (nextForm.country) {
+        await fetchStates(nextForm.country, nextForm.state);
+      } else {
+        setStates([]);
+      }
     } catch (error) {
       console.error(error);
     }
@@ -136,41 +173,41 @@ export default function EditOrganizationPage() {
   };
 
     // States API based on country
-  const fetchStates = async (country: string) => {
-    try {
-      const res = await fetch(`/api/country-info/states?country=${country}`);
+  const fetchStates = async (country: string, selectedState = "") => {
+const fallbackState = normalizeText(selectedState || formData.state);
 
-      if (!res.ok) {
-        console.error("Failed to fetch states:", res.status);
-        setStates(formData.state ? [{ value: formData.state, label: formData.state }] : []);
-        return;
+    try {
+      const res = await fetch(`/api/country-info/states?country=${encodeURIComponent(country)}`);
+
+      let mapped: any[] = [];
+
+      if (res.ok) {
+        const data = await res.json();
+        mapped = Array.isArray(data)
+          ? data
+              .map((item: any) => ({
+                value: normalizeText(item.state ?? item.value ?? item.label),
+                label: normalizeText(item.state ?? item.label ?? item.value),
+              }))
+              .filter((item) => item.value)
+          : [];
       }
 
-      const data = await res.json();
-
-      const mapped = Array.isArray(data)
-        ? data.map((item: any) => ({
-            value: item.state,
-            label: item.state,
-          }))
-        : [];
-
-      // Make sure the organization's currently saved state is always
-      // selectable/visible, even if it's missing from the fetched list
-      // (e.g. legacy data, casing mismatch, or the list not covering it).
-      if (
-        formData.state &&
-        !mapped.some(
+      if (fallbackState) {
+        const exists = mapped.some(
           (item) =>
-            item.value.toLowerCase() === formData.state.toLowerCase(),
-        )
-      ) {
-        mapped.unshift({ value: formData.state, label: formData.state });
+            normalizeText(item.value).toLowerCase() === fallbackState.toLowerCase(),
+        );
+
+        if (!exists) {
+          mapped = [{ value: fallbackState, label: fallbackState }, ...mapped];
+        }
       }
 
       setStates(mapped);
     } catch (error) {
       console.error(error);
+      setStates(fallbackState ? [{ value: fallbackState, label: fallbackState }] : []);
     }
   };
 
@@ -189,9 +226,9 @@ export default function EditOrganizationPage() {
       const modeData = await modeRes.json();
       const orgTypeData = await orgTypeRes.json();
 
-      setIndustryTypes(normalizeList(industryData));
-      setModeOfRegistrations(normalizeList(modeData));
-      setOrgTypes(normalizeList(orgTypeData));
+      setIndustryTypes(ensureListItemValue(normalizeList(industryData), formData.industryType));
+      setModeOfRegistrations(ensureListItemValue(normalizeList(modeData), formData.modeOfRegistration));
+      setOrgTypes(ensureListItemValue(normalizeList(orgTypeData), formData.orgType));
     } catch (error) {
       console.error(error);
     }
@@ -351,12 +388,14 @@ export default function EditOrganizationPage() {
 
             <Select
               value={formData.country}
-              onValueChange={(value) => {
+              onValueChange={async (value) => {
                 setFormData((prev) => ({
                   ...prev,
                   country: value,
                   state: "",
                 }));
+
+                await fetchStates(value, "");
               }}
             >
               <SelectTrigger>
