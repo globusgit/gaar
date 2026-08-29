@@ -93,6 +93,41 @@ export default function ReceivableForm({ id }: { id?: string }) {
   }, [id]);
 
 const handleSubmit = async () => {
+    if (!form.type) {
+      alert("Type is required");
+      return;
+    }
+
+    if (!form.description || !form.description.trim()) {
+      alert("Description is required");
+      return;
+    }
+
+    if (!form.receivableAmount || Number(form.receivableAmount) <= 0) {
+      alert("Receivable Amount is required");
+      return;
+    }
+
+    if (!form.vertical) {
+      alert("Vertical is required");
+      return;
+    }
+
+    if (!form.subVertical) {
+      alert("Sub Vertical is required");
+      return;
+    }
+
+    if (!form.paymentFrom || !form.paymentFrom.trim()) {
+      alert("Payment From is required");
+      return;
+    }
+
+    if (!form.status) {
+      alert("Status is required");
+      return;
+    }
+
     const method = id ? "PUT" : "POST";
     const url = id ? `/api/receivable/${id}` : `/api/receivable`;
 

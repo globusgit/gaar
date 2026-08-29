@@ -41,7 +41,6 @@ const ReceivableInfoSchema = new mongoose.Schema(
     },
     owner: {
       type: String,
-      required: true,
     },
     status: {
       type: String,
