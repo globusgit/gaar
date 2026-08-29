@@ -2,7 +2,17 @@ import { connectDB } from "@/lib/mongoose";
 import PaymentInfo from "@/models/PaymentInfo";
 import Employee from "@/models/Employee";
 import * as XLSX from "xlsx";
-import { requireAuth, sanitizeRegex } from "@/lib/apiGuard";
+import { requireAuth, buildSearchOr } from "@/lib/apiGuard";
+
+const PAYMENT_SEARCH_FIELDS = {
+  stringFields: [
+    "paymentType","frType","woNo","woTitle","tenderNo","tenderDesc","description",
+    "vertical","subVertical","paymentTo","requestedBy","approvedBy","authorizedBy",
+    "status","paymentPriority","requestNo","state",
+  ],
+  numberFields: ["requestAmount","paidAmount","balanceAmount"],
+  dateFields: ["requestedDate","approvedDate","authorizationDate","dueDate","paidDate"],
+};
 
 export async function GET(req) {
   await connectDB();
@@ -31,16 +41,8 @@ export async function GET(req) {
     }
   }
 
-  if (search && search.length >= 3) {
-    const escapedSearch = sanitizeRegex(search);
-    query.$or = [
-      { description: { $regex: escapedSearch, $options: "i" } },
-      { status: { $regex: escapedSearch, $options: "i" } },
-      { requestedBy: { $regex: escapedSearch, $options: "i" } },
-      { paymentPriority: { $regex: escapedSearch, $options: "i" } },
-      { vertical: { $regex: escapedSearch, $options: "i" } },
-      { state: { $regex: escapedSearch, $options: "i" } },
-    ];
+  if (search && search.length >= 2) {
+    query.$or = buildSearchOr(search, PAYMENT_SEARCH_FIELDS);
   }
 
   const data = await PaymentInfo.find(query).lean();

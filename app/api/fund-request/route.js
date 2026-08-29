@@ -7,11 +7,21 @@ import Employee from "@/models/Employee";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { emailApproversForNewFundRequest } from "@/lib/email";
-import { requireAuth, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
+import { requireAuth, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
 
 const SAFE_FR_CREATE_FIELDS = [
   "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
 ];
+
+const FR_SEARCH_FIELDS = {
+  stringFields: [
+    "frNo","description","frType","paymentType","woNo","woTitle","vertical",
+    "subVertical","paymentTo","requestedBy","approvedBy","authorizedBy",
+    "status","paymentPriority","state","tenderNo","tenderDesc","woDepartment",
+  ],
+  numberFields: ["amount"],
+  dateFields: ["requestedDate","approvalDate","authorizationDate","dueDate","bgMaturityDate"],
+};
 
 export async function GET(req) {
   try {
@@ -60,22 +70,7 @@ export async function GET(req) {
     }
 
     if (search) {
-      const escapedSearch = sanitizeRegex(search);
-      filter.$or = [
-        { frNo: { $regex: escapedSearch, $options: "i" } },
-        { state: { $regex: escapedSearch, $options: "i" } },
-        { vertical: { $regex: escapedSearch, $options: "i" } },
-        { subVertical: { $regex: escapedSearch, $options: "i" } },
-        { description: { $regex: escapedSearch, $options: "i" } },
-        { status: { $regex: escapedSearch, $options: "i" } },
-        { paymentType: { $regex: escapedSearch, $options: "i" } },
-        { frType: { $regex: escapedSearch, $options: "i" } },
-        { paymentTo: { $regex: escapedSearch, $options: "i" } },
-        { requestedBy: { $regex: escapedSearch, $options: "i" } },
-        { amount: { $regex: escapedSearch, $options: "i" } },
-        { tenderNo: { $regex: escapedSearch, $options: "i" } },
-        { woNo: { $regex: escapedSearch, $options: "i" } },
-      ];
+      filter.$or = buildSearchOr(search, FR_SEARCH_FIELDS);
     }
 
     const [frs, total] = await Promise.all([

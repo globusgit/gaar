@@ -2,7 +2,17 @@ import { connectDB } from "@/lib/mongoose";
 import FundRequest from "@/models/FundRequest";
 import Employee from "@/models/Employee";
 import * as XLSX from "xlsx";
-import { requireAuth, sanitizeRegex } from "@/lib/apiGuard";
+import { requireAuth, buildSearchOr } from "@/lib/apiGuard";
+
+const FR_SEARCH_FIELDS = {
+  stringFields: [
+    "frNo","description","frType","paymentType","woNo","woTitle","vertical",
+    "subVertical","paymentTo","requestedBy","approvedBy","authorizedBy",
+    "status","paymentPriority","state","tenderNo","tenderDesc","woDepartment",
+  ],
+  numberFields: ["amount"],
+  dateFields: ["requestedDate","approvalDate","authorizationDate","dueDate","bgMaturityDate"],
+};
 
 export async function GET(req) {
   await connectDB();
@@ -33,11 +43,7 @@ export async function GET(req) {
   }
 
   if (search) {
-    const escapedSearch = sanitizeRegex(search);
-    filter.$or = [
-      { frNo: { $regex: escapedSearch, $options: "i" } },
-      { description: { $regex: escapedSearch, $options: "i" } },
-    ];
+    filter.$or = buildSearchOr(search, FR_SEARCH_FIELDS);
   }
 
   const data = await FundRequest.find(filter);

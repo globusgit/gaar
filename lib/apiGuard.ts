@@ -80,6 +80,55 @@ export function sanitizeRegex(input: string): string {
   return input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+type SearchFieldConfig = {
+  stringFields?: string[];
+  numberFields?: string[];
+  dateFields?: string[];
+};
+
+/**
+ * Builds a Mongo/Mongoose $or clause that searches across string, number, and
+ * date fields for a single free-text term. $regex only matches string BSON
+ * values, so number/date fields are matched via $expr + $toString /
+ * $dateToString instead.
+ */
+export function buildSearchOr(
+  rawSearch: string,
+  { stringFields = [], numberFields = [], dateFields = [] }: SearchFieldConfig,
+): Record<string, unknown>[] {
+  const escapedSearch = sanitizeRegex(rawSearch);
+
+  return [
+    ...stringFields.map((field) => ({
+      [field]: { $regex: escapedSearch, $options: "i" },
+    })),
+    ...numberFields.map((field) => ({
+      $expr: {
+        $regexMatch: {
+          input: { $toString: { $ifNull: [`$${field}`, ""] } },
+          regex: escapedSearch,
+          options: "i",
+        },
+      },
+    })),
+    ...dateFields.map((field) => ({
+      $expr: {
+        $regexMatch: {
+          input: {
+            $cond: [
+              { $ifNull: [`$${field}`, false] },
+              { $dateToString: { date: `$${field}`, format: "%Y-%m-%d" } },
+              "",
+            ],
+          },
+          regex: escapedSearch,
+          options: "i",
+        },
+      },
+    })),
+  ];
+}
+
 export function isAdminOrSysAdmin(token: { role: string } | null | undefined): boolean {
   return token?.role === "SYS_ADMIN" || token?.role === "ADMIN";
 }
