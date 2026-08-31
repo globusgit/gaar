@@ -139,12 +139,6 @@ export default function EditOrganizationPage() {
       };
 
       setFormData(nextForm);
-
-      if (nextForm.country) {
-        await fetchStates(nextForm.country, nextForm.state);
-      } else {
-        setStates([]);
-      }
     } catch (error) {
       console.error(error);
     }
@@ -199,6 +193,9 @@ export default function EditOrganizationPage() {
 
       const hasSelectedState = !!fallbackState &&
         mapped.some((item) => matchesSelectValue(item.value, fallbackState));
+      const selectedStateOption = mapped.find((item) =>
+        matchesSelectValue(item.value, fallbackState),
+      );
 
       if (fallbackState && !hasSelectedState) {
         mapped = [{ value: fallbackState, label: fallbackState }, ...mapped];
@@ -206,7 +203,12 @@ export default function EditOrganizationPage() {
 
       setStates(mapped);
 
-      if (fallbackState && !hasSelectedState) {
+      if (fallbackState && selectedStateOption) {
+        setFormData((prev) => ({
+          ...prev,
+          state: selectedStateOption.value,
+        }));
+      } else if (fallbackState && !hasSelectedState) {
         setFormData((prev) => ({
           ...prev,
           state: fallbackState,
@@ -224,6 +226,14 @@ export default function EditOrganizationPage() {
       }
     }
   };
+
+  useEffect(() => {
+    if (formData.country) {
+      fetchStates(formData.country, formData.state);
+    } else {
+      setStates([]);
+    }
+  }, [formData.country, formData.state]);
 
   // Fetch dropdown lists
   const fetchLists = async () => {
