@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import Employee from "@/models/Employee";
-import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
+import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, canAccessOrg } from "@/lib/apiGuard";
 
 export async function GET(req) {
   const token = await requireAuth(req);
@@ -14,16 +14,20 @@ export async function GET(req) {
     const page = Number(searchParams.get("page") || 1)
     const limit = Number(searchParams.get("limit") || 10)
     const search = sanitizeRegex(searchParams.get("search") || "")
-    const orgId = token.orgId
+    const requestedOrgId = searchParams.get("orgId")
+    const orgId = requestedOrgId && canAccessOrg(token, requestedOrgId)
+      ? requestedOrgId
+      : token.orgId
 
-    const query = { orgId }
+    const query = { ...(orgId ? { orgId } : {}) }
 
     if (search) {
       query.$or = [
         { name: { $regex: search, $options: "i" } },
         { empId: { $regex: search, $options: "i" } },
         { email: { $regex: search, $options: "i" } },
-        { phone: { $regex: search, $options: "i" } }
+        { phone: { $regex: search, $options: "i" } },
+        { designation: { $regex: search, $options: "i" } }
       ]
     }
 

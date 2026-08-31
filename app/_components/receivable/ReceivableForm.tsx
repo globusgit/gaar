@@ -24,7 +24,7 @@ export default function ReceivableForm({ id }: { id?: string }) {
   const router = useRouter();
 
   const { data: session } = useSession();
-  const orgId = session?.user?.orgId || "INTR";
+  const orgId = session?.user?.orgId ?? "";
 
   const [form, setForm] = useState<any>({});
   const [transactions, setTransactions] = useState<any[]>([]);

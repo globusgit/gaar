@@ -134,10 +134,25 @@ export async function proxy(req: NextRequest) {
     "/api/work-order/search",
   ].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
+  const isReceivableOwnerLookup = [
+    "/api/employee/search",
+    "/api/user/search",
+  ].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+
   if (
     req.method === "GET" &&
     modules.includes("fund-request") &&
     isFundRequestLookup
+  ) {
+    return NextResponse.next();
+  }
+
+  // Receivables use employees and users as owner lookup data. Permit these
+  // read-only searches for receivable users without granting either module.
+  if (
+    req.method === "GET" &&
+    modules.includes("receivables") &&
+    isReceivableOwnerLookup
   ) {
     return NextResponse.next();
   }

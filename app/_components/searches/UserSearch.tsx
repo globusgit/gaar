@@ -50,34 +50,54 @@ export default function UserSearch({ orgId, value, onSelect, placeholder = "Sear
       try {
         setLoading(true);
 
-        const userRes = await fetch(
-          `/api/user/search?search=${encodeURIComponent(search)}&orgId=${orgId}`,
-        );
+        const params = new URLSearchParams({
+          limit: "200",
+        });
 
-        const userData = await userRes.json();
-
-        if (userRes.ok && (userData.data || []).length > 0) {
-          setUsers(userData.data || []);
-          return;
+        if (search) {
+          params.set("search", search);
         }
 
-        const employeeRes = await fetch(
-          `/api/employee/search?search=${encodeURIComponent(search)}&limit=20&orgId=${orgId}`,
+        if (orgId) {
+          params.set("orgId", orgId);
+        }
+
+        const userParams = new URLSearchParams({ limit: "200" });
+        if (search) {
+          userParams.set("search", search);
+        }
+        if (orgId) {
+          userParams.set("orgId", orgId);
+        }
+
+        const [employeeRes, userRes] = await Promise.all([
+          fetch(`/api/employee/search?${params.toString()}`),
+          fetch(`/api/user/search?${userParams.toString()}`),
+        ]);
+        const employeeData = employeeRes.ok ? await employeeRes.json() : { data: [] };
+        const userData = userRes.ok ? await userRes.json() : { data: [] };
+
+        const mappedEmployees = (employeeData.data || []).map((employee: any) => ({
+          _id: employee._id,
+          employeeName: employee.name || employee.employeeName || "",
+          username: employee.phone || employee.empId || employee.email || "",
+          role: employee.designation || "EMPLOYEE",
+        }));
+
+        const mappedUsers = (userData.data || []).map((user: any) => ({
+          _id: user._id,
+          employeeName: user.employeeName || user.name || "",
+          username: user.username || user.phone || user.email || "",
+          role: user.role || "USER",
+        }));
+
+        const finalList = [...mappedEmployees, ...mappedUsers].filter(
+          (item, index, arr) =>
+            item.employeeName &&
+            arr.findIndex((entry) => entry._id === item._id || entry.employeeName === item.employeeName) === index,
         );
 
-        const employeeData = await employeeRes.json();
-
-        if (employeeRes.ok) {
-          const employees = (employeeData.data || []).map((employee: any) => ({
-            _id: employee._id,
-            employeeName: employee.name || employee.employeeName || "",
-            username: employee.phone || employee.empId || employee.email || "",
-            role: employee.designation || "EMPLOYEE",
-          }));
-          setUsers(employees);
-        } else {
-          setUsers([]);
-        }
+        setUsers(finalList);
       } catch (error) {
         console.error(error);
         setUsers([]);
