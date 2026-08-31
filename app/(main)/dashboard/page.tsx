@@ -19,6 +19,7 @@ import {
   User,
   Building2,
   FileText,
+  X,
 } from "lucide-react";
 import PageHeader from "@/app/_components/PageHeader";
 
@@ -37,6 +38,14 @@ type StatItemProps = {
   label: string;
   value: string | number;
   color: string;
+  moduleType?: string;
+  moduleName?: string;
+  onSelect?: (moduleName: string, moduleType: string) => void;
+};
+
+type ListItemData = {
+  _id: string;
+  [key: string]: any;
 };
 
 type FundRequestItem = {
@@ -109,6 +118,12 @@ export default function DashboardPage() {
   const hasLoadedDashboard = useRef(false);
   userModulesRef.current = userModules;
   const userModulesKey = userModules.join("|");
+
+  // State for list view
+  const [selectedModule, setSelectedModule] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [listData, setListData] = useState<ListItemData[]>([]);
+  const [listLoading, setListLoading] = useState(false);
 
   useEffect(() => {
     if (status !== "authenticated" || !session?.user?.id) return;
@@ -328,6 +343,106 @@ export default function DashboardPage() {
     };
   }, [status, userModulesKey]);
 
+  const fetchListData = async (moduleName: string, moduleType: string) => {
+    setListLoading(true);
+    try {
+      let url = "";
+      let filterFn: (item: any) => boolean = () => true;
+
+      // Map module type to API endpoint and filter function
+      if (moduleName === "receivables") {
+        url = `/api/receivable?limit=100`;
+        if (moduleType === "Received") {
+          filterFn = (item) => item.status === "Received";
+        } else if (moduleType === "Pending") {
+          filterFn = (item) => item.balanceReceivableAmount > 0 && item.status !== "Received";
+        } else if (moduleType === "Past Due Date") {
+          filterFn = (item) => {
+            if (!item.dueDate || !item.balanceReceivableAmount || item.balanceReceivableAmount <= 0) {
+              return false;
+            }
+            return new Date(item.dueDate) < new Date();
+          };
+        }
+      } else if (moduleName === "payments") {
+        url = `/api/payment?limit=100`;
+        if (moduleType === "Paid") {
+          filterFn = (item) => item.status === "Paid" || item.balanceAmount === 0;
+        } else if (moduleType === "Pending") {
+          filterFn = (item) => item.balanceAmount > 0 && item.status !== "Paid";
+        } else if (moduleType === "Past Due Date") {
+          filterFn = (item) => {
+            if (!item.dueDate || !item.balanceAmount || item.balanceAmount <= 0) {
+              return false;
+            }
+            return new Date(item.dueDate) < new Date();
+          };
+        }
+      } else if (moduleName === "work-orders") {
+        url = `/api/work-order?limit=100`;
+        if (moduleType === "Live") {
+          filterFn = (item) => item.status === "Pending";
+        } else if (moduleType === "Completed") {
+          filterFn = (item) => item.status === "Completed";
+        } else if (moduleType === "Suspended") {
+          filterFn = (item) => item.status === "Suspended";
+        }
+      } else if (moduleName === "amc-work-orders") {
+        url = `/api/work-order?limit=100&amc=true`;
+        if (moduleType === "Live") {
+          filterFn = (item) => item.status === "Pending";
+        } else if (moduleType === "Completed") {
+          filterFn = (item) => item.status === "Completed";
+        }
+      } else if (moduleName === "employees") {
+        url = `/api/employee?limit=100`;
+        if (moduleType === "Managers") {
+          filterFn = (item) => item.isManager === true;
+        } else if (moduleType === "Active") {
+          filterFn = (item) => item.status === "Active";
+        }
+      } else if (moduleName === "clients") {
+        url = `/api/client?limit=100`;
+      } else if (moduleName === "tenders") {
+        url = `/api/tender?limit=100`;
+        if (moduleType === "Active") {
+          filterFn = (item) => item.status === "Active";
+        } else if (moduleType === "Pending") {
+          filterFn = (item) => ["Submitted", "Draft", "Pending"].includes(item.status);
+        } else if (moduleType === "L1") {
+          filterFn = (item) => item.position === "L1";
+        } else if (moduleType === "L2") {
+          filterFn = (item) => item.position === "L2";
+        } else if (moduleType === "Lost") {
+          filterFn = (item) => item.status === "Lost";
+        }
+      }
+
+      if (!url) return;
+
+      const res = await fetch(url, { cache: "no-store" });
+      const data = await res.json();
+
+      let items: ListItemData[] = [];
+      if (Array.isArray(data)) {
+        items = data;
+      } else if (data?.data && Array.isArray(data.data)) {
+        items = data.data;
+      }
+
+      // Apply filter function
+      const filteredItems = moduleType === "Total" ? items : items.filter(filterFn);
+
+      setListData(filteredItems.slice(0, 50));
+      setSelectedModule(moduleName);
+      setSelectedType(moduleType);
+    } catch (err) {
+      console.error("Failed to fetch list data:", err);
+    } finally {
+      setListLoading(false);
+    }
+  };
+
   if (status === "loading" || loading) {
     return (
       <div className="flex h-[80vh] items-center justify-center">
@@ -350,24 +465,36 @@ export default function DashboardPage() {
                   label="Total"
                   value={`₹${receivables?.totalReceivableAmount || 0}`}
                   color="bg-slate-700"
+                  moduleName="receivables"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={CheckCircle2}
                   label="Received"
                   value={`₹${receivables?.totalReceivedAmount || 0}`}
                   color="bg-emerald-600"
+                  moduleName="receivables"
+                  moduleType="Received"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={Clock3}
                   label="Pending"
-                  value={`₹${receivables?.totalBalanceReceivableAmount || 0}`}
+                  value={`₹${Number(receivables?.totalBalanceReceivableAmount || 0).toFixed(2)}`}
                   color="bg-amber-500"
+                  moduleName="receivables"
+                  moduleType="Pending"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={AlertTriangle}
                   label="Past Due Date"
                   value={`${receivables?.totalPastDueDateReceivables || 0}`}
                   color="bg-red-500"
+                  moduleName="receivables"
+                  moduleType="Past Due Date"
+                  onSelect={fetchListData}
                 />
               </>
             ),
@@ -387,24 +514,36 @@ export default function DashboardPage() {
                   label="Total"
                   value={`₹${payments?.totalPaymentAmount || 0}`}
                   color="bg-slate-700"
+                  moduleName="payments"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={CheckCircle2}
                   label="Paid"
                   value={`₹${payments?.totalPaidAmount || 0}`}
                   color="bg-blue-600"
+                  moduleName="payments"
+                  moduleType="Paid"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={Clock3}
                   label="Pending"
                   value={`₹${payments?.totalBalancePaymentAmount || 0}`}
                   color="bg-amber-500"
+                  moduleName="payments"
+                  moduleType="Pending"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={AlertTriangle}
                   label="Past Due Date"
                   value={`${payments?.totalPastDueDatePayments || 0}`}
                   color="bg-red-500"
+                  moduleName="payments"
+                  moduleType="Past Due Date"
+                  onSelect={fetchListData}
                 />
               </>
             ),
@@ -424,24 +563,36 @@ export default function DashboardPage() {
                   label="Total"
                   value={workOrders?.totalWorkOrders || 0}
                   color="bg-slate-700"
+                  moduleName="work-orders"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={BadgeCheck}
                   label="Live"
                   value={workOrders?.totalPendingWorkOrders || 0}
                   color="bg-green-600"
+                  moduleName="work-orders"
+                  moduleType="Live"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={CheckCircle2}
                   label="Completed"
                   value={workOrders?.totalCompletedWorkOrders || 0}
                   color="bg-blue-600"
+                  moduleName="work-orders"
+                  moduleType="Completed"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={PauseCircle}
                   label="Suspended"
                   value={workOrders?.totalSuspendedWorkOrders || 0}
                   color="bg-red-500"
+                  moduleName="work-orders"
+                  moduleType="Suspended"
+                  onSelect={fetchListData}
                 />
               </>
             ),
@@ -457,18 +608,27 @@ export default function DashboardPage() {
                   label="Total"
                   value={amcWorkOrders?.totalWorkOrders || 0}
                   color="bg-slate-700"
+                  moduleName="amc-work-orders"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={BadgeCheck}
                   label="Live"
                   value={amcWorkOrders?.totalPendingWorkOrders || 0}
                   color="bg-green-600"
+                  moduleName="amc-work-orders"
+                  moduleType="Live"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={CheckCircle2}
                   label="Completed"
                   value={amcWorkOrders?.totalCompletedWorkOrders || 0}
                   color="bg-cyan-600"
+                  moduleName="amc-work-orders"
+                  moduleType="Completed"
+                  onSelect={fetchListData}
                 />
               </>
             ),
@@ -488,18 +648,27 @@ export default function DashboardPage() {
                   label="Total"
                   value={employeeStats?.totalEmployees || 0}
                   color="bg-slate-700"
+                  moduleName="employees"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={User}
                   label="Managers"
                   value={employeeStats?.totalManagers || 0}
                   color="bg-indigo-600"
+                  moduleName="employees"
+                  moduleType="Managers"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={CheckCircle2}
                   label="Active"
                   value={employeeStats?.totalActive || 0}
                   color="bg-green-600"
+                  moduleName="employees"
+                  moduleType="Active"
+                  onSelect={fetchListData}
                 />
               </>
             ),
@@ -519,6 +688,9 @@ export default function DashboardPage() {
                   label="Total Clients"
                   value={clientStats?.totalClients || 0}
                   color="bg-teal-600"
+                  moduleName="clients"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
               </>
             ),
@@ -539,36 +711,54 @@ export default function DashboardPage() {
                   label="Total"
                   value={tenderStats?.totalTenders || 0}
                   color="bg-slate-700"
+                  moduleName="tenders"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={BadgeCheck}
                   label="Active"
                   value={tenderStats?.totalActive || 0}
                   color="bg-green-600"
+                  moduleName="tenders"
+                  moduleType="Active"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={Clock3}
                   label="Pending"
                   value={tenderStats?.pendingTenders || 0}
                   color="bg-amber-500"
+                  moduleName="tenders"
+                  moduleType="Pending"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={BadgeCheck}
                   label="L1"
                   value={tenderStats?.l1Tenders || 0}
                   color="bg-emerald-600"
+                  moduleName="tenders"
+                  moduleType="L1"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={BadgeCheck}
                   label="L2"
                   value={tenderStats?.l2Tenders || 0}
                   color="bg-blue-600"
+                  moduleName="tenders"
+                  moduleType="L2"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={AlertTriangle}
                   label="Lost"
                   value={tenderStats?.lostTenders || 0}
                   color="bg-red-500"
+                  moduleName="tenders"
+                  moduleType="Lost"
+                  onSelect={fetchListData}
                 />
               </div>
             ),
@@ -641,6 +831,21 @@ export default function DashboardPage() {
           </DashboardCard>
         ))}
       </div>
+
+      {/* List View Popup Modal */}
+      {selectedModule && selectedType && (
+        <ListViewModal
+          moduleName={selectedModule}
+          moduleType={selectedType}
+          data={listData}
+          loading={listLoading}
+          onClose={() => {
+            setSelectedModule(null);
+            setSelectedType(null);
+            setListData([]);
+          }}
+        />
+      )}
 
       {/* Bottom Layout */}
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -766,7 +971,7 @@ export default function DashboardPage() {
                     </div>
 
                     <span className="font-bold text-red-600">
-                      ₹{item.balanceReceivableAmount}
+                      ₹{Number(item.balanceReceivableAmount || 0).toFixed(2)}
                     </span>
                   </div>
 
@@ -808,9 +1013,20 @@ function DashboardCard({
   );
 }
 
-function StatItem({ icon: Icon, label, value, color }: StatItemProps) {
+function StatItem({ icon: Icon, label, value, color, moduleType, moduleName, onSelect }: StatItemProps) {
+  const handleClick = () => {
+    if (onSelect && moduleName && moduleType) {
+      onSelect(moduleName, moduleType);
+    }
+  };
+
   return (
-    <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-3">
+    <div
+      onClick={handleClick}
+      className={`flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-3 ${
+        onSelect ? "cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:shadow-md hover:-translate-y-0.5" : ""
+      }`}
+    >
       <div className="flex items-center gap-3">
         <div className={`rounded-xl p-2 ${color}`}>
           <Icon className="h-4 w-4 text-white" />
@@ -821,5 +1037,163 @@ function StatItem({ icon: Icon, label, value, color }: StatItemProps) {
 
       <span className="text-sm font-bold text-slate-800">{value}</span>
     </div>
+  );
+}
+
+function ListViewModal({
+  moduleName,
+  moduleType,
+  data,
+  loading,
+  onClose,
+}: {
+  moduleName: string;
+  moduleType: string;
+  data: ListItemData[];
+  loading: boolean;
+  onClose: () => void;
+}) {
+  const getDisplayValue = (item: ListItemData, field: string) => {
+    const value = item[field];
+    if (typeof value === "number" && field.toLowerCase().includes("amount")) {
+      return `₹${value.toFixed(2)}`;
+    }
+    if (field === "dueDate" || field.includes("Date")) {
+      return new Date(value).toLocaleDateString();
+    }
+    return value || "—";
+  };
+
+  const getColumns = (): { field: string; label: string }[] => {
+    if (moduleName === "receivables") {
+      return [
+        { field: "paymentFrom", label: "Payment From" },
+        { field: "invoiceNo", label: "Invoice No" },
+        { field: "balanceReceivableAmount", label: "Balance Amount" },
+        { field: "dueDate", label: "Due Date" },
+        { field: "status", label: "Status" },
+      ];
+    } else if (moduleName === "payments") {
+      return [
+        { field: "paymentTo", label: "Payment To" },
+        { field: "requestNo", label: "Request No" },
+        { field: "balanceAmount", label: "Balance Amount" },
+        { field: "dueDate", label: "Due Date" },
+        { field: "status", label: "Status" },
+      ];
+    } else if (moduleName === "work-orders" || moduleName === "amc-work-orders") {
+      return [
+        { field: "woNo", label: "WO No" },
+        { field: "woTitle", label: "WO Title" },
+        { field: "vertical", label: "Vertical" },
+        { field: "status", label: "Status" },
+        { field: "createdAt", label: "Created" },
+      ];
+    } else if (moduleName === "employees") {
+      return [
+        { field: "empId", label: "Employee ID" },
+        { field: "name", label: "Name" },
+        { field: "designation", label: "Designation" },
+        { field: "phone", label: "Phone" },
+        { field: "createdAt", label: "Joined" },
+      ];
+    } else if (moduleName === "clients") {
+      return [
+        { field: "client", label: "Client Name" },
+        { field: "emailId", label: "Email" },
+        { field: "phone", label: "Phone" },
+        { field: "state", label: "State" },
+        { field: "createdAt", label: "Created" },
+      ];
+    } else if (moduleName === "tenders") {
+      return [
+        { field: "tenderNo", label: "Tender No" },
+        { field: "description", label: "Description" },
+        { field: "position", label: "Position" },
+        { field: "status", label: "Status" },
+        { field: "tenderDate", label: "Date" },
+      ];
+    }
+    return [];
+  };
+
+  const columns = getColumns();
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 z-40 bg-black/50 transition-opacity duration-200"
+        onClick={onClose}
+      />
+
+      {/* Modal */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl transition-all duration-300">
+          {/* Modal Header */}
+          <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white p-6">
+            <div>
+              <h2 className="text-xl font-semibold text-slate-800">
+                {moduleType} {moduleName.replace("-", " ")}
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Showing {data.length} item{data.length !== 1 ? "s" : ""}
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="rounded-lg p-2 transition-colors hover:bg-slate-100"
+            >
+              <X className="h-6 w-6 text-slate-600" />
+            </button>
+          </div>
+
+          {/* Modal Body */}
+          <div className="p-6">
+            {loading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-cyan-700" />
+              </div>
+            ) : data.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-500">No items found</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50">
+                      {columns.map((col) => (
+                        <th
+                          key={col.field}
+                          className="px-4 py-3 text-left font-semibold text-slate-700"
+                        >
+                          {col.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.map((item, idx) => (
+                      <tr
+                        key={item._id || idx}
+                        className="border-b border-slate-100 transition-colors hover:bg-slate-50"
+                      >
+                        {columns.map((col) => (
+                          <td
+                            key={col.field}
+                            className="px-4 py-3 text-slate-600"
+                          >
+                            {getDisplayValue(item, col.field)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

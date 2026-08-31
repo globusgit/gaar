@@ -190,8 +190,8 @@ export default function ReceivablesPage() {
                     </HoverCard>
                   </TableCell>
 
-                  <TableCell>₹{item.receivableAmount || 0}</TableCell>
-                  <TableCell>₹{item.balanceReceivableAmount || 0}</TableCell>
+                  <TableCell>₹{Number(item.receivableAmount || 0).toFixed(2)}</TableCell>
+                  <TableCell>₹{Number(item.balanceReceivableAmount || 0).toFixed(2)}</TableCell>
                   <TableCell>{item.vertical}</TableCell>
 
                   <TableCell>{item.status}</TableCell>
