@@ -89,6 +89,10 @@ export default function EditOrganizationPage() {
     return [{ value: safeValue, label: safeValue }, ...items];
   };
 
+  const matchesSelectValue = (optionValue: string | null | undefined, savedValue: string) => {
+    return normalizeText(optionValue).toLowerCase() === normalizeText(savedValue).toLowerCase();
+  };
+
   useEffect(() => {
     if (id) {
       fetchOrganization();
@@ -174,7 +178,7 @@ export default function EditOrganizationPage() {
 
     // States API based on country
   const fetchStates = async (country: string, selectedState = "") => {
-const fallbackState = normalizeText(selectedState || formData.state);
+    const fallbackState = normalizeText(selectedState || formData.state);
 
     try {
       const res = await fetch(`/api/country-info/states?country=${encodeURIComponent(country)}`);
@@ -193,21 +197,31 @@ const fallbackState = normalizeText(selectedState || formData.state);
           : [];
       }
 
-      if (fallbackState) {
-        const exists = mapped.some(
-          (item) =>
-            normalizeText(item.value).toLowerCase() === fallbackState.toLowerCase(),
-        );
+      const hasSelectedState = !!fallbackState &&
+        mapped.some((item) => matchesSelectValue(item.value, fallbackState));
 
-        if (!exists) {
-          mapped = [{ value: fallbackState, label: fallbackState }, ...mapped];
-        }
+      if (fallbackState && !hasSelectedState) {
+        mapped = [{ value: fallbackState, label: fallbackState }, ...mapped];
       }
 
       setStates(mapped);
+
+      if (fallbackState && !hasSelectedState) {
+        setFormData((prev) => ({
+          ...prev,
+          state: fallbackState,
+        }));
+      }
     } catch (error) {
       console.error(error);
-      setStates(fallbackState ? [{ value: fallbackState, label: fallbackState }] : []);
+      const fallbackStates = fallbackState ? [{ value: fallbackState, label: fallbackState }] : [];
+      setStates(fallbackStates);
+      if (fallbackState) {
+        setFormData((prev) => ({
+          ...prev,
+          state: fallbackState,
+        }));
+      }
     }
   };
 
@@ -387,7 +401,7 @@ const fallbackState = normalizeText(selectedState || formData.state);
             <Label>Country</Label>
 
             <Select
-              value={formData.country}
+              value={formData.country || ""}
               onValueChange={async (value) => {
                 setFormData((prev) => ({
                   ...prev,
@@ -417,7 +431,7 @@ const fallbackState = normalizeText(selectedState || formData.state);
             <Label>State</Label>
 
             <Select
-              value={formData.state}
+              value={formData.state || ""}
               onValueChange={(value) =>
                 setFormData((prev) => ({
                   ...prev,
