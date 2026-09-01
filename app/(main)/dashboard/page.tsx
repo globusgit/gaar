@@ -2,6 +2,7 @@
 
 import { useMemo, useEffect, useState, useRef } from "react";
 import { useSession } from "next-auth/react";
+import * as XLSX from "xlsx";
 
 import {
   Receipt,
@@ -20,6 +21,7 @@ import {
   Building2,
   FileText,
   X,
+  Download,
 } from "lucide-react";
 import PageHeader from "@/app/_components/PageHeader";
 
@@ -353,7 +355,7 @@ export default function DashboardPage() {
       if (moduleName === "receivables") {
         url = `/api/receivable?limit=100`;
         if (moduleType === "Received") {
-          filterFn = (item) => item.status === "Received";
+          filterFn = (item) => item.type === "Partial" || item.type === "Received";
         } else if (moduleType === "Pending") {
           filterFn = (item) => item.balanceReceivableAmount > 0 && item.status !== "Received";
         } else if (moduleType === "Past Due Date") {
@@ -463,7 +465,7 @@ export default function DashboardPage() {
                 <StatItem
                   icon={Wallet}
                   label="Total"
-                  value={`₹${receivables?.totalReceivableAmount || 0}`}
+                  value={`₹${Number(receivables?.totalReceivableAmount || 0).toLocaleString("en-IN")}`}
                   color="bg-slate-700"
                   moduleName="receivables"
                   moduleType="Total"
@@ -472,7 +474,7 @@ export default function DashboardPage() {
                 <StatItem
                   icon={CheckCircle2}
                   label="Received"
-                  value={`₹${receivables?.totalReceivedAmount || 0}`}
+                  value={`₹${Number(receivables?.totalReceivedAmount || 0).toLocaleString("en-IN")}`}
                   color="bg-emerald-600"
                   moduleName="receivables"
                   moduleType="Received"
@@ -481,7 +483,7 @@ export default function DashboardPage() {
                 <StatItem
                   icon={Clock3}
                   label="Pending"
-                  value={`₹${Number(receivables?.totalBalanceReceivableAmount || 0).toFixed(2)}`}
+                  value={`₹${Number(receivables?.totalBalanceReceivableAmount || 0).toLocaleString("en-IN")}`}
                   color="bg-amber-500"
                   moduleName="receivables"
                   moduleType="Pending"
@@ -512,7 +514,7 @@ export default function DashboardPage() {
                 <StatItem
                   icon={Wallet}
                   label="Total"
-                  value={`₹${payments?.totalPaymentAmount || 0}`}
+                  value={`₹${Number(payments?.totalPaymentAmount || 0).toLocaleString("en-IN")}`}
                   color="bg-slate-700"
                   moduleName="payments"
                   moduleType="Total"
@@ -521,7 +523,7 @@ export default function DashboardPage() {
                 <StatItem
                   icon={CheckCircle2}
                   label="Paid"
-                  value={`₹${payments?.totalPaidAmount || 0}`}
+                  value={`₹${Number(payments?.totalPaidAmount || 0).toLocaleString("en-IN")}`}
                   color="bg-blue-600"
                   moduleName="payments"
                   moduleType="Paid"
@@ -530,7 +532,7 @@ export default function DashboardPage() {
                 <StatItem
                   icon={Clock3}
                   label="Pending"
-                  value={`₹${payments?.totalBalancePaymentAmount || 0}`}
+                  value={`₹${Number(payments?.totalBalancePaymentAmount || 0).toLocaleString("en-IN")}`}
                   color="bg-amber-500"
                   moduleName="payments"
                   moduleType="Pending"
@@ -886,7 +888,7 @@ export default function DashboardPage() {
                       </div>
 
                       <span className="font-semibold text-amber-600">
-                        ₹{item.amount}
+                        ₹{Number(item.amount).toLocaleString("en-IN")}
                       </span>
                     </div>
                   ))}
@@ -926,7 +928,7 @@ export default function DashboardPage() {
                       </div>
 
                       <span className="font-semibold text-rose-600">
-                        ₹{item.amount}
+                        ₹{Number(item.amount).toLocaleString("en-IN")}
                       </span>
                     </div>
                   ))}
@@ -1053,6 +1055,31 @@ function ListViewModal({
   loading: boolean;
   onClose: () => void;
 }) {
+  const handleExportToExcel = () => {
+    const columns = getColumns();
+    const exportData = data.map((item) => {
+      const row: Record<string, any> = {};
+      columns.forEach((col) => {
+        const value = item[col.field];
+        if (typeof value === "number" && col.field.toLowerCase().includes("amount")) {
+          row[col.label] = value;
+        } else if (col.field === "dueDate" || col.field.includes("Date")) {
+          row[col.label] = value ? new Date(value).toLocaleDateString() : "";
+        } else {
+          row[col.label] = value || "";
+        }
+      });
+      return row;
+    });
+
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, moduleType);
+
+    const fileName = `${moduleType.replace(/ /g, "_")}_${moduleName.replace("-", "_")}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+  };
+
   const getDisplayValue = (item: ListItemData, field: string) => {
     const value = item[field];
     if (typeof value === "number" && field.toLowerCase().includes("amount")) {
@@ -1140,12 +1167,22 @@ function ListViewModal({
                 Showing {data.length} item{data.length !== 1 ? "s" : ""}
               </p>
             </div>
-            <button
-              onClick={onClose}
-              className="rounded-lg p-2 transition-colors hover:bg-slate-100"
-            >
-              <X className="h-6 w-6 text-slate-600" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleExportToExcel}
+                disabled={data.length === 0}
+                title="Export to Excel"
+                className="rounded-lg p-2 transition-colors hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Download className="h-6 w-6 text-slate-600" />
+              </button>
+              <button
+                onClick={onClose}
+                className="rounded-lg p-2 transition-colors hover:bg-slate-100"
+              >
+                <X className="h-6 w-6 text-slate-600" />
+              </button>
+            </div>
           </div>
 
           {/* Modal Body */}
