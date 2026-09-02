@@ -112,6 +112,33 @@ export async function PUT(req, { params }) {
     updateData.$unset = { website: 1 };
   }
 
+  let organizationUser = await User.findOne({
+    orgId: existing.orgId,
+    username: existing.phone,
+  }).select("_id");
+
+  if (!organizationUser && token.orgId === existing.orgId && token.id) {
+    organizationUser = await User.findOne({
+      _id: token.id,
+      orgId: existing.orgId,
+    }).select("_id");
+  }
+
+  if (!organizationUser) {
+    organizationUser = await User.findOne({
+      orgId: existing.orgId,
+      role: "ORG_USER",
+    }).select("_id");
+  }
+
+  if (!organizationUser && existing.contactName) {
+    organizationUser = await User.findOne({
+      orgId: existing.orgId,
+      employeeName: existing.contactName,
+      role: "ADMIN",
+    }).select("_id");
+  }
+
   const org = await Organization.findOneAndUpdate(
     token.role === "SYS_ADMIN" ? { _id: id } : { _id: id, orgId: token.orgId },
     updateData, {
@@ -119,6 +146,18 @@ export async function PUT(req, { params }) {
   });
 
   if (org) {
+    if (organizationUser) {
+      await User.updateOne(
+        { _id: organizationUser._id, orgId: existing.orgId },
+        {
+          $set: {
+            username: org.phone,
+            employeeName: org.contactName,
+          },
+        },
+      );
+    }
+
     await logActivity({
       activity: "Organization Updated",
       description: `Organization ${org.orgName} was updated`,
