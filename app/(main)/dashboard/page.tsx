@@ -24,6 +24,7 @@ import {
   Download,
 } from "lucide-react";
 import PageHeader from "@/app/_components/PageHeader";
+import { convertToWords } from "@/lib/convertToWords";
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -43,6 +44,7 @@ type StatItemProps = {
   moduleType?: string;
   moduleName?: string;
   onSelect?: (moduleName: string, moduleType: string) => void;
+  rawAmount?: number;
 };
 
 type ListItemData = {
@@ -466,6 +468,7 @@ export default function DashboardPage() {
                   icon={Wallet}
                   label="Total"
                   value={`₹${Number(receivables?.totalReceivableAmount || 0).toLocaleString("en-IN")}`}
+                  rawAmount={Number(receivables?.totalReceivableAmount || 0)}
                   color="bg-slate-700"
                   moduleName="receivables"
                   moduleType="Total"
@@ -475,6 +478,7 @@ export default function DashboardPage() {
                   icon={CheckCircle2}
                   label="Received"
                   value={`₹${Number(receivables?.totalReceivedAmount || 0).toLocaleString("en-IN")}`}
+                  rawAmount={Number(receivables?.totalReceivedAmount || 0)}
                   color="bg-emerald-600"
                   moduleName="receivables"
                   moduleType="Received"
@@ -484,6 +488,7 @@ export default function DashboardPage() {
                   icon={Clock3}
                   label="Pending"
                   value={`₹${Number(receivables?.totalBalanceReceivableAmount || 0).toLocaleString("en-IN")}`}
+                  rawAmount={Number(receivables?.totalBalanceReceivableAmount || 0)}
                   color="bg-amber-500"
                   moduleName="receivables"
                   moduleType="Pending"
@@ -515,6 +520,7 @@ export default function DashboardPage() {
                   icon={Wallet}
                   label="Total"
                   value={`₹${Number(payments?.totalPaymentAmount || 0).toLocaleString("en-IN")}`}
+                  rawAmount={Number(payments?.totalPaymentAmount || 0)}
                   color="bg-slate-700"
                   moduleName="payments"
                   moduleType="Total"
@@ -524,6 +530,7 @@ export default function DashboardPage() {
                   icon={CheckCircle2}
                   label="Paid"
                   value={`₹${Number(payments?.totalPaidAmount || 0).toLocaleString("en-IN")}`}
+                  rawAmount={Number(payments?.totalPaidAmount || 0)}
                   color="bg-blue-600"
                   moduleName="payments"
                   moduleType="Paid"
@@ -533,6 +540,7 @@ export default function DashboardPage() {
                   icon={Clock3}
                   label="Pending"
                   value={`₹${Number(payments?.totalBalancePaymentAmount || 0).toLocaleString("en-IN")}`}
+                  rawAmount={Number(payments?.totalBalancePaymentAmount || 0)}
                   color="bg-amber-500"
                   moduleName="payments"
                   moduleType="Pending"
@@ -875,21 +883,29 @@ export default function DashboardPage() {
                   {pendingApprovalFRs.map((item: FundRequestItem) => (
                     <div
                       key={item._id}
-                      className="flex items-center justify-between rounded-2xl border border-slate-200 p-4"
+                      className="rounded-2xl border border-slate-200 p-4"
                     >
-                      <div>
-                        <p className="font-semibold text-slate-800">
-                          {item.frNo}
-                        </p>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-semibold text-slate-800">
+                            {item.frNo}
+                          </p>
 
-                        <p className="text-sm text-slate-500">
-                          {item.requestedByName}
-                        </p>
+                          <p className="text-sm text-slate-500">
+                            {item.requestedByName}
+                          </p>
+                        </div>
+
+                        <span className="font-semibold text-amber-600">
+                          ₹{Number(item.amount).toLocaleString("en-IN")}
+                        </span>
                       </div>
 
-                      <span className="font-semibold text-amber-600">
-                        ₹{Number(item.amount).toLocaleString("en-IN")}
-                      </span>
+                      {Number(item.amount) > 0 && (
+                        <p className="mt-1 text-right text-xs italic text-blue-600">
+                          {convertToWords(Number(item.amount))}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -917,19 +933,27 @@ export default function DashboardPage() {
                   {pendingAuthorizationFRs.map((item: FundRequestItem) => (
                     <div
                       key={item._id}
-                      className="flex items-center justify-between rounded-2xl border border-slate-200 p-4"
+                      className="rounded-2xl border border-slate-200 p-4"
                     >
-                      <div>
-                        <p className="font-semibold text-slate-800">{item.frNo}</p>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-semibold text-slate-800">{item.frNo}</p>
 
-                        <p className="text-sm text-slate-500">
-                          {item.requestedByName}
-                        </p>
+                          <p className="text-sm text-slate-500">
+                            {item.requestedByName}
+                          </p>
+                        </div>
+
+                        <span className="font-semibold text-rose-600">
+                          ₹{Number(item.amount).toLocaleString("en-IN")}
+                        </span>
                       </div>
 
-                      <span className="font-semibold text-rose-600">
-                        ₹{Number(item.amount).toLocaleString("en-IN")}
-                      </span>
+                      {Number(item.amount) > 0 && (
+                        <p className="mt-1 text-right text-xs italic text-blue-600">
+                          {convertToWords(Number(item.amount))}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -977,6 +1001,12 @@ export default function DashboardPage() {
                     </span>
                   </div>
 
+                  {Number(item.balanceReceivableAmount || 0) > 0 && (
+                    <p className="mt-1 text-right text-xs italic text-blue-600">
+                      {convertToWords(Number(item.balanceReceivableAmount || 0))}
+                    </p>
+                  )}
+
                   <div className="mt-3 flex items-center gap-2 text-sm text-red-600">
                     <Clock3 className="h-4 w-4" />
                     Due Date: {item.dueDate
@@ -1015,29 +1045,42 @@ function DashboardCard({
   );
 }
 
-function StatItem({ icon: Icon, label, value, color, moduleType, moduleName, onSelect }: StatItemProps) {
+function StatItem({ icon: Icon, label, value, color, moduleType, moduleName, onSelect, rawAmount }: StatItemProps) {
   const handleClick = () => {
     if (onSelect && moduleName && moduleType) {
       onSelect(moduleName, moduleType);
     }
   };
 
+  const words =
+    typeof rawAmount === "number" && rawAmount > 0
+      ? convertToWords(rawAmount)
+      : "";
+
   return (
     <div
       onClick={handleClick}
-      className={`flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-3 ${
+      className={`rounded-2xl border border-slate-200 bg-slate-50 p-3 ${
         onSelect ? "cursor-pointer transition-all duration-200 hover:bg-slate-100 hover:shadow-md hover:-translate-y-0.5" : ""
       }`}
     >
-      <div className="flex items-center gap-3">
-        <div className={`rounded-xl p-2 ${color}`}>
-          <Icon className="h-4 w-4 text-white" />
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className={`rounded-xl p-2 ${color}`}>
+            <Icon className="h-4 w-4 text-white" />
+          </div>
+
+          <span className="text-sm font-medium text-slate-600">{label}</span>
         </div>
 
-        <span className="text-sm font-medium text-slate-600">{label}</span>
+        <span className="text-sm font-bold text-slate-800">{value}</span>
       </div>
 
-      <span className="text-sm font-bold text-slate-800">{value}</span>
+      {words && (
+        <p className="mt-1.5 text-right text-xs italic leading-snug text-blue-600">
+          {words}
+        </p>
+      )}
     </div>
   );
 }

@@ -459,7 +459,7 @@ export default function EditTenderPage() {
                     </select>
                   </div>
                   {/* TENDERING DEPARTMENT */}
-                  <div className="space-y-2">
+                  <div className="space-y-2 [&_button]:h-auto [&_button]:min-h-9 [&_button]:whitespace-normal [&_button]:break-words [&_button]:py-2 [&_button]:text-left [&_button_svg]:shrink-0">
                     <Label>Tendering Department</Label>
                     <ClientSearch
                       orgId={session?.user?.orgId ?? ""}
@@ -473,7 +473,7 @@ export default function EditTenderPage() {
                     />
                   </div>
                   {/* Client */}
-                  <div className="space-y-2">
+                  <div className="space-y-2 [&_button]:h-auto [&_button]:min-h-9 [&_button]:whitespace-normal [&_button]:break-words [&_button]:py-2 [&_button]:text-left [&_button_svg]:shrink-0">
                     <Label>Client</Label>
                     <ClientSearch
                       orgId={session?.user?.orgId ?? ""}

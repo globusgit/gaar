@@ -1,0 +1,26 @@
+export type WorkOrder = {
+  _id: string;
+  woNo: string;
+  woTitle?: string;
+  tenderNo?: string;
+  tenderDesc?: string;
+  woDate?: string;
+  woType?: string;
+  vertical?: string;
+  subVertical?: string;
+  projectCompletionDate?: string;
+  actualStartDate?: string;
+  actualEndDate?: string;
+  status?: string;
+  client?: string;
+  clientId?: string;
+  bgAmount?: number;
+  bgMaturityDate?: string;
+  bgReceivedStatus?: string;
+  woValue: number;
+  country?: string;
+  state?: string;
+  projectManager?: string;
+  scm?: string;
+  createdAt?: string;
+};

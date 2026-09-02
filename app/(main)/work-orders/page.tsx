@@ -1,4 +1,4 @@
-// app/dashboard/work-orders/page.tsx
+// app/(main)/work-orders/page.tsx
 
 "use client";
 
@@ -29,6 +29,12 @@ import {
 } from "@/components/ui/table";
 
 import {
+  HoverCard,
+  HoverCardTrigger,
+  HoverCardContent,
+} from "@/components/ui/hover-card";
+
+import {
   Pencil,
   FileSpreadsheet,
   Plus,
@@ -36,11 +42,14 @@ import {
   ChevronRight,
 } from "lucide-react";
 
+import { WorkOrderPreview } from "@/app/_components/WorkOrderPreview";
+import { WorkOrder } from "@/types/WorkOrder";
+
 export default function WorkOrdersPage() {
   const router = useRouter();
   const { data: session } = useSession();
 
-  const [workOrders, setWorkOrders] = useState([]);
+  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [loading, setLoading] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -154,9 +163,13 @@ export default function WorkOrdersPage() {
 
               <TableHead className="text-black font-bold">Title</TableHead>
 
+              <TableHead className="text-black font-bold">Description</TableHead>
+
               <TableHead className="text-black font-bold">Client</TableHead>
 
               <TableHead className="text-black font-bold">Tender No</TableHead>
+
+              <TableHead className="text-black font-bold">Status</TableHead>
 
               <TableHead className="text-black font-bold">Start Date</TableHead>
             </TableRow>
@@ -176,8 +189,9 @@ export default function WorkOrdersPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              workOrders.map((row: any) => (
-                <TableRow key={row._id}>
+              workOrders.map((row) => (
+                <TableRow key={row._id} className="hover:bg-cyan-50">
+                  {/* Edit */}
                   <TableCell>
                     <Button
                       size="icon"
@@ -189,10 +203,63 @@ export default function WorkOrdersPage() {
                     </Button>
                   </TableCell>
 
-                  <TableCell>{row.woNo}</TableCell>
-                  <TableCell>{row.woTitle}</TableCell>
-                  <TableCell>{row.client}</TableCell>
-                  <TableCell>{row.tenderNo}</TableCell>
+                  {/* WO No - hover shows full work order details */}
+                  <HoverCard openDelay={200}>
+                    <HoverCardTrigger asChild>
+                      <TableCell className="cursor-pointer">
+                        {row.woNo}
+                      </TableCell>
+                    </HoverCardTrigger>
+
+                    <HoverCardContent
+                      side="right"
+                      align="start"
+                      className="w-[calc(100vw-2rem)] max-w-[500px] rounded-xl border bg-white shadow-2xl"
+                    >
+                      <WorkOrderPreview workOrder={row} />
+                    </HoverCardContent>
+                  </HoverCard>
+
+                  {/* Title */}
+                  <TableCell>
+                    <HoverCard openDelay={150}>
+                      <HoverCardTrigger asChild>
+                        <span className="truncate max-w-[200px] block cursor-default">
+                          {row.woTitle || "-"}
+                        </span>
+                      </HoverCardTrigger>
+                      <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+                        {row.woTitle || "-"}
+                      </HoverCardContent>
+                    </HoverCard>
+                  </TableCell>
+
+                  {/* Description */}
+                  <TableCell>
+                    <HoverCard openDelay={150}>
+                      <HoverCardTrigger asChild>
+                        <span className="truncate max-w-[200px] block cursor-default">
+                          {row.tenderDesc || "-"}
+                        </span>
+                      </HoverCardTrigger>
+                      <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+                        {row.tenderDesc || "-"}
+                      </HoverCardContent>
+                    </HoverCard>
+                  </TableCell>
+
+                  {/* Client */}
+                  <TableCell className="whitespace-normal break-words">
+                    {row.client}
+                  </TableCell>
+
+                  {/* Tender No */}
+                  <TableCell>{row.tenderNo || "-"}</TableCell>
+
+                  {/* Status */}
+                  <TableCell>{row.status || "-"}</TableCell>
+
+                  {/* Start Date */}
                   <TableCell>
                     {row.woDate
                       ? new Date(row.woDate).toLocaleDateString()
