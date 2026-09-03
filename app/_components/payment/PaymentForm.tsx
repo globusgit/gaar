@@ -60,6 +60,8 @@ export default function PaymentForm({ id }: { id?: string }) {
   const [showTxnForm, setShowTxnForm] = useState(false);
 
   const [transactions, setTransactions] = useState<any[]>([]);
+  const [bankFeeForm, setBankFeeForm] = useState({ amount: "", notes: "" });
+  const [addingBankFee, setAddingBankFee] = useState(false);
   const [txnForm, setTxnForm] = useState<any>({
     amount: "",
     txnDate: "",
@@ -108,6 +110,13 @@ export default function PaymentForm({ id }: { id?: string }) {
 
   // Lock FR related fields once authorized
   const isFRLocked = isAuthorized;
+  const supportsBankFee = [
+    "bg",
+    "emd",
+    "corpus fund",
+    "document fee",
+    "transaction fee",
+  ].includes(String(form?.paymentType || "").trim().toLowerCase());
 
   const fetchList = async (listName: string) => {
     const res = await fetch(
@@ -234,6 +243,44 @@ export default function PaymentForm({ id }: { id?: string }) {
     fetchTransactions();
   };
 
+  const handleAddBankFee = async () => {
+    if (!id) return;
+
+    const amount = Number(bankFeeForm.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      alert("Enter a valid Bank Fee amount");
+      return;
+    }
+
+    try {
+      setAddingBankFee(true);
+      const res = await fetch(`/api/payment/${id}/bank-fee`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount, notes: bankFeeForm.notes }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to add Bank Fee");
+      }
+
+      setForm(data.data || form);
+      setBankFeeForm({ amount: "", notes: "" });
+    } catch (error: any) {
+      alert(error.message || "Failed to add Bank Fee");
+    } finally {
+      setAddingBankFee(false);
+    }
+  };
+
+  const totalBankFees = useMemo(() => {
+    return (form.bankFees || []).reduce(
+      (sum: number, item: any) => sum + Number(item.amount || 0),
+      0,
+    );
+  }, [form.bankFees]);
+
   const balanceAmount = useMemo(() => {
     const requestAmount = Number(form.requestAmount || 0);
 
@@ -242,15 +289,16 @@ export default function PaymentForm({ id }: { id?: string }) {
       0,
     );
 
-    return requestAmount - totalPaid;
-  }, [transactions, form.requestAmount]);
+    return requestAmount - totalPaid - totalBankFees;
+  }, [transactions, form.requestAmount, totalBankFees]);
 
   const totalPaidAmount = useMemo(() => {
-    return transactions.reduce(
+    const transactionTotal = transactions.reduce(
       (sum: number, item: any) => sum + Number(item.amount || 0),
       0,
     );
-  }, [transactions]);
+    return transactionTotal + totalBankFees;
+  }, [transactions, totalBankFees]);
 
   const ReadOnlyField = ({ label, value }: { label: string; value?: any }) => (
     <div className="space-y-1">
@@ -270,7 +318,7 @@ export default function PaymentForm({ id }: { id?: string }) {
       </div>
 
       {/* MAIN LAYOUT */}
-      <div className="grid grid-cols-1 xl:grid-cols-[7fr_3fr] gap-8 mt-6">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,31fr)_minmax(0,9fr)] gap-8 mt-6">
         {/* LEFT SIDE */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-[30%_70%]">
           {/* GENERIC SECTION */}
@@ -794,6 +842,82 @@ export default function PaymentForm({ id }: { id?: string }) {
               </div>
             </div>
 
+            {id && supportsBankFee && (
+              <div className="border rounded-2xl p-6 shadow-sm space-y-6">
+                <h2 className="text-lg font-semibold text-gray-700">Bank Fee</h2>
+
+                <div className="space-y-6">
+                  <div className="md:w-[calc(50%-0.75rem)]">
+                    <Label>Amount</Label>
+                    <div className="mt-2">
+                      <AmountToWords
+                        amount={bankFeeForm.amount}
+                        onChange={(value) =>
+                        setBankFeeForm((current) => ({
+                          ...current,
+                          amount: value,
+                        }))
+                      }
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <Label>Transaction Notes</Label>
+                    <Textarea
+                      className="mt-2 w-full resize-y"
+                      rows={2}
+                      value={bankFeeForm.notes}
+                      onChange={(e) =>
+                        setBankFeeForm((current) => ({
+                          ...current,
+                          notes: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <Button
+                    onClick={handleAddBankFee}
+                    disabled={addingBankFee}
+                    className="bg-cyan-900 hover:bg-cyan-700"
+                  >
+                    <Save className="w-4 h-4 mr-2" />
+                    {addingBankFee ? "Adding..." : "Add Bank Fee"}
+                  </Button>
+                </div>
+
+                {(form.bankFees || []).length > 0 && (
+                  <div className="border rounded-xl overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Amount</TableHead>
+                          <TableHead>Notes</TableHead>
+                          <TableHead>Added On</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {form.bankFees.map((fee: any) => (
+                          <TableRow key={fee._id || fee.createdAt}>
+                            <TableCell>₹ {Number(fee.amount || 0).toLocaleString("en-IN")}</TableCell>
+                            <TableCell>{fee.notes || "-"}</TableCell>
+                            <TableCell>
+                              {fee.createdAt
+                                ? new Date(fee.createdAt).toLocaleDateString("en-IN")
+                                : "-"}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* TRANSACTIONS */}
             <div className="border rounded-2xl p-6 shadow-sm space-y-6">
               <div className="flex justify-between items-center">
@@ -991,7 +1115,7 @@ export default function PaymentForm({ id }: { id?: string }) {
         </div>
 
         {/* RIGHT SIDE NOTES */}
-        <div className="border rounded-2xl shadow-sm overflow-hidden bg-white">
+        <div className="min-w-0 w-full border rounded-2xl shadow-sm overflow-hidden bg-white [&_textarea]:w-full [&_textarea]:resize-y">
           <div className="p-4">
             <Notes entityType="PAYMENT" entityId={id || ""} />
           </div>

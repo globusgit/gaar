@@ -93,6 +93,22 @@ const PaymentInfoSchema = new mongoose.Schema(
     invoiceDate: {
       type: Date,
     },
+    bankFees: [
+      {
+        amount: {
+          type: Number,
+          required: true,
+        },
+        notes: {
+          type: String,
+          default: "",
+        },
+        createdAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
     paidDate: {
       type: Date,
     },
