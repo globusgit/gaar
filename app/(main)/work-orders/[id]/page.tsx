@@ -556,7 +556,7 @@ export default function EditWorkOrderPage() {
                     Cancel
                   </Button>
 
-                  <Button type="submit" disabled={saving || isReadOnly} className="bg-cyan-900 hover:bg-cyan-700">
+                  <Button type="submit" disabled={saving || isReadOnly} className="bg-cyan-900 hover:bg-cyan-700 hover:text-black">
                     {saving ? "Saving..." : "Save Changes"}
                   </Button>
                 </CardContent>

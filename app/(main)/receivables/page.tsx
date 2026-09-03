@@ -2,66 +2,60 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@/components/ui/hover-card";
-
-import { FileSpreadsheet, Pencil, Plus } from "lucide-react";
-import { formatDate } from "@/lib/dateUtil";
 import { useSession } from "next-auth/react";
+import { Pencil } from "lucide-react";
+import DataTable, { ColumnDef } from "@/app/_components/DataTable";
+import { Button } from "@/components/ui/button";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { formatDate } from "@/lib/dateUtil";
+
+interface ReceivableRow {
+  _id: string;
+  description?: string;
+  receivableAmount?: number;
+  balanceReceivableAmount?: number;
+  invoiceNo?: string;
+  invoiceDate?: string;
+  paymentTo?: string;
+  paymentFrom?: string;
+  status?: string;
+  dueDate?: string;
+  vertical?: string;
+}
 
 export default function ReceivablesPage() {
   const router = useRouter();
   const { data: session } = useSession();
-  const [data, setData] = useState<any[]>([]);
-  const [search, setSearch] = useState<string>("");
-  const [page, setPage] = useState<number>(1);
-  const [total, setTotal] = useState<number>(0);
-  const [sortField, setSortField] = useState("dueDate");
-  const [sortOrder, setSortOrder] = useState("desc");
+  const [data, setData] = useState<ReceivableRow[]>([]);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const sortField = "dueDate";
+  const sortOrder = "desc";
   const [totalRecords, setTotalRecords] = useState(0);
-
-  const [limit, setLimit] = useState<number>(10);
+  const [limit, setLimit] = useState(10);
+  const [loading, setLoading] = useState(false);
 
   const fetchData = async () => {
-    const orgId = session?.user?.orgId;
-
-    const res = await fetch(
-      `/api/receivable?page=${page}&limit=${limit}&search=${search}&orgId=${orgId}&sortField=${sortField}&sortOrder=${sortOrder}`,
-    );
-
-    const result = await res.json();
-
-    setData(result.data);
-    setTotal(result.total);
-    setTotalRecords(result.total || 0);
+    try {
+      setLoading(true);
+      const orgId = session?.user?.orgId;
+      const res = await fetch(`/api/receivable?page=${page}&limit=${limit}&search=${search}&orgId=${orgId}&sortField=${sortField}&sortOrder=${sortOrder}`);
+      const result = await res.json();
+      setData(result.data || []);
+      setTotal(result.total || 0);
+      setTotalRecords(result.total || 0);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     fetchData();
   }, [page, search, limit]);
 
-  function handleExport(event: any): void {
-    event.preventDefault();
-
-    if (!data.length) {
-      return;
-    }
-
+  const handleExport = () => {
+    if (!data.length) return;
     const headers = ["Description", "Amount", "Vertical", "Status", "Due Date"];
     const rows = data.map((item) => [
       item.description ?? "",
@@ -70,14 +64,10 @@ export default function ReceivablesPage() {
       item.status ?? "",
       item.dueDate ? item.dueDate.substring(0, 10) : "",
     ]);
-
     const csv = [
       headers.join(","),
-      ...rows.map((row) =>
-        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
-      ),
+      ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")),
     ].join("\r\n");
-
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -87,162 +77,53 @@ export default function ReceivablesPage() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  }
+  };
+
+  const columns: ColumnDef<ReceivableRow>[] = [
+    {
+      key: "description",
+      label: "Description",
+      render: (value) => (
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild><span className="truncate max-w-[200px] block cursor-default">{value || "-"}</span></HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">{value || "-"}</HoverCardContent>
+        </HoverCard>
+      ),
+    },
+    { key: "receivableAmount", label: "Amount", render: (value) => `₹${Number(value || 0).toLocaleString("en-IN")}` },
+    { key: "balanceReceivableAmount", label: "Balance Amount", render: (value) => `₹${Number(value || 0).toLocaleString("en-IN")}` },
+    { key: "invoiceNo", label: "Invoice No.", render: (value) => value || "-" },
+    { key: "invoiceDate", label: "Invoice Date", render: (value) => value ? formatDate(value as string) : "-" },
+    { key: "paymentFrom", label: "Department", render: (_value, row) => row.paymentTo || row.paymentFrom || "-" },
+    { key: "status", label: "Status", render: (value) => value || "-" },
+    { key: "dueDate", label: "Due Date", render: (value) => formatDate(value as string) },
+  ];
 
   return (
-    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 rounded-md">
-        <h1 className="text-lg font-semibold">Receivables</h1>
-      </div>
-
-      {/* Toolbar */}
-      <div className="flex justify-between items-center mt-4 gap-4">
-        <Input
-          placeholder="Search..."
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          className="w-1/3"
-        />
-
-        <div className="flex gap-2 items-center">
-          <select
-            className="border rounded-md px-2 py-2 text-sm  h-8 w-15"
-            value={limit}
-            onChange={(e) => {
-              setLimit(Number(e.target.value));
-              setPage(1);
-            }}
-          >
-            <option value={5}>5</option>
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-          </select>
-
-          <Button
-            onClick={handleExport}
-            variant="ghost"
-            size="icon"
-            title="Export to Excel"
-          >
-            <FileSpreadsheet className="h-8 w-5 text-green-700" />
-          </Button>
-
-          <Button
-            onClick={() => router.push("/receivables/create")}
-            variant="ghost"
-            size="icon"
-            title="Add Receivable"
-            className="bg-cyan-900 hover:bg-cyan-600 font-bold text-white text-sm h-8 w-25 align-middle"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Receivable
-          </Button>
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="rounded-md border mt-4 overflow-hidden">
-        <Table>
-          <TableHeader className="sticky top-0 bg-cyan-200 z-20 shadow-sm">
-            <TableRow>
-              <TableHead className="text-black font-bold w-16">Edit</TableHead>
-              <TableHead className="font-bold">Description</TableHead>
-              <TableHead className="font-bold">Amount</TableHead>
-              <TableHead className="font-bold">Balance Amount</TableHead>
-              <TableHead className="font-bold">Invoice No.</TableHead>
-              <TableHead className="font-bold">Invoice Date</TableHead>
-              <TableHead className="font-bold">Department</TableHead>
-              <TableHead className="font-bold">Status</TableHead>
-              <TableHead className="font-bold">Due Date</TableHead>
-            </TableRow>
-          </TableHeader>
-
-          <TableBody>
-            {data.length > 0 ? (
-              data.map((item: any) => (
-                <TableRow key={item._id}>
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-orange-500 hover:text-orange-700"
-                      onClick={() =>
-                        router.push(`/receivables/edit/${item._id}`)
-                      }
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-
-                  <TableCell>
-                    <HoverCard openDelay={150}>
-                      <HoverCardTrigger asChild>
-                        <span className="truncate max-w-[200px] block cursor-default">
-                          {item.description}
-                        </span>
-                      </HoverCardTrigger>
-                      <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
-                        {item.description || "-"}
-                      </HoverCardContent>
-                    </HoverCard>
-                  </TableCell>
-
-                  <TableCell>₹{Number(item.receivableAmount || 0).toLocaleString("en-IN")}</TableCell>
-                  <TableCell>₹{Number(item.balanceReceivableAmount || 0).toLocaleString("en-IN")}</TableCell>
-                  <TableCell>{item.invoiceNo || "-"}</TableCell>
-                  <TableCell>{item.invoiceDate ? formatDate(item.invoiceDate) : "-"}</TableCell>
-                  <TableCell>{item.paymentTo || item.paymentFrom || "-"}</TableCell>
-
-                  <TableCell>{item.status}</TableCell>
-
-                  <TableCell>{formatDate(item.dueDate)}</TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={9}
-                  className="text-center py-6 text-gray-500"
-                >
-                  No receivables found
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Pagination */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4 mt-4">
-      <div className="text-sm text-muted-foreground">
-        Total Records: {totalRecords}
-      </div>
-      <div className="flex justify-end gap-2 items-center mt-4">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page === 1}
-          onClick={() => setPage((p) => p - 1)}
-        >
-          Prev
+    <DataTable
+      data={data}
+      loading={loading}
+      columns={columns}
+      page={page}
+      totalPages={Math.ceil(total / limit) || 1}
+      totalRecords={totalRecords}
+      onPageChange={setPage}
+      limit={limit}
+      onLimitChange={setLimit}
+      limitOptions={[5, 10, 20]}
+      searchValue={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Search..."
+      onCreate={() => router.push("/receivables/create")}
+      createLabel="Receivable"
+      onExport={handleExport}
+      renderActions={(row) => (
+        <Button variant="ghost" size="icon" className="text-orange-500 hover:text-orange-700" onClick={() => router.push(`/receivables/edit/${row._id}`)}>
+          <Pencil className="h-4 w-4" />
         </Button>
-
-        <span className="text-sm">Page {page}</span>
-
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page * limit >= total}
-          onClick={() => setPage((p) => p + 1)}
-        >
-          Next
-        </Button>
-      </div>
-      </div>
-    </div>
+      )}
+      emptyMessage="No receivables found"
+      title="Receivables"
+    />
   );
 }

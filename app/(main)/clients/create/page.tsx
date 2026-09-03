@@ -170,7 +170,7 @@ export default function CreateClientPage() {
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={saving} className="bg-cyan-900 hover:bg-cyan-700">
+          <Button type="submit" disabled={saving} className="bg-cyan-900 hover:bg-cyan-700 hover:text-black">
             {saving ? "Saving..." : "Save Client"}
           </Button>
         </div>

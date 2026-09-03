@@ -199,7 +199,7 @@ export default function EditClientPage() {
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={loading} className="bg-cyan-900 hover:bg-cyan-700">
+          <Button type="submit" disabled={loading} className="bg-cyan-900 hover:bg-cyan-700 hover:text-black">
             {loading ? "Updating..." : "Update Client"}
           </Button>
         </div>

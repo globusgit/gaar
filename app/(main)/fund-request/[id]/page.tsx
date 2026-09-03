@@ -1053,19 +1053,20 @@ export default function EditFR() {
 
       {/* SAVE */}
       {isAdmin && !isLocked && (
-        <div className="flex justify-end sticky bottom-0 bg-white py-3 border-t">
-          <Button
-            onClick={handleReject}
-            className="bg-orange-700 hover:bg-orange-500 text-white mr-3"
-          >
-            Reject
-          </Button>
+        <div className="flex justify-end sticky bottom-0 bg-white py-3 border-t gap-3.5">
           <Button
             onClick={handleSave}
-            className="bg-cyan-900 hover:bg-cyan-600"
+            className="bg-cyan-900 hover:bg-cyan-600 hover:text-black"
           >
             Save
           </Button>
+          <Button
+            onClick={handleReject}
+            className="bg-orange-700 hover:bg-orange-500 hover:text-black"
+          >
+            Reject
+          </Button>
+          
         </div>
       )}
 

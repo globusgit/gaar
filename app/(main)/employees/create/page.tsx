@@ -500,7 +500,7 @@ export default function CreateEmployee() {
         <Button
           type="button"
           onClick={() => router.push("/employees")}
-          className="bg-orange-700 hover:bg-orange-500 text-white"
+          className="bg-orange-700 hover:bg-orange-500 hover:text-black"
         >
           Cancel
         </Button>
@@ -508,7 +508,7 @@ export default function CreateEmployee() {
           type="button"
           onClick={handleSubmit}
           disabled={loading}
-          className="bg-cyan-900 hover:bg-cyan-700"
+          className="bg-cyan-900 hover:bg-cyan-700 hover:text-black"
         >
           {loading ? "Saving..." : "Save Employee"}
         </Button>

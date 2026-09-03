@@ -876,7 +876,7 @@ export default function PaymentForm({ id }: { id?: string }) {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="mt-3.5">
                       <PaymentToSearch
                         orgId={orgId}
                         value={txnForm.paidTo}
@@ -905,7 +905,7 @@ export default function PaymentForm({ id }: { id?: string }) {
                     </div>
                   </div>
 
-                  <div className="flex justify-end">
+                  <div className="flex justify-end gap-3.5">
                     <Button
                       onClick={closeTxnForm}
                       className="bg-amber-600 hover:bg-amber-500"

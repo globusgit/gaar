@@ -834,12 +834,12 @@ export default function EditTenderPage() {
                   type="button"
                   variant="outline"
                   onClick={() => router.push("/tenders")}
-                  className="bg-amber-600 hover:bg-amber-500 text-white"
+                  className="bg-amber-700 hover:bg-amber-500 text-white"
                 >
                   Cancel
                 </Button>
 
-                <Button type="submit" className="bg-cyan-900 hover:bg-cyan-600">
+                <Button type="submit" className="bg-cyan-900 hover:bg-cyan-600 hover:text-black">
                   Update Tender
                 </Button>
               </div>

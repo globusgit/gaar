@@ -812,7 +812,7 @@ const handleSubmit = async () => {
             </Button>
 
             <Button
-              className="bg-cyan-900 hover:bg-cyan-700"
+              className="bg-cyan-900 hover:bg-cyan-700 hover:text-black"
               onClick={handleSubmit}
             >
               {id ? "Update Receivable" : "Create Receivable"}

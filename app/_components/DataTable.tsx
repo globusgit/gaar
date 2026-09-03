@@ -48,6 +48,7 @@ interface DataTableProps<T> {
   onPageChange: (page: number) => void;
   limit: number;
   onLimitChange: (limit: number) => void;
+  limitOptions?: number[];
   searchValue: string;
   onSearchChange: (value: string) => void;
   searchPlaceholder?: string;
@@ -75,6 +76,7 @@ export default function DataTable<T>({
   onPageChange,
   limit,
   onLimitChange,
+  limitOptions = [5, 10, 20, 50],
   searchValue,
   onSearchChange,
   searchPlaceholder = "Search...",
@@ -139,10 +141,9 @@ export default function DataTable<T>({
               onPageChange(1);
             }}
           >
-            <option value={5}>5</option>
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-            <option value={50}>50</option>
+            {limitOptions.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
           </select>
 
           {onExport && (
@@ -161,8 +162,10 @@ export default function DataTable<T>({
             <Button
               onClick={onCreate}
               className="bg-cyan-900 hover:bg-cyan-800"
+              title={`Create ${createLabel}`}
+              aria-label={`Create ${createLabel}`}
             >
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="h-4 w-4" />
               {createLabel}
             </Button>
           )}

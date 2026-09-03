@@ -432,7 +432,7 @@ setForm(data);
                 Cancel
               </Button>
 
-              <Button onClick={handleSubmit} disabled={loading} className="bg-cyan-900 hover:bg-cyan-700">
+              <Button onClick={handleSubmit} disabled={loading} className="bg-cyan-900 hover:bg-cyan-700 hover:text-black">
                 {loading ? "Saving..." : "Save Employee"}
               </Button>
             </div>
