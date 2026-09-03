@@ -583,6 +583,25 @@ export default function EditFR() {
               }
             />
           </div>
+
+          <div>
+            <label className="text-sm font-medium">Invoice No.</label>
+            <Input
+              disabled={isPageReadOnly}
+              value={(form.invoiceNo as string) || ""}
+              onChange={(e) => setForm({ ...form, invoiceNo: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className="text-sm font-medium">Invoice Date</label>
+            <Input
+              disabled={isPageReadOnly}
+              type="date"
+              value={(form.invoiceDate as string)?.substring(0, 10) || ""}
+              onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })}
+            />
+          </div>
         </div>
 
         {/* 🟢 MAIN */}

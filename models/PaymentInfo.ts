@@ -87,6 +87,12 @@ const PaymentInfoSchema = new mongoose.Schema(
     dueDate: {
       type: Date,
     },
+    invoiceNo: {
+      type: String,
+    },
+    invoiceDate: {
+      type: Date,
+    },
     paidDate: {
       type: Date,
     },

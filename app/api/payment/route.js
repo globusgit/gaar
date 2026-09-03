@@ -9,10 +9,10 @@ const PAYMENT_SEARCH_FIELDS = {
   stringFields: [
     "paymentType","frType","woNo","woTitle","tenderNo","tenderDesc","description",
     "vertical","subVertical","paymentTo","requestedBy","approvedBy","authorizedBy",
-    "status","paymentPriority","requestNo","state",
+    "status","paymentPriority","requestNo","state","invoiceNo",
   ],
   numberFields: ["requestAmount","paidAmount","balanceAmount"],
-  dateFields: ["requestedDate","approvedDate","authorizationDate","dueDate","paidDate"],
+  dateFields: ["requestedDate","approvedDate","authorizationDate","dueDate","paidDate","invoiceDate"],
 };
 
 const SAFE_PAYMENT_FIELDS = [

@@ -53,6 +53,7 @@ export default function EditTenderPage() {
     tenderStatus: [],
     positions: [],
     verticals: [],
+    bgStatuses: [],
   });
   const [subVerticals, setSubVerticals] = useState<any[]>([]);
 
@@ -147,16 +148,18 @@ export default function EditTenderPage() {
 
   useEffect(() => {
     const loadLists = async () => {
-      const [sl, pl, vl] = await Promise.all([
+      const [sl, pl, vl, bgl] = await Promise.all([
         fetchList("Tender Status"),
         fetchList("Position"),
         fetchList("VERTICAL"),
+        fetchList("BG Status"),
       ]);
 
       setLists({
         tenderStatus: sl || [],
         positions: pl || [],
         verticals: vl || [],
+        bgStatuses: bgl || [],
       });
     };
 
@@ -748,8 +751,11 @@ export default function EditTenderPage() {
                           }
                         >
                           <option value="">Select</option>
-                          <option value="Pending">Pending</option>
-                          <option value="Refunded">Refunded</option>
+                          {lists.bgStatuses.map((item: any) => (
+                            <option key={item._id} value={item.listItem}>
+                              {item.listItem}
+                            </option>
+                          ))}
                         </select>
                       </div>
 
@@ -784,8 +790,11 @@ export default function EditTenderPage() {
                           }
                         >
                           <option value="">Select</option>
-                          <option value="Pending">Pending</option>
-                          <option value="Refunded">Refunded</option>
+                          {lists.bgStatuses.map((item: any) => (
+                            <option key={item._id} value={item.listItem}>
+                              {item.listItem}
+                            </option>
+                          ))}
                         </select>
                       </div>
 

@@ -30,7 +30,13 @@ export async function GET(req) {
         _id: c.docId.toString(),
         listItem: c._id,
       }));
-      return NextResponse.json({ data: result }, { status: 200 });
+      return NextResponse.json(
+        { data: result },
+        {
+          status: 200,
+          headers: { "Cache-Control": "no-store, max-age=0" },
+        },
+      );
     }
 
     let countryQuery = {};
@@ -46,7 +52,9 @@ export async function GET(req) {
       };
     });
 
-    return NextResponse.json(countries);
+    return NextResponse.json(countries, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (err) {
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
@@ -128,14 +136,14 @@ export async function PUT(req) {
       );
     }
 
-    const updated = await CountryInfo.findByIdAndUpdate(
-      id,
-      { country: listItem.trim() },
-      { returnDocument: "after" },
+    const country = listItem.trim();
+    await CountryInfo.updateMany(
+      { country: entry.country },
+      { $set: { country } },
     );
 
     return NextResponse.json(
-      { message: "Country updated successfully", data: updated },
+      { message: "Country updated successfully", data: { ...entry.toObject(), country } },
       { status: 200 },
     );
   } catch (err) {
@@ -176,7 +184,7 @@ export async function DELETE(req) {
       );
     }
 
-    await CountryInfo.findByIdAndDelete(id);
+    await CountryInfo.deleteMany({ country: entry.country });
 
     return NextResponse.json(
       { message: "Country deleted successfully" },

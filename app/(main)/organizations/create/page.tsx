@@ -44,6 +44,7 @@ export default function CreateOrganization() {
   const [countries, setCountries] = useState<{ country: string }[]>([]);
   const [states, setStates] = useState<{ state: string }[]>([]);
 
+  const [designations, setDesignations] = useState<{ _id: string; listItem: string }[]>([]);
   const [industryTypes, setIndustryTypes] = useState<{ _id: string; listItem: string }[]>([]);
   const [orgTypes, setOrgTypes] = useState<{ _id: string; listItem: string }[]>([]);
   const [registrationModes, setRegistrationModes] = useState<{ _id: string; listItem: string }[]>([]);
@@ -71,20 +72,23 @@ export default function CreateOrganization() {
   const fetchDropdowns = async () => {
     try {
       const orgId = session?.user?.orgId || "";
-      const [countriesRes, industryRes, orgTypeRes, regModeRes] =
+      const [countriesRes, designationRes, industryRes, orgTypeRes, regModeRes] =
         await Promise.all([
           fetch("/api/country-info"),
+          fetch(`/api/system-list?listName=DESIGNATION&orgId=${orgId}`),
           fetch(`/api/system-list?listName=INDUSTRY TYPE&orgId=${orgId}`),
           fetch(`/api/system-list?listName=ORG TYPE&orgId=${orgId}`),
           fetch(`/api/system-list?listName=REGISTRATION MODE&orgId=${orgId}`),
         ]);
 
       const countriesData = await countriesRes.json();
+      const designationData = await designationRes.json();
       const industryData = await industryRes.json();
       const orgTypeData = await orgTypeRes.json();
       const regModeData = await regModeRes.json();
 
       setCountries(Array.isArray(countriesData) ? countriesData : []);
+      setDesignations(normalizeList(designationData));
       setIndustryTypes(normalizeList(industryData));
       setOrgTypes(normalizeList(orgTypeData));
       setRegistrationModes(normalizeList(regModeData));
@@ -196,11 +200,21 @@ export default function CreateOrganization() {
               onChange={(v: string) => handleChange("contactName", v)}
             />
 
-            <FormInput
-              label="Designation"
-              value={form.contactDesignation}
-              onChange={(v: string) => handleChange("contactDesignation", v)}
-            />
+            <div>
+              <label>Designation</label>
+              <select
+                className="border rounded-lg p-2 w-full"
+                value={form.contactDesignation}
+                onChange={(e) => handleChange("contactDesignation", e.target.value)}
+              >
+                <option value="">Select</option>
+                {designations.map((designation) => (
+                  <option key={designation._id} value={designation.listItem}>
+                    {designation.listItem}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <FormInput
               label="Phone *"

@@ -1,8 +1,64 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongoose";
 import SystemList from "@/models/SystemList";
+import Client from "@/models/Client";
+import Employee from "@/models/Employee";
+import FundRequest from "@/models/FundRequest";
+import Organization from "@/models/Organization";
+import PaymentInfo from "@/models/PaymentInfo";
+import ReceivableInfo from "@/models/ReceivableInfo";
+import TenderInfo from "@/models/TenderInfo";
+import TransactionInfo from "@/models/TransactionInfo";
+import WorkOrder from "@/models/WorkOrder";
 import { logActivity } from "@/lib/activityLog";
 import { requireAuth } from "@/lib/apiGuard";
+
+const MASTER_VALUE_TARGETS = {
+  state: [[Client, "state"], [FundRequest, "state"], [PaymentInfo, "state"], [ReceivableInfo, "state"]],
+  designation: [[Employee, "designation"], [Organization, "contactDesignation"]],
+  vertical: [[FundRequest, "vertical"], [PaymentInfo, "vertical"], [ReceivableInfo, "vertical"], [TenderInfo, "vertical"], [WorkOrder, "vertical"]],
+  priority: [[FundRequest, "paymentPriority"], [PaymentInfo, "paymentPriority"]],
+  "payment type": [[FundRequest, "paymentType"], [PaymentInfo, "paymentType"]],
+  "fr type": [[FundRequest, "frType"], [PaymentInfo, "frType"]],
+  "tender status": [[TenderInfo, "status"]],
+  position: [[TenderInfo, "position"]],
+  "work order status": [[WorkOrder, "status"]],
+  "payment status": [[PaymentInfo, "status"]],
+  "industry type": [[Organization, "industryType"]],
+  "org type": [[Organization, "orgType"]],
+  "wo type": [[WorkOrder, "woType"]],
+  "bg status": [[WorkOrder, "bgReceivedStatus"], [TenderInfo, "emdRefundStatus"], [TenderInfo, "bgRefundStatus"]],
+  "receivable status": [[ReceivableInfo, "status"]],
+  "receivable type": [[ReceivableInfo, "type"]],
+  "transaction type": [[TransactionInfo, "txnType"]],
+  "registration mode": [[Organization, "modeOfRegistration"]],
+};
+
+async function propagateMasterValueRename(item, newValue, orgId) {
+  const listName = item.listName.trim().toLowerCase();
+  const targets = MASTER_VALUE_TARGETS[listName];
+
+  if (targets) {
+    await Promise.all(
+      targets.map(([Model, field]) => {
+        const filter = { [field]: item.listItem };
+        if (Model !== Organization) filter.orgId = orgId;
+        return Model.updateMany(filter, { $set: { [field]: newValue } });
+      }),
+    );
+    return;
+  }
+
+  // Sub-vertical lists use their parent vertical value as listName.
+  await Promise.all(
+    [FundRequest, PaymentInfo, ReceivableInfo, TenderInfo, WorkOrder].map((Model) =>
+      Model.updateMany(
+        { orgId, vertical: item.listName, subVertical: item.listItem },
+        { $set: { subVertical: newValue } },
+      ),
+    ),
+  );
+}
 
 export async function GET(req) {
   const token = await requireAuth(req);
@@ -29,7 +85,10 @@ export async function GET(req) {
       {
         data: systemLists,
       },
-      { status: 200 },
+      {
+        status: 200,
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      },
     );
   } catch (err) {
     return NextResponse.json({ error: "Server Error" }, { status: 500 });
@@ -161,11 +220,24 @@ export async function PUT(req) {
       );
     }
 
+    const newValue = listItem.trim();
+    const oldValue = item.listItem;
     const updated = await SystemList.findOneAndUpdate(
       { _id: id, orgId },
-      { listItem: listItem.trim() },
+      { listItem: newValue },
       { returnDocument: "after" }
     );
+
+    if (oldValue !== newValue) {
+      await propagateMasterValueRename(item, newValue, orgId);
+
+      if (item.listName.trim().toLowerCase() === "vertical") {
+        await SystemList.updateMany(
+          { orgId, listName: oldValue },
+          { $set: { listName: newValue } },
+        );
+      }
+    }
 
     return NextResponse.json(
       { message: "System List updated successfully!", data: updated },

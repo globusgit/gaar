@@ -153,10 +153,11 @@ export default function ReceivablesPage() {
               <TableHead className="font-bold">Description</TableHead>
               <TableHead className="font-bold">Amount</TableHead>
               <TableHead className="font-bold">Balance Amount</TableHead>
-              <TableHead className="font-bold">Vertical</TableHead>
+              <TableHead className="font-bold">Invoice No.</TableHead>
+              <TableHead className="font-bold">Invoice Date</TableHead>
+              <TableHead className="font-bold">Department</TableHead>
               <TableHead className="font-bold">Status</TableHead>
               <TableHead className="font-bold">Due Date</TableHead>
-              <TableHead className="font-bold">State</TableHead>
             </TableRow>
           </TableHeader>
 
@@ -192,18 +193,19 @@ export default function ReceivablesPage() {
 
                   <TableCell>₹{Number(item.receivableAmount || 0).toLocaleString("en-IN")}</TableCell>
                   <TableCell>₹{Number(item.balanceReceivableAmount || 0).toLocaleString("en-IN")}</TableCell>
-                  <TableCell>{item.vertical}</TableCell>
+                  <TableCell>{item.invoiceNo || "-"}</TableCell>
+                  <TableCell>{item.invoiceDate ? formatDate(item.invoiceDate) : "-"}</TableCell>
+                  <TableCell>{item.paymentTo || item.paymentFrom || "-"}</TableCell>
 
                   <TableCell>{item.status}</TableCell>
 
                   <TableCell>{formatDate(item.dueDate)}</TableCell>
-                  <TableCell>{item.state}</TableCell>
                 </TableRow>
               ))
             ) : (
               <TableRow>
                 <TableCell
-                  colSpan={8}
+                  colSpan={9}
                   className="text-center py-6 text-gray-500"
                 >
                   No receivables found

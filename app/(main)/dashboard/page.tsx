@@ -104,7 +104,12 @@ async function fetchDashboardData(
       signal: controller.signal,
     });
   } catch (error) {
-    console.error(`Dashboard request failed: ${url}`, error);
+    // A timeout is expected to use the fallback response below. Logging the
+    // resulting AbortError with console.error makes Next.js show its error
+    // overlay even though the rejection is handled here.
+    if (!controller.signal.aborted) {
+      console.error(`Dashboard request failed: ${url}`, error);
+    }
     return new Response(JSON.stringify(fallback), {
       headers: { "Content-Type": "application/json" },
     });
@@ -385,7 +390,7 @@ export default function DashboardPage() {
       } else if (moduleName === "work-orders") {
         url = `/api/work-order?limit=100`;
         if (moduleType === "Live") {
-          filterFn = (item) => item.status === "Pending";
+          filterFn = (item) => ["Live", "Pending"].includes(item.status);
         } else if (moduleType === "Completed") {
           filterFn = (item) => item.status === "Completed";
         } else if (moduleType === "Suspended") {
@@ -394,7 +399,7 @@ export default function DashboardPage() {
       } else if (moduleName === "amc-work-orders") {
         url = `/api/work-order?limit=100&amc=true`;
         if (moduleType === "Live") {
-          filterFn = (item) => item.status === "Pending";
+          filterFn = (item) => ["Live", "Pending"].includes(item.status);
         } else if (moduleType === "Completed") {
           filterFn = (item) => item.status === "Completed";
         }
@@ -420,6 +425,13 @@ export default function DashboardPage() {
         } else if (moduleType === "Lost") {
           filterFn = (item) => item.status === "Lost";
         }
+      } else if (moduleName === "users") {
+        url = `/api/user?limit=100`;
+        if (moduleType === "First Login Pending") {
+          filterFn = (item) => item.isFirstLogin === true;
+        }
+      } else if (moduleName === "organizations") {
+        url = `/api/organization?limit=100`;
       }
 
       if (!url) return;
@@ -788,12 +800,18 @@ export default function DashboardPage() {
                   label="Total Users"
                   value={userStats?.totalUsers || 0}
                   color="bg-slate-700"
+                  moduleName="users"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
                 <StatItem
                   icon={AlertTriangle}
                   label="First Login Pending"
                   value={userStats?.firstLoginPending || 0}
                   color="bg-amber-500"
+                  moduleName="users"
+                  moduleType="First Login Pending"
+                  onSelect={fetchListData}
                 />
               </>
             ),
@@ -813,6 +831,9 @@ export default function DashboardPage() {
                   label="Total Organizations"
                   value={orgStats?.totalOrganizations || 0}
                   color="bg-gray-700"
+                  moduleName="organizations"
+                  moduleType="Total"
+                  onSelect={fetchListData}
                 />
               </>
             ),
@@ -1182,6 +1203,22 @@ function ListViewModal({
         { field: "position", label: "Position" },
         { field: "status", label: "Status" },
         { field: "tenderDate", label: "Date" },
+      ];
+    } else if (moduleName === "users") {
+      return [
+        { field: "employeeName", label: "Employee Name" },
+        { field: "username", label: "Username" },
+        { field: "role", label: "Role" },
+        { field: "status", label: "Status" },
+        { field: "createdAt", label: "Created" },
+      ];
+    } else if (moduleName === "organizations") {
+      return [
+        { field: "orgId", label: "Organization ID" },
+        { field: "orgName", label: "Organization Name" },
+        { field: "contactName", label: "Contact Name" },
+        { field: "email", label: "Email" },
+        { field: "phone", label: "Phone" },
       ];
     }
     return [];

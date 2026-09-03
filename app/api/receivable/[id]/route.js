@@ -5,7 +5,7 @@ import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 import TransactionInfo from "@/models/TransactionInfo";
 
 const SAFE_RECEIVABLE_UPDATE_FIELDS = [
-  "description","type","paymentFrom","vertical","subVertical","woNo","woTitle","tenderNo","tenderDesc","state","dueDate","invoiceNo","receivedDate","status",
+  "description","type","paymentFrom","vertical","subVertical","woNo","woTitle","tenderNo","tenderDesc","state","dueDate","invoiceNo","invoiceDate","receivedDate","status",
 ];
 
 export async function GET(req, { params }) {

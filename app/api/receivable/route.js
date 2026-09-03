@@ -3,14 +3,23 @@ import ReceivableInfo from "@/models/ReceivableInfo";
 import { NextResponse } from "next/server";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
-import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
+import { requireAuth, requireOrgScope, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
+
+const RECEIVABLE_SEARCH_FIELDS = {
+  stringFields: [
+    "type","description","woNo","woTitle","vertical","subVertical",
+    "paymentFrom","owner","status","invoiceNo","tenderNo","tenderDesc","state",
+  ],
+  numberFields: ["receivableAmount","balanceReceivableAmount","receivedAmount"],
+  dateFields: ["receivedDate","invoiceDate","dueDate"],
+};
 
 const SAFE_RECEIVABLE_FIELDS = [
-  "type","description","receivableAmount","woNo","woTitle","vertical","subVertical","paymentFrom","owner","status","receivedDate","invoiceNo","dueDate","tenderNo","tenderDesc","state",
+  "type","description","receivableAmount","woNo","woTitle","vertical","subVertical","paymentFrom","owner","status","receivedDate","invoiceNo","invoiceDate","dueDate","tenderNo","tenderDesc","state",
 ];
 
 const SAFE_RECEIVABLE_UPDATE_FIELDS = [
-  "description","type","paymentFrom","vertical","subVertical","woNo","woTitle","tenderNo","tenderDesc","state","dueDate","invoiceNo","receivedDate","status",
+  "description","type","paymentFrom","vertical","subVertical","woNo","woTitle","tenderNo","tenderDesc","state","dueDate","invoiceNo","invoiceDate","receivedDate","status",
 ];
 
 export async function GET(req) {
@@ -32,15 +41,7 @@ export async function GET(req) {
     const query = { orgId: token.orgId };
 
     if (search && search.length >= 3) {
-      const escapedSearch = sanitizeRegex(search);
-      query.$or = [
-        { description: { $regex: escapedSearch, $options: "i" } },
-        { paymentFrom: { $regex: escapedSearch, $options: "i" } },
-        { status: { $regex: escapedSearch, $options: "i" } },
-        { vertical: { $regex: escapedSearch, $options: "i" } },
-        { subVertical: { $regex: escapedSearch, $options: "i" } },
-        { state: { $regex: escapedSearch, $options: "i" } },
-      ];
+      query.$or = buildSearchOr(search, RECEIVABLE_SEARCH_FIELDS);
     }
 
     const [receivables, total] = await Promise.all([

@@ -9,7 +9,7 @@ import { logActivity } from "@/lib/activityLog";
 import { emailRequesterForFundRequestStatus } from "@/lib/email";
 
 const SAFE_FR_UPDATE_FIELDS = [
-  "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
+  "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","invoiceNo","invoiceDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
 ];
 
 function getStatusEvent(before, after) {
@@ -198,6 +198,8 @@ export async function PUT(req, { params }) {
           requestedDate: fr.requestedDate,
           paymentPriority: fr.paymentPriority,
           dueDate: fr.dueDate,
+          invoiceNo: fr.invoiceNo,
+          invoiceDate: fr.invoiceDate,
           paidDate: null,
           requestNo: fr.frNo,
           state: fr.state,

@@ -52,6 +52,9 @@ const ReceivableInfoSchema = new mongoose.Schema(
     invoiceNo: {
       type: String,
     },
+    invoiceDate: {
+      type: Date,
+    },
     dueDate: {
       type: Date,
     },

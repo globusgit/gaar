@@ -79,6 +79,12 @@ const FundRequestSchema = new mongoose.Schema(
     dueDate: {
       type: Date,
     },
+    invoiceNo: {
+      type: String,
+    },
+    invoiceDate: {
+      type: Date,
+    },
     state: {
       type: String,
     },

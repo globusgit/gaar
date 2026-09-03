@@ -21,8 +21,9 @@ interface PaymentRow {
   requestAmount: number;
   dueDate: string;
   priority: string;
-  vertical: string;
-  state: string;
+  invoiceNo?: string;
+  invoiceDate?: string;
+  paymentTo?: string;
   status: string;
   isApproved: boolean;
   isAuthorized: boolean;
@@ -155,13 +156,19 @@ export default function PaymentList() {
       render: (value) => value || "-",
     },
     {
-      key: "vertical",
-      label: "Vertical",
+      key: "invoiceNo",
+      label: "Invoice No.",
       render: (value) => value || "-",
     },
     {
-      key: "state",
-      label: "State",
+      key: "invoiceDate",
+      label: "Invoice Date",
+      render: (value) =>
+        value ? new Date(value as string).toLocaleDateString("en-IN") : "-",
+    },
+    {
+      key: "paymentTo",
+      label: "Department",
       render: (value) => value || "-",
     },
     {

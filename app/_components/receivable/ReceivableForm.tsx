@@ -36,6 +36,7 @@ export default function ReceivableForm({ id }: { id?: string }) {
   const [statusList, setStatusList] = useState<any[]>([]);
   const [stateList, setStateList] = useState<any[]>([]);
   const [receivableTypeList, setReceivableTypeList] = useState<any[]>([]);
+  const [transactionTypeList, setTransactionTypeList] = useState<any[]>([]);
 
   const [transactionForm, setTransactionForm] = useState({
     amount: "",
@@ -62,6 +63,7 @@ export default function ReceivableForm({ id }: { id?: string }) {
     fetchList("Receivable Status").then(setStatusList);
     fetchList("State").then(setStateList);
     fetchList("Receivable Type").then(setReceivableTypeList);
+    fetchList("Transaction Type").then(setTransactionTypeList);
   }, [session]);
 
   useEffect(() => {
@@ -487,6 +489,21 @@ const handleSubmit = async () => {
                     }
                   />
                 </div>
+
+                <div>
+                  <Label className="font-bold">Invoice Date</Label>
+                  <Input
+                    type="date"
+                    value={form.invoiceDate?.substring(0, 10) || ""}
+                    className="h-11 rounded-xl border-slate-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        invoiceDate: e.target.value,
+                      })
+                    }
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -679,13 +696,15 @@ const handleSubmit = async () => {
                         >
                           <option value="">Select</option>
 
-                          <option value="RECEIVED">Received</option>
-
-                          <option value="PARTIAL">Partial</option>
+                          {transactionTypeList.map((item) => (
+                            <option key={item._id} value={item.listItem}>
+                              {item.listItem}
+                            </option>
+                          ))}
                         </select>
                        </div>
 
-                       <div>
+                     {/*  <div>
                          <Label className="font-bold">Paid To</Label>
 
                          <Input
@@ -698,7 +717,7 @@ const handleSubmit = async () => {
                            }
                            placeholder="Enter payer name"
                          />
-                       </div>
+                       </div> */}
 
                        <div className="md:col-span-2">
                         <Label className="font-bold">Transaction Note</Label>

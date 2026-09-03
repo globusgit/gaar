@@ -31,6 +31,7 @@ export default function EditOrganizationPage() {
   const [countries, setCountries] = useState<any[]>([]);
   const [states, setStates] = useState<any[]>([]);
 
+  const [designations, setDesignations] = useState<any[]>([]);
   const [industryTypes, setIndustryTypes] = useState<any[]>([]);
   const [modeOfRegistrations, setModeOfRegistrations] = useState<any[]>([]);
   const [orgTypes, setOrgTypes] = useState<any[]>([]);
@@ -239,17 +240,20 @@ export default function EditOrganizationPage() {
   const fetchLists = async () => {
     try {
       const orgId = session?.user?.orgId;
-      const [industryRes, modeRes, orgTypeRes] =
+      const [designationRes, industryRes, modeRes, orgTypeRes] =
         await Promise.all([
+          fetch(`/api/system-list?listName=DESIGNATION&orgId=${orgId}`),
           fetch(`/api/system-list?listName=INDUSTRY TYPE&orgId=${orgId}`),
           fetch(`/api/system-list?listName=REGISTRATION MODE&orgId=${orgId}`),
           fetch(`/api/system-list?listName=ORG TYPE&orgId=${orgId}`),
         ]);
 
+      const designationData = await designationRes.json();
       const industryData = await industryRes.json();
       const modeData = await modeRes.json();
       const orgTypeData = await orgTypeRes.json();
 
+      setDesignations(ensureListItemValue(normalizeList(designationData), formData.contactDesignation));
       setIndustryTypes(ensureListItemValue(normalizeList(industryData), formData.industryType));
       setModeOfRegistrations(ensureListItemValue(normalizeList(modeData), formData.modeOfRegistration));
       setOrgTypes(ensureListItemValue(normalizeList(orgTypeData), formData.orgType));
@@ -347,11 +351,26 @@ export default function EditOrganizationPage() {
           <div className="space-y-2">
             <Label>Contact Designation</Label>
 
-            <Input
-              name="contactDesignation"
+            <Select
               value={formData.contactDesignation}
-              onChange={handleChange}
-            />
+              onValueChange={(value) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  contactDesignation: value,
+                }))
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select Designation" />
+              </SelectTrigger>
+              <SelectContent>
+                {designations.map((item: any) => (
+                  <SelectItem key={item._id} value={item.listItem}>
+                    {item.listItem}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Phone */}

@@ -27,9 +27,10 @@ import { formatDate } from "@/lib/dateUtil";
 type FundRequestRow = {
   _id: string;
   frNo: string;
-  state: string;
-  vertical: string;
   requestedDate: string;
+  invoiceNo?: string;
+  invoiceDate?: string;
+  paymentTo?: string;
   description: string;
   amount: number;
   status: string;
@@ -123,13 +124,19 @@ export default function FundRequestList() {
       sortable: true,
     },
     {
-      key: "state",
-      label: "State",
-      sortable: true,
+      key: "invoiceNo",
+      label: "Invoice No.",
+      render: (value) => value || "-",
     },
     {
-      key: "vertical",
-      label: "Vertical",
+      key: "invoiceDate",
+      label: "Invoice Date",
+      render: (value) => value ? formatDate(value as string) : "-",
+    },
+    {
+      key: "paymentTo",
+      label: "Department",
+      render: (value) => value || "-",
     },
     {
       key: "requestedDate",

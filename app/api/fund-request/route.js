@@ -10,17 +10,17 @@ import { emailApproversForNewFundRequest } from "@/lib/email";
 import { requireAuth, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
 
 const SAFE_FR_CREATE_FIELDS = [
-  "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
+  "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","invoiceNo","invoiceDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
 ];
 
 const FR_SEARCH_FIELDS = {
   stringFields: [
     "frNo","description","frType","paymentType","woNo","woTitle","vertical",
     "subVertical","paymentTo","requestedBy","approvedBy","authorizedBy",
-    "status","paymentPriority","state","tenderNo","tenderDesc","woDepartment",
+    "status","paymentPriority","state","tenderNo","tenderDesc","woDepartment","invoiceNo",
   ],
   numberFields: ["amount"],
-  dateFields: ["requestedDate","approvalDate","authorizationDate","dueDate","bgMaturityDate"],
+  dateFields: ["requestedDate","approvalDate","authorizationDate","dueDate","bgMaturityDate","invoiceDate"],
 };
 
 export async function GET(req) {

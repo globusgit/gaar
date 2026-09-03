@@ -33,6 +33,8 @@ type FRForm = {
   paymentToType: string;
   paymentPriority: string;
   dueDate: string;
+  invoiceNo: string;
+  invoiceDate: string;
   tenderNo: string;
   tenderDesc: string;
   tenderName: string;
@@ -74,6 +76,8 @@ export default function CreateFR() {
     paymentToType: "",
     paymentPriority: "",
     dueDate: "",
+    invoiceNo: "",
+    invoiceDate: "",
     tenderNo: "",
     tenderName: "",
     tenderDesc: "",
@@ -558,6 +562,21 @@ export default function CreateFR() {
                 dueDate: e.target.value,
               })
             }
+          />
+        </FormField>
+
+        <FormField label="Invoice No.">
+          <Input
+            value={form.invoiceNo}
+            onChange={(e) => setForm({ ...form, invoiceNo: e.target.value })}
+          />
+        </FormField>
+
+        <FormField label="Invoice Date">
+          <Input
+            type="date"
+            value={form.invoiceDate}
+            onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })}
           />
         </FormField>
 

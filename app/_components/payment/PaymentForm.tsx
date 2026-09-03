@@ -583,6 +583,30 @@ export default function PaymentForm({ id }: { id?: string }) {
                     ₹ {balanceAmount}
                   </div>
                 </div>
+                {id && (
+                  <>
+                    <div>
+                      <Label>Invoice No.</Label>
+                      <Input
+                        className="mt-2"
+                        value={form.invoiceNo || ""}
+                        onChange={(e) => setForm({ ...form, invoiceNo: e.target.value })}
+                        disabled={isPaymentLocked}
+                      />
+                    </div>
+
+                    <div>
+                      <Label>Invoice Date</Label>
+                      <Input
+                        className="mt-2"
+                        type="date"
+                        value={form.invoiceDate?.substring(0, 10) || ""}
+                        onChange={(e) => setForm({ ...form, invoiceDate: e.target.value })}
+                        disabled={isPaymentLocked}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -629,6 +653,7 @@ export default function PaymentForm({ id }: { id?: string }) {
                     value={form.dueDate?.substring(0, 10) || ""}
                   />
                 </div>
+
 
                 <div className="flex items-center gap-3 pt-8">
                   <label className="text-sm font-medium">Approved</label>
