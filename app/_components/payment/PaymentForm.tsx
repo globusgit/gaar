@@ -28,6 +28,11 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 
 import {
   Plus,
@@ -1082,9 +1087,31 @@ export default function PaymentForm({ id }: { id?: string }) {
 
                         <TableCell>{txn.txnType}</TableCell>
 
-                        <TableCell>{txn.paidTo}</TableCell>
+                        <TableCell className="max-w-[220px] whitespace-normal break-words">
+                          <HoverCard openDelay={150}>
+                            <HoverCardTrigger asChild>
+                              <span className="block line-clamp-2 cursor-default whitespace-normal break-words">
+                                {txn.paidTo || "-"}
+                              </span>
+                            </HoverCardTrigger>
+                            <HoverCardContent className="w-80 whitespace-pre-wrap break-words text-sm">
+                              {txn.paidTo || "-"}
+                            </HoverCardContent>
+                          </HoverCard>
+                        </TableCell>
 
-                        <TableCell>{txn.txnNote}</TableCell>
+                        <TableCell className="max-w-[260px] whitespace-normal break-words">
+                          <HoverCard openDelay={150}>
+                            <HoverCardTrigger asChild>
+                              <span className="block line-clamp-2 cursor-default whitespace-normal break-words">
+                                {txn.txnNote || "-"}
+                              </span>
+                            </HoverCardTrigger>
+                            <HoverCardContent className="w-80 whitespace-pre-wrap break-words text-sm">
+                              {txn.txnNote || "-"}
+                            </HoverCardContent>
+                          </HoverCard>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
