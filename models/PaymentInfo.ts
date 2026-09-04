@@ -99,6 +99,9 @@ const PaymentInfoSchema = new mongoose.Schema(
           type: Number,
           required: true,
         },
+        transactionDate: {
+          type: Date,
+        },
         notes: {
           type: String,
           default: "",

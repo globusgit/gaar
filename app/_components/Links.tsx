@@ -38,7 +38,7 @@ export const menuItems = [
   { icon: Shield, label: "Audit Logs", route: "/settings/audit-logs", module: "audit-logs" },
 ];
 
-const Links = () => {
+const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
   const { data: session, update: updateSession } = useSession();
   const pathname = usePathname();
   const router = useRouter();
@@ -121,27 +121,35 @@ const Links = () => {
   });
 
   return (
-    <div>
+    <nav aria-label="Main navigation" className="px-2">
       {filteredMenu.map((item) => {
         const isActive =
           pathname === item.route || pathname.startsWith(`${item.route}/`);
         return (
-          <div key={item.label} className="flex flex-col gap-4 ml-1">
+          <div key={item.label}>
             <Link
               href={item.route}
-              className={`flex cursor-pointer items-center justify-start gap-4 px-3 py-4 transition-colors ${
+              title={collapsed ? item.label : undefined}
+              aria-label={collapsed ? item.label : undefined}
+              className={`mb-1 flex min-h-12 cursor-pointer items-center rounded-lg py-3 transition-all duration-200 ${
+                collapsed
+                  ? "lg:justify-center lg:px-0"
+                  : "justify-start gap-4 px-3"
+              } ${
                 isActive
-                  ? "bg-cyan-100 text-black font-semibold rounded-md"
-                  : "text-white hover:bg-cyan-100 hover:text-black rounded-md"
+                  ? "bg-cyan-100 text-cyan-950 font-semibold"
+                  : "text-white hover:bg-cyan-800 hover:text-white"
               }`}
             >
               <item.icon className="h-5 w-5 shrink-0" />
-              <span className="block whitespace-nowrap">{item.label}</span>
+              <span className={`whitespace-nowrap ${collapsed ? "lg:hidden" : "block"}`}>
+                {item.label}
+              </span>
             </Link>
           </div>
         );
       })}
-    </div>
+    </nav>
   );
 };
 

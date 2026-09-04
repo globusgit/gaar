@@ -65,7 +65,11 @@ export default function PaymentForm({ id }: { id?: string }) {
   const [showTxnForm, setShowTxnForm] = useState(false);
 
   const [transactions, setTransactions] = useState<any[]>([]);
-  const [bankFeeForm, setBankFeeForm] = useState({ amount: "", notes: "" });
+  const [bankFeeForm, setBankFeeForm] = useState({
+    amount: "",
+    transactionDate: "",
+    notes: "",
+  });
   const [addingBankFee, setAddingBankFee] = useState(false);
   const [txnForm, setTxnForm] = useState<any>({
     amount: "",
@@ -256,13 +260,21 @@ export default function PaymentForm({ id }: { id?: string }) {
       alert("Enter a valid Bank Fee amount");
       return;
     }
+    if (!bankFeeForm.transactionDate) {
+      alert("Select a Transaction Date");
+      return;
+    }
 
     try {
       setAddingBankFee(true);
       const res = await fetch(`/api/payment/${id}/bank-fee`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount, notes: bankFeeForm.notes }),
+        body: JSON.stringify({
+          amount,
+          transactionDate: bankFeeForm.transactionDate,
+          notes: bankFeeForm.notes,
+        }),
       });
       const data = await res.json();
 
@@ -271,7 +283,8 @@ export default function PaymentForm({ id }: { id?: string }) {
       }
 
       setForm(data.data || form);
-      setBankFeeForm({ amount: "", notes: "" });
+      setBankFeeForm({ amount: "", transactionDate: "", notes: "" });
+      await fetchTransactions();
     } catch (error: any) {
       alert(error.message || "Failed to add Bank Fee");
     } finally {
@@ -289,21 +302,18 @@ export default function PaymentForm({ id }: { id?: string }) {
   const balanceAmount = useMemo(() => {
     const requestAmount = Number(form.requestAmount || 0);
 
-    const totalPaid = transactions.reduce(
-      (sum: number, item: any) => sum + Number(item.amount || 0),
-      0,
-    );
+    const totalPaid = transactions.reduce((sum: number, item: any) => {
+      // Bank fees are already included in totalBankFees below.
+      if (String(item.txnType || "").trim().toLowerCase() === "bank fee") {
+        return sum;
+      }
+      return sum + Number(item.amount || 0);
+    }, 0);
 
     return requestAmount - totalPaid - totalBankFees;
   }, [transactions, form.requestAmount, totalBankFees]);
 
-  const totalPaidAmount = useMemo(() => {
-    const transactionTotal = transactions.reduce(
-      (sum: number, item: any) => sum + Number(item.amount || 0),
-      0,
-    );
-    return transactionTotal + totalBankFees;
-  }, [transactions, totalBankFees]);
+  const totalPaidAmount = Number(form.paidAmount || 0);
 
   const ReadOnlyField = ({ label, value }: { label: string; value?: any }) => (
     <div className="space-y-1">
@@ -852,17 +862,34 @@ export default function PaymentForm({ id }: { id?: string }) {
                 <h2 className="text-lg font-semibold text-gray-700">Bank Fee</h2>
 
                 <div className="space-y-6">
-                  <div className="md:w-[calc(50%-0.75rem)]">
-                    <Label>Amount</Label>
-                    <div className="mt-2">
-                      <AmountToWords
-                        amount={bankFeeForm.amount}
-                        onChange={(value) =>
-                        setBankFeeForm((current) => ({
-                          ...current,
-                          amount: value,
-                        }))
-                      }
+                  <div className="grid gap-6 md:grid-cols-2">
+                    <div>
+                      <Label>Amount</Label>
+                      <div className="mt-2">
+                        <AmountToWords
+                          amount={bankFeeForm.amount}
+                          onChange={(value) =>
+                            setBankFeeForm((current) => ({
+                              ...current,
+                              amount: value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label>Transaction Date</Label>
+                      <Input
+                        className="mt-2"
+                        type="date"
+                        value={bankFeeForm.transactionDate}
+                        onChange={(e) =>
+                          setBankFeeForm((current) => ({
+                            ...current,
+                            transactionDate: e.target.value,
+                          }))
+                        }
                       />
                     </div>
                   </div>
@@ -900,6 +927,7 @@ export default function PaymentForm({ id }: { id?: string }) {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Amount</TableHead>
+                          <TableHead>Transaction Date</TableHead>
                           <TableHead>Notes</TableHead>
                           <TableHead>Added On</TableHead>
                         </TableRow>
@@ -908,6 +936,11 @@ export default function PaymentForm({ id }: { id?: string }) {
                         {form.bankFees.map((fee: any) => (
                           <TableRow key={fee._id || fee.createdAt}>
                             <TableCell>₹ {Number(fee.amount || 0).toLocaleString("en-IN")}</TableCell>
+                            <TableCell>
+                              {fee.transactionDate
+                                ? new Date(fee.transactionDate).toLocaleDateString("en-IN")
+                                : "-"}
+                            </TableCell>
                             <TableCell>{fee.notes || "-"}</TableCell>
                             <TableCell>
                               {fee.createdAt

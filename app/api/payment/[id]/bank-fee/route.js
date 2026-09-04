@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import PaymentInfo from "@/models/PaymentInfo";
+import TransactionInfo from "@/models/TransactionInfo";
 import Employee from "@/models/Employee";
 import { logActivity } from "@/lib/activityLog";
 import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
+import { revalidatePath } from "next/cache";
 
 const BANK_FEE_PAYMENT_TYPES = new Set([
   "bg",
@@ -22,11 +24,20 @@ export async function POST(req, { params }) {
     const { id } = await params;
     const body = await req.json();
     const amount = Number(body.amount);
+    const transactionDate = body.transactionDate
+      ? new Date(body.transactionDate)
+      : null;
     const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 
     if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json(
         { message: "Enter a valid Bank Fee amount" },
+        { status: 400 },
+      );
+    }
+    if (!transactionDate || Number.isNaN(transactionDate.getTime())) {
+      return NextResponse.json(
+        { message: "Select a valid Transaction Date" },
         { status: 400 },
       );
     }
@@ -57,7 +68,7 @@ export async function POST(req, { params }) {
       );
     }
 
-    const bankFee = { amount, notes, createdAt: new Date() };
+    const bankFee = { amount, transactionDate, notes, createdAt: new Date() };
     const updated = await PaymentInfo.findOneAndUpdate(
       { _id: id, orgId: token.orgId },
       {
@@ -67,6 +78,21 @@ export async function POST(req, { params }) {
       { returnDocument: "after" },
     );
 
+    if (!updated) {
+      return NextResponse.json({ message: "Payment not found" }, { status: 404 });
+    }
+
+    await TransactionInfo.create({
+      amount,
+      txnDate: transactionDate,
+      txnType: "Bank Fee",
+      paidTo: payment.paymentTo,
+      entityType: "PAYMENT",
+      entityId: id,
+      txnNote: notes,
+      orgId: token.orgId,
+    });
+
     await logActivity({
       activity: "Bank Fee Added",
       description: `Bank Fee of ₹${amount} added to payment ${payment.requestNo || payment._id}`,
@@ -75,6 +101,11 @@ export async function POST(req, { params }) {
       orgId: payment.orgId,
       req,
     });
+
+    // Keep every payment summary aligned with the updated paidAmount.
+    revalidatePath("/dashboard");
+    revalidatePath("/payments");
+    revalidatePath(`/payments/edit/${id}`);
 
     return NextResponse.json(
       { message: "Bank Fee added successfully", data: updated },

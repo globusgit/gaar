@@ -336,26 +336,21 @@ export default function CreateEmployee() {
             </FormField>
 
             {organizations.length > 0 && (
-              <FormField
+              <FormSelect
                 label="Organization"
                 required
                 error={errors.orgId ? "* This is Mandatory" : undefined}
-              >
-                <FormSelect
-                  label=""
-                  value={form.orgId}
-                  onValueChange={(value) => {
-                    setForm({ ...form, orgId: value });
-                    if (errors.orgId) setErrors({ ...errors, orgId: false });
-                  }}
-                  options={organizations.map((o) => ({
-                    value: o.orgId,
-                    label: o.orgName,
-                  }))}
-                  placeholder="Select organization"
-                  
-                />
-              </FormField>
+                value={form.orgId}
+                onValueChange={(value) => {
+                  setForm({ ...form, orgId: value });
+                  if (errors.orgId) setErrors({ ...errors, orgId: false });
+                }}
+                options={organizations.map((o) => ({
+                  value: o.orgId,
+                  label: o.orgName,
+                }))}
+                placeholder="Select organization"
+              />
             )}
 
             <FormSelect
