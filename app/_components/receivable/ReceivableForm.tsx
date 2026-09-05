@@ -18,7 +18,112 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import AmountToWords from "../AmountToWords";
 import Notes from "../Notes";
 
-import { FileText, MapPinned, Briefcase, IndianRupee } from "lucide-react";
+import { FileText, MapPinned, Briefcase, IndianRupee, Percent } from "lucide-react";
+
+function DeductionField({
+  label,
+  baseAmount,
+  amount,
+  percent,
+  mode,
+  onModeChange,
+  onAmountChange,
+  onPercentChange,
+}: {
+  label: string;
+  baseAmount: number;
+  amount: string;
+  percent: string;
+  mode: "amount" | "percent";
+  onModeChange: (mode: "amount" | "percent") => void;
+  onAmountChange: (amount: string, percent: string) => void;
+  onPercentChange: (amount: string, percent: string) => void;
+}) {
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1">
+        <Label className="font-bold">{label}</Label>
+
+        <div className="flex rounded-md border overflow-hidden text-xs">
+          <button
+            type="button"
+            className={`px-2 py-1 font-medium ${
+              mode === "amount"
+                ? "bg-cyan-900 text-white"
+                : "bg-white text-slate-600"
+            }`}
+            onClick={() => onModeChange("amount")}
+          >
+            ₹
+          </button>
+
+          <button
+            type="button"
+            className={`px-2 py-1 font-medium border-l ${
+              mode === "percent"
+                ? "bg-cyan-900 text-white"
+                : "bg-white text-slate-600"
+            }`}
+            onClick={() => onModeChange("percent")}
+          >
+            %
+          </button>
+        </div>
+      </div>
+
+      {mode === "amount" ? (
+        <Input
+          type="number"
+          min={0}
+          step="0.01"
+          placeholder="Enter Amount"
+          value={amount ?? ""}
+          onChange={(e) => {
+            const amt = e.target.value;
+            const pct =
+              baseAmount > 0 && amt
+                ? ((Number(amt) / baseAmount) * 100).toFixed(2)
+                : "";
+
+            onAmountChange(amt, pct);
+          }}
+        />
+      ) : (
+        <div className="relative">
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step="0.01"
+            className="pr-8"
+            placeholder="0.00"
+            value={percent ?? ""}
+            onChange={(e) => {
+              const pct = e.target.value;
+              const amt =
+                pct && baseAmount > 0
+                  ? ((baseAmount * Number(pct)) / 100).toFixed(2)
+                  : "";
+
+              onPercentChange(amt, pct);
+            }}
+          />
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
+            %
+          </span>
+        </div>
+      )}
+
+      {baseAmount > 0 && (Number(amount) > 0 || Number(percent) > 0) ? (
+        <p className="text-xs text-slate-500 mt-1">
+          {mode === "amount"
+            ? `≈ ${percent || 0}% of Base Amount`
+            : `≈ ₹${Number(amount || 0).toLocaleString("en-IN")} of Base Amount`}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export default function ReceivableForm({ id }: { id?: string }) {
   const router = useRouter();
@@ -388,6 +493,157 @@ const handleSubmit = async () => {
                     </div>
                   </>
                 )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* GST & TDS DEDUCTIONS */}
+          <Card className="overflow-hidden border-0 shadow-lg rounded-2xl">
+            <CardHeader className="py-3 px-5 border-b bg-white">
+              <CardTitle className="flex items-center gap-2">
+                <div className="h-6 w-1.5 rounded-full bg-amber-500" />
+                <Percent className="h-5 w-5" />
+                <span className="text-sm font-bold text-slate-800 tracking-wide uppercase">
+                  GST & TDS Deductions
+                </span>
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="p-6 bg-slate-50">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <Label className="font-bold">Base Amount</Label>
+
+                  <AmountToWords
+                    amount={String(form.baseAmount || "")}
+                    onChange={(val) =>
+                      setForm((prev: any) => ({
+                        ...prev,
+                        baseAmount: val,
+                      }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <Label className="font-bold">GST Amount</Label>
+
+                  <AmountToWords
+                    amount={String(form.gstAmount || "")}
+                    onChange={(val) =>
+                      setForm((prev: any) => ({
+                        ...prev,
+                        gstAmount: val,
+                      }))
+                    }
+                  />
+                </div>
+
+                <DeductionField
+                  label="GST Deduction"
+                  baseAmount={Number(form.baseAmount || 0)}
+                  amount={form.gstDeduction || ""}
+                  percent={form.gstDeductionPercent || ""}
+                  mode={form.gstDeductionMode || "amount"}
+                  onModeChange={(mode) =>
+                    setForm((prev: any) => ({ ...prev, gstDeductionMode: mode }))
+                  }
+                  onAmountChange={(amt, pct) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      gstDeduction: amt,
+                      gstDeductionPercent: pct,
+                    }))
+                  }
+                  onPercentChange={(amt, pct) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      gstDeduction: amt,
+                      gstDeductionPercent: pct,
+                    }))
+                  }
+                />
+
+                <DeductionField
+                  label="TDS Deduction"
+                  baseAmount={Number(form.baseAmount || 0)}
+                  amount={form.tdsDeduction || ""}
+                  percent={form.tdsDeductionPercent || ""}
+                  mode={form.tdsDeductionMode || "amount"}
+                  onModeChange={(mode) =>
+                    setForm((prev: any) => ({ ...prev, tdsDeductionMode: mode }))
+                  }
+                  onAmountChange={(amt, pct) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      tdsDeduction: amt,
+                      tdsDeductionPercent: pct,
+                    }))
+                  }
+                  onPercentChange={(amt, pct) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      tdsDeduction: amt,
+                      tdsDeductionPercent: pct,
+                    }))
+                  }
+                />
+
+                <DeductionField
+                  label="Penalty Deduction"
+                  baseAmount={Number(form.baseAmount || 0)}
+                  amount={form.penaltyDeduction || ""}
+                  percent={form.penaltyDeductionPercent || ""}
+                  mode={form.penaltyDeductionMode || "amount"}
+                  onModeChange={(mode) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      penaltyDeductionMode: mode,
+                    }))
+                  }
+                  onAmountChange={(amt, pct) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      penaltyDeduction: amt,
+                      penaltyDeductionPercent: pct,
+                    }))
+                  }
+                  onPercentChange={(amt, pct) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      penaltyDeduction: amt,
+                      penaltyDeductionPercent: pct,
+                    }))
+                  }
+                />
+
+                <DeductionField
+                  label="Other Deduction"
+                  baseAmount={Number(form.baseAmount || 0)}
+                  amount={form.otherDeduction || ""}
+                  percent={form.otherDeductionPercent || ""}
+                  mode={form.otherDeductionMode || "amount"}
+                  onModeChange={(mode) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      otherDeductionMode: mode,
+                    }))
+                  }
+                  onAmountChange={(amt, pct) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      otherDeduction: amt,
+                      otherDeductionPercent: pct,
+                    }))
+                  }
+                  onPercentChange={(amt, pct) =>
+                    setForm((prev: any) => ({
+                      ...prev,
+                      otherDeduction: amt,
+                      otherDeductionPercent: pct,
+                    }))
+                  }
+                />
               </div>
             </CardContent>
           </Card>
