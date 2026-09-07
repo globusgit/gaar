@@ -335,7 +335,7 @@ export default function PaymentForm({ id }: { id?: string }) {
       {/* MAIN LAYOUT */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,31fr)_minmax(0,9fr)] gap-8 mt-6">
         {/* LEFT SIDE */}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-[30%_70%]">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]">
           {/* GENERIC SECTION */}
           <div className="border rounded-2xl p-5 shadow-sm space-y-5 h-fit">
             <h2 className="font-semibold text-gray-700 text-lg">

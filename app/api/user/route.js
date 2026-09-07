@@ -8,7 +8,7 @@ import { notifyOrg } from "@/lib/notification";
 import { requireAuth, hasModuleAccess, canAssignRole, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
 import { getEffectiveUserModules, normalizeUserModules } from "@/lib/userModules";
 
-const ASSIGNABLE_ROLES = new Set(["ADMIN", "ORG_USER", "USER", "MANAGER", "ACCOUNTANT", "ACCOUNTS"]);
+const ASSIGNABLE_ROLES = new Set(["ADMIN", "ORG_USER", "USER", "MANAGER", "ACCOUNTANT", "ACCOUNTS", "DIRECTOR"]);
 
 export async function GET(req){
   const token = await requireAuth(req);

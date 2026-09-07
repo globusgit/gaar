@@ -160,6 +160,7 @@ const ROLE_LEVEL: Record<string, number> = {
   MANAGER: 30,
   ORG_USER: 40,
   ADMIN: 40,
+  DIRECTOR: 50,
   SYS_ADMIN: 100,
 };
 
@@ -168,6 +169,8 @@ export function canAssignRole(
   targetRole: string,
 ): boolean {
   if (!actor?.role || !(targetRole in ROLE_LEVEL)) return false;
+  if (actor.role === "DIRECTOR") return false;
+  if (targetRole === "DIRECTOR") return actor.role === "SYS_ADMIN";
   if (targetRole === "SYS_ADMIN") return actor.role === "SYS_ADMIN";
   return (ROLE_LEVEL[actor.role] ?? 0) >= ROLE_LEVEL[targetRole];
 }
@@ -177,6 +180,7 @@ export function canManageRole(
   existingRole: string,
 ): boolean {
   if (!actor?.role || !(existingRole in ROLE_LEVEL)) return false;
+  if (actor.role === "DIRECTOR") return false;
   if (actor.role === "SYS_ADMIN") return true;
   if (existingRole === "SYS_ADMIN") return false;
   return (ROLE_LEVEL[actor.role] ?? 0) >= ROLE_LEVEL[existingRole];

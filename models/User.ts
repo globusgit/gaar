@@ -29,7 +29,7 @@ const UserSchema = new mongoose.Schema(
         role:{
             type: String,
             required: true,
-            enum: ["SYS_ADMIN", "ADMIN", "ACCOUNTS", "ORG_USER", "USER", "MANAGER", "ACCOUNTANT"]
+            enum: ["SYS_ADMIN", "ADMIN", "ACCOUNTS", "ORG_USER", "USER", "MANAGER", "ACCOUNTANT", "DIRECTOR"]
         },
         isFirstLogin:{
             type: Boolean,
@@ -39,6 +39,8 @@ const UserSchema = new mongoose.Schema(
             type: String,
             required: true
         },
+        directorDashboardAccess: { type: Boolean, default: false },
+        directorOrgIds: [{ type: String }],
         modules: [{
             type: String,
             enum: USER_MODULES

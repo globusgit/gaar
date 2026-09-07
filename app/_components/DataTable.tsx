@@ -105,14 +105,14 @@ export default function DataTable<T>({
   };
 
   return (
-    <section className="space-y-4 p-3 sm:p-4 lg:p-6" aria-busy={loading}>
+    <section className="min-w-0 max-w-full space-y-4 p-3 sm:p-4 lg:p-6" aria-busy={loading}>
       {title && (
         <h1 className="bg-gradient-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 rounded-md text-lg font-semibold">{title}</h1>
       )}
 
       {/* Toolbar */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border bg-white p-3 shadow-sm md:flex-row md:items-center">
-        <div className="relative w-full md:w-[350px]">
+      <div className="flex flex-col justify-between gap-3 rounded-xl border bg-white p-3 shadow-sm md:flex-row md:flex-wrap md:items-center">
+        <div className="relative min-w-0 w-full md:w-auto md:flex-1 md:basis-64">
           <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder={searchPlaceholder}
@@ -173,7 +173,7 @@ export default function DataTable<T>({
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
+      <div className="min-w-0 max-w-full rounded-xl border bg-white shadow-sm">
         <Table>
           <TableHeader className="sticky top-0 bg-cyan-200 z-20 shadow-sm">
             <TableRow>
@@ -218,7 +218,7 @@ export default function DataTable<T>({
                     <TableCell>{renderActions(row)}</TableCell>
                   )}
                   {columns.map((col) => (
-                    <TableCell key={col.key}>
+                    <TableCell key={col.key} className="max-w-sm whitespace-normal break-words">
                       {col.render
                         ? col.render((row as Record<string, unknown>)[col.key], row, idx)
                         : String((row as Record<string, unknown>)[col.key] ?? "")}

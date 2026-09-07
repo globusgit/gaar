@@ -22,6 +22,7 @@ import {
 
 export const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", route: "/dashboard", module: "dashboard" },
+  { icon: Building2, label: "Director Dashboard", route: "/director-dashboard", module: "director-dashboard" },
   { icon: ReceiptText, label: "Fund Requests", route: "/fund-request", module: "fund-request" },
   { icon: IndianRupee, label: "Payments", route: "/payments", module: "payments" },
   { icon: FileText, label: "Receivables", route: "/receivables", module: "receivables" },
@@ -46,6 +47,7 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
   const jwtModules = session?.user?.modules || [];
   const jwtModulesKey = [...jwtModules].sort().join("|");
   const [userModules, setUserModules] = useState<string[]>(jwtModules);
+  const [directorAccess, setDirectorAccess] = useState(false);
   const requestedSessionSignature = useRef<string | null>(null);
 
   useEffect(() => {
@@ -61,6 +63,7 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
         const modules = data?.data?.modules || [];
         if (isMounted) {
           setUserModules(modules);
+          setDirectorAccess(data?.data?.role === "DIRECTOR" && data?.data?.status === "Active" && data?.data?.directorDashboardAccess === true && data?.data?.directorOrgIds?.length > 0);
 
           const databaseSignature = [...modules].sort().join("|");
           const userId = session.user.id || session.user.username || "current";
@@ -93,6 +96,7 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
 
     const allowedRoutes = menuItems
       .filter((item) => {
+        if (item.module === "director-dashboard") return directorAccess;
         if (isFullAccess) return true;
         if (item.module && !userModules.includes(item.module)) return false;
         return true;
@@ -103,14 +107,15 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
       (route) => pathname === route || pathname.startsWith(`${route}/`)
     );
 
-    if (!isAllowed && pathname !== "/" && !pathname.startsWith("/api")) {
+    if (!isAllowed && pathname !== "/director-dashboard" && pathname !== "/" && !pathname.startsWith("/api")) {
       router.replace("/dashboard");
     }
-  }, [session?.user, role, userModules, pathname, router, isFullAccess]);
+  }, [session?.user, role, userModules, pathname, router, isFullAccess, directorAccess]);
 
   const filteredMenu = menuItems.filter((item) => {
     if (!role) return false;
 
+    if (item.module === "director-dashboard") return directorAccess;
     if (isFullAccess) return true;
 
     if (item.module && !userModules.includes(item.module)) {
@@ -142,7 +147,7 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
               }`}
             >
               <item.icon className="h-5 w-5 shrink-0" />
-              <span className={`whitespace-nowrap ${collapsed ? "lg:hidden" : "block"}`}>
+              <span className={`min-w-0 whitespace-normal break-words ${collapsed ? "lg:hidden" : "block"}`}>
                 {item.label}
               </span>
             </Link>

@@ -72,7 +72,7 @@ export async function PUT(req, { params }) {
       return NextResponse.json({ message: "You cannot assign a role above your own authority" }, { status: 403 });
     }
 
-    if (body.role && !["SYS_ADMIN", "ADMIN", "ORG_USER", "USER", "MANAGER", "ACCOUNTANT", "ACCOUNTS"].includes(body.role)) {
+    if (body.role && !["SYS_ADMIN", "ADMIN", "ORG_USER", "USER", "MANAGER", "ACCOUNTANT", "ACCOUNTS", "DIRECTOR"].includes(body.role)) {
       return NextResponse.json({ message: "Invalid role" }, { status: 400 });
     }
 

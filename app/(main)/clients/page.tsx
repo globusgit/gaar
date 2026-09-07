@@ -58,6 +58,7 @@ export default function ClientsPage() {
       "clients",
       session?.user?.orgId,
       page,
+      pageSize,
       search,
       sortField,
       sortOrder,

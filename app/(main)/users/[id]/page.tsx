@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { useParams, useRouter } from "next/navigation";
+import DirectorAccess from "@/app/_components/DirectorAccess";
 import PageHeader from "@/app/_components/PageHeader";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,6 +42,7 @@ const MODULE_OPTIONS = [
 
 export default function EditUserPage() {
   const router = useRouter();
+  const { data: session } = useSession();
   const params = useParams();
 
   const [form, setForm] = useState({
@@ -163,6 +166,7 @@ export default function EditUserPage() {
   return (
     <div className="space-y-4 px-0 md:px-4 lg:px-8">
       <PageHeader title="Update User" />
+      {form.role === "DIRECTOR" && <DirectorAccess userId={String(params.id)} />}
 
       <div className="container mx-auto pt-4">
         <Card className="shadow-lg">
@@ -217,7 +221,7 @@ export default function EditUserPage() {
                     <SelectValue placeholder="Select Role" />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROLE_OPTIONS.map((r) => (
+                    {[...ROLE_OPTIONS, ...(session?.user?.role === "SYS_ADMIN" || form.role === "DIRECTOR" ? ["DIRECTOR"] : [])].map((r) => (
                       <SelectItem key={r} value={r}>
                         {r}
                       </SelectItem>

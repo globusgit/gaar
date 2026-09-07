@@ -7,7 +7,7 @@ const SideNav = ({ collapsed = false }: { collapsed?: boolean }) => {
       <div className="shrink-0">
         <Logo collapsed={collapsed}/>
       </div>
-      <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <Links collapsed={collapsed}/>
       </div>
     </div>

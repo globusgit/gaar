@@ -1,3 +1,4 @@
+import { financialUpdate, validMoney } from "@/lib/receivableCalculation";
 import connectDB from "@/lib/mongoose";
 import ReceivableInfo from "@/models/ReceivableInfo";
 import { NextResponse } from "next/server";
@@ -15,10 +16,13 @@ const RECEIVABLE_SEARCH_FIELDS = {
 };
 
 const SAFE_RECEIVABLE_FIELDS = [
+  "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
   "type","description","receivableAmount","woNo","woTitle","vertical","subVertical","paymentFrom","owner","status","receivedDate","invoiceNo","invoiceDate","dueDate","tenderNo","tenderDesc","state",
 ];
 
 const SAFE_RECEIVABLE_UPDATE_FIELDS = [
+  "receivableAmount",
+  "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
   "description","type","paymentFrom","vertical","subVertical","woNo","woTitle","tenderNo","tenderDesc","state","dueDate","invoiceNo","invoiceDate","receivedDate","status",
 ];
 
@@ -77,13 +81,26 @@ export async function POST(req) {
     if (token instanceof Response) return token;
 
     const body = await req.json();
+    for (const field of ["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"]) {
+      if (body[field] !== undefined) {
+        if (!validMoney(body[field])) {
+          return NextResponse.json({ message: "Enter non-negative amounts with at most two decimal places" }, { status: 400 });
+        }
+        body[field] = Number(body[field]);
+      }
+    }
+
 
     const receivableData = {};
     for (const f of SAFE_RECEIVABLE_FIELDS) {
       if (body[f] !== undefined) receivableData[f] = body[f];
     }
     receivableData.orgId = token.orgId;
-    receivableData.balanceReceivableAmount = receivableData.receivableAmount || 0;
+    try {
+      Object.assign(receivableData, financialUpdate(receivableData));
+    } catch (error) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
     receivableData.receivedAmount = 0;
 
     const receivable = await ReceivableInfo.create(receivableData);
@@ -124,6 +141,15 @@ export async function PUT(req) {
     if (token instanceof Response) return token;
 
     const body = await req.json();
+    for (const field of ["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"]) {
+      if (body[field] !== undefined) {
+        if (!validMoney(body[field])) {
+          return NextResponse.json({ message: "Enter non-negative amounts with at most two decimal places" }, { status: 400 });
+        }
+        body[field] = Number(body[field]);
+      }
+    }
+
     const { id } = body;
 
     const existing = await ReceivableInfo.findById(id);
@@ -137,19 +163,29 @@ export async function PUT(req) {
     const scope = await requireOrgScope(req, existing.orgId, token.orgId);
     if (scope instanceof Response) return scope;
 
+    if (body.updatedAt !== undefined && new Date(body.updatedAt).getTime() !== existing.updatedAt.getTime()) {
+      return NextResponse.json({ message: "This receivable changed. Reload before saving." }, { status: 409 });
+    }
+
     const update = {};
     for (const f of SAFE_RECEIVABLE_UPDATE_FIELDS) {
       if (body[f] !== undefined) update[f] = body[f];
     }
 
-    const updated = await ReceivableInfo.findOneAndUpdate({ _id: id, orgId: token.orgId }, update, {
+    try {
+      Object.assign(update, financialUpdate(update, existing.toObject()));
+    } catch (error) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+
+    const updated = await ReceivableInfo.findOneAndUpdate({ _id: id, orgId: token.orgId, updatedAt: existing.updatedAt, receivedAmount: existing.receivedAmount, receivableAmount: existing.receivableAmount }, update, {
       returnDocument: "after",
     });
 
     if (!updated) {
       return NextResponse.json(
-        { message: "Receivable Info not found!" },
-        { status: 404 },
+        { message: "This receivable changed. Reload before saving." },
+        { status: 409 },
       );
     }
 

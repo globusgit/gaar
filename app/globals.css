@@ -2,34 +2,24 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-.scrollbar-hide,
-* {
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
-}
-.scrollbar-hide::-webkit-scrollbar,
-*::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
-}
-
-html,
-body {
+.scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-html::-webkit-scrollbar,
-body::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
+/* Keep scroll affordances visible and constrain intrinsic grid/form widths. */
+html, body { min-width: 0; }
+.app-page > *, .app-page .grid > *, .app-page form { min-width: 0; max-width: 100%; }
+.app-page input, .app-page textarea, .app-page select { min-width: 0; max-width: 100%; }
+.app-page :where(h1, h2, h3, p, label) { overflow-wrap: anywhere; }
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);

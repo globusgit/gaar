@@ -2,7 +2,8 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
+import { hasBreakdown, netReceivable, validMoney, amountsChanged } from "@/lib/receivableCalculation";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 
@@ -20,118 +21,18 @@ import Notes from "../Notes";
 
 import { FileText, MapPinned, Briefcase, IndianRupee, Percent } from "lucide-react";
 
-function DeductionField({
-  label,
-  baseAmount,
-  amount,
-  percent,
-  mode,
-  onModeChange,
-  onAmountChange,
-  onPercentChange,
-}: {
-  label: string;
-  baseAmount: number;
-  amount: string;
-  percent: string;
-  mode: "amount" | "percent";
-  onModeChange: (mode: "amount" | "percent") => void;
-  onAmountChange: (amount: string, percent: string) => void;
-  onPercentChange: (amount: string, percent: string) => void;
-}) {
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-1">
-        <Label className="font-bold">{label}</Label>
-
-        <div className="flex rounded-md border overflow-hidden text-xs">
-          <button
-            type="button"
-            className={`px-2 py-1 font-medium ${
-              mode === "amount"
-                ? "bg-cyan-900 text-white"
-                : "bg-white text-slate-600"
-            }`}
-            onClick={() => onModeChange("amount")}
-          >
-            ₹
-          </button>
-
-          <button
-            type="button"
-            className={`px-2 py-1 font-medium border-l ${
-              mode === "percent"
-                ? "bg-cyan-900 text-white"
-                : "bg-white text-slate-600"
-            }`}
-            onClick={() => onModeChange("percent")}
-          >
-            %
-          </button>
-        </div>
-      </div>
-
-      {mode === "amount" ? (
-        <Input
-          type="number"
-          min={0}
-          step="0.01"
-          placeholder="Enter Amount"
-          value={amount ?? ""}
-          onChange={(e) => {
-            const amt = e.target.value;
-            const pct =
-              baseAmount > 0 && amt
-                ? ((Number(amt) / baseAmount) * 100).toFixed(2)
-                : "";
-
-            onAmountChange(amt, pct);
-          }}
-        />
-      ) : (
-        <div className="relative">
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            step="0.01"
-            className="pr-8"
-            placeholder="0.00"
-            value={percent ?? ""}
-            onChange={(e) => {
-              const pct = e.target.value;
-              const amt =
-                pct && baseAmount > 0
-                  ? ((baseAmount * Number(pct)) / 100).toFixed(2)
-                  : "";
-
-              onPercentChange(amt, pct);
-            }}
-          />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
-            %
-          </span>
-        </div>
-      )}
-
-      {baseAmount > 0 && (Number(amount) > 0 || Number(percent) > 0) ? (
-        <p className="text-xs text-slate-500 mt-1">
-          {mode === "amount"
-            ? `≈ ${percent || 0}% of Base Amount`
-            : `≈ ₹${Number(amount || 0).toLocaleString("en-IN")} of Base Amount`}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 export default function ReceivableForm({ id }: { id?: string }) {
   const router = useRouter();
+  const saving = useRef(false);
 
   const { data: session } = useSession();
   const orgId = session?.user?.orgId ?? "";
 
   const [form, setForm] = useState<any>({});
+  const [original, setOriginal] = useState<any>(null);
+  const financialChange = !original || amountsChanged(form, original);
+  const calculatedAmount = financialChange ? netReceivable(form) : Number(original.receivableAmount || 0);
+  const usesBreakdown = hasBreakdown(form);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [showReceiveForm, setShowReceiveForm] = useState(false);
   const [isOldEntry, setIsOldEntry] = useState(false);
@@ -184,6 +85,7 @@ export default function ReceivableForm({ id }: { id?: string }) {
       .then((res) => res.json())
       .then((data) => {
         setForm(data || {});
+        setOriginal(data || {});
         if (data?.paymentFrom) {
           setTransactionForm((prev) => ({
             ...prev,
@@ -210,7 +112,7 @@ const handleSubmit = async () => {
       return;
     }
 
-    if (!form.receivableAmount || Number(form.receivableAmount) <= 0) {
+    if (!Number.isFinite(calculatedAmount) || calculatedAmount <= 0) {
       alert("Receivable Amount is required");
       return;
     }
@@ -235,15 +137,25 @@ const handleSubmit = async () => {
       return;
     }
 
+    for (const field of ["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"]) {
+      if (form[field] != null && !validMoney(form[field])) {
+        alert("Enter non-negative amounts with at most two decimal places");
+        return;
+      }
+    }
+
     const method = id ? "PUT" : "POST";
     const url = id ? `/api/receivable/${id}` : `/api/receivable`;
 
+    if (saving.current) return;
+    saving.current = true;
     try {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          receivableAmount: calculatedAmount,
           orgId,
         }),
       });
@@ -257,6 +169,8 @@ const handleSubmit = async () => {
     } catch (err: any) {
       console.error(err);
       alert(err.message || "Something went wrong");
+    } finally {
+      saving.current = false;
     }
   };
 
@@ -264,7 +178,7 @@ const handleSubmit = async () => {
     const txnAmount = Number(transactionForm.amount || 0);
     const balanceAmount = Number(form.balanceReceivableAmount || 0);
 
-    if (!txnAmount || txnAmount <= 0) {
+    if (!validMoney(transactionForm.amount) || txnAmount <= 0) {
       alert("Please enter a valid amount");
       return;
     }
@@ -284,6 +198,8 @@ const handleSubmit = async () => {
       return;
     }
 
+    if (saving.current) return;
+    saving.current = true;
     try {
       const res = await fetch("/api/transaction", {
         method: "POST",
@@ -307,6 +223,12 @@ const handleSubmit = async () => {
 
       const txnData = await txnRes.json();
 
+      const savedRes = await fetch(`/api/receivable/${id}`);
+      if (!savedRes.ok) throw new Error("Receipt saved. Reload to see the updated balance.");
+      const saved = await savedRes.json();
+      setOriginal(saved);
+      setForm((prev: any) => ({ ...prev, receivedAmount: saved.receivedAmount,
+        balanceReceivableAmount: saved.balanceReceivableAmount, status: saved.status, updatedAt: saved.updatedAt }));
       setTransactions(txnData?.data || []);
       setShowReceiveForm(false);
 
@@ -320,6 +242,8 @@ const handleSubmit = async () => {
     } catch (err: any) {
       console.error(err);
       alert(err.message || "Something went wrong");
+    } finally {
+      saving.current = false;
     }
   };
 
@@ -331,9 +255,9 @@ const handleSubmit = async () => {
   }, [transactions]);
 
   const balanceAmount = useMemo(() => {
-    const receivableAmount = Number(form.receivableAmount || 0);
-    return receivableAmount - totalReceived;
-  }, [transactions, form.receivableAmount]);
+    if (!financialChange && original) return Number(form.balanceReceivableAmount || 0);
+    return Math.round((calculatedAmount - Number(form.receivedAmount ?? totalReceived)) * 100) / 100;
+  }, [calculatedAmount, form.receivedAmount, totalReceived, financialChange, original, form.balanceReceivableAmount]);
 
   const isEditable = !id || balanceAmount > 0;
 
@@ -413,7 +337,8 @@ const handleSubmit = async () => {
                   <Label className="font-bold">Receivable Amount</Label>
 
                   <AmountToWords
-                    amount={String(form.receivableAmount || "")}
+                    amount={String(calculatedAmount || "")}
+                    readOnly={usesBreakdown}
                     onChange={(val) =>
                       setForm((prev: any) => ({
                         ...prev,
@@ -510,6 +435,7 @@ const handleSubmit = async () => {
             </CardHeader>
 
             <CardContent className="p-6 bg-slate-50">
+              <p className="text-sm text-slate-600 mb-4">Enter amounts manually. Receivable = Base + GST amount - GST, TDS, penalty and other deductions. Totals update after saving.</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <Label className="font-bold">Base Amount</Label>
@@ -539,111 +465,28 @@ const handleSubmit = async () => {
                   />
                 </div>
 
-                <DeductionField
-                  label="GST Deduction"
-                  baseAmount={Number(form.baseAmount || 0)}
-                  amount={form.gstDeduction || ""}
-                  percent={form.gstDeductionPercent || ""}
-                  mode={form.gstDeductionMode || "amount"}
-                  onModeChange={(mode) =>
-                    setForm((prev: any) => ({ ...prev, gstDeductionMode: mode }))
-                  }
-                  onAmountChange={(amt, pct) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      gstDeduction: amt,
-                      gstDeductionPercent: pct,
-                    }))
-                  }
-                  onPercentChange={(amt, pct) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      gstDeduction: amt,
-                      gstDeductionPercent: pct,
-                    }))
-                  }
-                />
-
-                <DeductionField
-                  label="TDS Deduction"
-                  baseAmount={Number(form.baseAmount || 0)}
-                  amount={form.tdsDeduction || ""}
-                  percent={form.tdsDeductionPercent || ""}
-                  mode={form.tdsDeductionMode || "amount"}
-                  onModeChange={(mode) =>
-                    setForm((prev: any) => ({ ...prev, tdsDeductionMode: mode }))
-                  }
-                  onAmountChange={(amt, pct) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      tdsDeduction: amt,
-                      tdsDeductionPercent: pct,
-                    }))
-                  }
-                  onPercentChange={(amt, pct) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      tdsDeduction: amt,
-                      tdsDeductionPercent: pct,
-                    }))
-                  }
-                />
-
-                <DeductionField
-                  label="Penalty Deduction"
-                  baseAmount={Number(form.baseAmount || 0)}
-                  amount={form.penaltyDeduction || ""}
-                  percent={form.penaltyDeductionPercent || ""}
-                  mode={form.penaltyDeductionMode || "amount"}
-                  onModeChange={(mode) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      penaltyDeductionMode: mode,
-                    }))
-                  }
-                  onAmountChange={(amt, pct) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      penaltyDeduction: amt,
-                      penaltyDeductionPercent: pct,
-                    }))
-                  }
-                  onPercentChange={(amt, pct) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      penaltyDeduction: amt,
-                      penaltyDeductionPercent: pct,
-                    }))
-                  }
-                />
-
-                <DeductionField
-                  label="Other Deduction"
-                  baseAmount={Number(form.baseAmount || 0)}
-                  amount={form.otherDeduction || ""}
-                  percent={form.otherDeductionPercent || ""}
-                  mode={form.otherDeductionMode || "amount"}
-                  onModeChange={(mode) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      otherDeductionMode: mode,
-                    }))
-                  }
-                  onAmountChange={(amt, pct) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      otherDeduction: amt,
-                      otherDeductionPercent: pct,
-                    }))
-                  }
-                  onPercentChange={(amt, pct) =>
-                    setForm((prev: any) => ({
-                      ...prev,
-                      otherDeduction: amt,
-                      otherDeductionPercent: pct,
-                    }))
-                  }
-                />
+                {[
+                  ["gstDeduction", "GST Deduction"],
+                  ["tdsDeduction", "TDS Deduction"],
+                  ["penaltyDeduction", "Penalty Deduction"],
+                  ["otherDeduction", "Other Deduction"],
+                ].map(([field, label]) => (
+                  <div key={field}>
+                    <Label htmlFor={field} className="font-bold">{label}</Label>
+                    <Input
+                      id={field}
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="Enter amount manually"
+                      value={form[field] ?? ""}
+                      onChange={(e) => setForm((prev: any) => ({
+                        ...prev,
+                        [field]: e.target.value,
+                      }))}
+                    />
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>

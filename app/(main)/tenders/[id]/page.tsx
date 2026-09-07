@@ -290,7 +290,7 @@ export default function EditTenderPage() {
     <div className="space-y-4 p-3 sm:p-4 lg:p-6">
       <PageHeader title="Edit Tender" />
 
-      <div className="mt-4 grid grid-cols-1 xl:grid-cols-[70%_30%] gap-4">
+      <div className="mt-4 grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-4">
         <Card className="shadow-md border">
           <div className="space-y-4">
             <form onSubmit={handleSubmit} className="space-y-6">

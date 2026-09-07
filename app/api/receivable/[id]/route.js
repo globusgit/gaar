@@ -1,3 +1,4 @@
+import { financialUpdate, validMoney } from "@/lib/receivableCalculation";
 import connectDB from "@/lib/mongoose";
 import ReceivableInfo from "@/models/ReceivableInfo";
 import { NextResponse } from "next/server";
@@ -5,6 +6,8 @@ import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 import TransactionInfo from "@/models/TransactionInfo";
 
 const SAFE_RECEIVABLE_UPDATE_FIELDS = [
+  "receivableAmount",
+  "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
   "description","type","paymentFrom","vertical","subVertical","woNo","woTitle","tenderNo","tenderDesc","state","dueDate","invoiceNo","invoiceDate","receivedDate","status",
 ];
 
@@ -36,6 +39,14 @@ export async function PUT(req, { params }) {
   if (token instanceof Response) return token;
 
   const body = await req.json();
+  for (const field of ["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"]) {
+    if (body[field] !== undefined) {
+      if (!validMoney(body[field])) {
+        return NextResponse.json({ message: "Enter non-negative amounts with at most two decimal places" }, { status: 400 });
+      }
+      body[field] = Number(body[field]);
+    }
+  }
   const { id } = await params;
 
   const existing = await ReceivableInfo.findById(id);
@@ -49,19 +60,29 @@ export async function PUT(req, { params }) {
   const scope = await requireOrgScope(req, existing.orgId, token.orgId);
   if (scope instanceof Response) return scope;
 
+  if (body.updatedAt !== undefined && new Date(body.updatedAt).getTime() !== existing.updatedAt.getTime()) {
+    return NextResponse.json({ message: "This receivable changed. Reload before saving." }, { status: 409 });
+  }
+
   const update = {};
   for (const f of SAFE_RECEIVABLE_UPDATE_FIELDS) {
     if (body[f] !== undefined) update[f] = body[f];
   }
 
-  const updated = await ReceivableInfo.findOneAndUpdate({ _id: id, orgId: token.orgId }, update, {
+  try {
+    Object.assign(update, financialUpdate(update, existing.toObject()));
+  } catch (error) {
+    return NextResponse.json({ message: error.message }, { status: 400 });
+  }
+
+  const updated = await ReceivableInfo.findOneAndUpdate({ _id: id, orgId: token.orgId, updatedAt: existing.updatedAt, receivedAmount: existing.receivedAmount, receivableAmount: existing.receivableAmount }, update, {
     returnDocument: "after",
   });
 
   if (!updated) {
     return NextResponse.json(
-      { message: "Receivable info not found" },
-      { status: 404 }
+      { message: "This receivable changed. Reload before saving." },
+      { status: 409 }
     );
   }
 

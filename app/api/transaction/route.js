@@ -1,3 +1,4 @@
+import { money, validMoney } from "@/lib/receivableCalculation";
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import TransactionInfo from "@/models/TransactionInfo";
@@ -28,7 +29,7 @@ export async function POST(req) {
     data.orgId = token.orgId;
 
     const amount = Number(data.amount);
-    if (!amount || amount <= 0 || isNaN(amount)) {
+    if (!Number.isFinite(amount) || amount <= 0 || (data.entityType === "RECEIVABLE" && !validMoney(data.amount))) {
       return NextResponse.json(
         { message: "Invalid transaction amount" },
         { status: 400 }
@@ -60,6 +61,8 @@ export async function POST(req) {
       );
     }
 
+    data.amount = amount;
+    body.amount = amount;
     const createdTxn = await TransactionInfo.create(data);
     if (createdTxn) {
       if (body.entityType === "PAYMENT") {
@@ -197,10 +200,10 @@ export async function POST(req) {
         const receivableData = targetEntity;
 
         const balanceReceivableAmount =
-          Number(receivableData.balanceReceivableAmount || 0) - body.amount;
+          money(Number(receivableData.balanceReceivableAmount || 0) - amount);
 
         const receivedAmount =
-          Number(receivableData.receivedAmount || 0) + body.amount;
+          money(Number(receivableData.receivedAmount || 0) + amount);
 
         let receivableStatus = "Pending";
 
@@ -214,19 +217,22 @@ export async function POST(req) {
         }
 
         const updatedReceivable = await ReceivableInfo.findOneAndUpdate(
-          { _id: body.entityId, orgId: token.orgId },
+          { _id: body.entityId, orgId: token.orgId, updatedAt: receivableData.updatedAt, receivedAmount: receivableData.receivedAmount, balanceReceivableAmount: receivableData.balanceReceivableAmount },
           {
-            $inc: {
-              balanceReceivableAmount: -body.amount,
-              receivedAmount: +body.amount,
-            },
             $set: {
+              balanceReceivableAmount,
+              receivedAmount,
               status: receivableStatus,
               receivedDate: createdTxn.txnDate || new Date(),
             },
           },
           { returnDocument: "after" },
         );
+
+        if (!updatedReceivable) {
+          await TransactionInfo.deleteOne({ _id: createdTxn._id, orgId: token.orgId });
+          return NextResponse.json({ message: "This receivable changed. Reload before receiving again." }, { status: 409 });
+        }
 
         if (
           updatedReceivable.type === "BG" ||
