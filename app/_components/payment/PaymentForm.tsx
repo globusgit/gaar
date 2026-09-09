@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import AmountToWords from "../AmountToWords";
 import Notes from "@/app/_components/Notes";
 
@@ -45,6 +46,8 @@ import {
   Maximize2,
   Minimize2,
   ExternalLink,
+  Clock,
+  BadgeCheck,
 } from "lucide-react";
 
 export default function PaymentForm({ id }: { id?: string }) {
@@ -80,7 +83,10 @@ export default function PaymentForm({ id }: { id?: string }) {
     entityId: id,
     transactionNote: "",
     orgId: "",
+    issuedDate: "",
+    isPDCheque: false,
   });
+  const [clearingChequeId, setClearingChequeId] = useState<string | null>(null);
   const [docs, setDocs] = useState<
     { _id: string; fileName: string; filePath: string; fileType: string; invoiceNo?: string }[]
   >([]);
@@ -226,30 +232,83 @@ export default function PaymentForm({ id }: { id?: string }) {
     setShowTxnForm(false);
   };
 
+  const isChequeTxn =
+    String(txnForm.txnType || "").trim().toLowerCase() === "cheque";
+
+  const showChequeColumns =
+    isChequeTxn ||
+    transactions.some(
+      (txn: any) =>
+        String(txn.txnType || "").trim().toLowerCase() === "cheque",
+    );
+
   const handleRecordTransaction = async () => {
-    await fetch("/api/transaction", {
-      method: "POST",
-      body: JSON.stringify({
-        ...txnForm,
-        orgId,
+    if (isChequeTxn && !txnForm.issuedDate) {
+      alert("Select the Issued Date for the cheque");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/transaction", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...txnForm,
+          orgId,
+          entityType: "PAYMENT",
+          entityId: id,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data?.message || "Failed to record transaction");
+      }
+
+      setTxnForm({
+        amount: "",
+        txnDate: "",
+        txnType: "",
+        paidTo: "",
         entityType: "PAYMENT",
         entityId: id,
-      }),
-    });
+        txnNote: "",
+        issuedDate: "",
+        isPDCheque: false,
+      });
 
-    setTxnForm({
-      amount: "",
-      txnDate: "",
-      txnType: "",
-      paidTo: "",
-      entityType: "PAYMENT",
-      entityId: id,
-      txnNote: "",
-    });
+      setShowTxnForm(false);
+      fetchPayment();
+      fetchTransactions();
+    } catch (err: any) {
+      alert(err.message || "Failed to record transaction");
+    }
+  };
 
-    setShowTxnForm(false);
-    fetchPayment();
-    fetchTransactions();
+  const handleClearCheque = async (txnId: string) => {
+    if (!confirm("Mark this cheque as cleared? The amount will then count as Paid.")) {
+      return;
+    }
+
+    try {
+      setClearingChequeId(txnId);
+      const res = await fetch(`/api/transaction/${txnId}/clear-cheque`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data?.message || "Failed to clear cheque");
+      }
+
+      await fetchPayment();
+      await fetchTransactions();
+    } catch (err: any) {
+      alert(err.message || "Failed to clear cheque");
+    } finally {
+      setClearingChequeId(null);
+    }
   };
 
   const handleAddBankFee = async () => {
@@ -307,11 +366,25 @@ export default function PaymentForm({ id }: { id?: string }) {
       if (String(item.txnType || "").trim().toLowerCase() === "bank fee") {
         return sum;
       }
+      // Cheques still pending clearance haven't actually moved any money
+      // yet, so they must not reduce the displayed balance until approved.
+      if (item.chequeStatus === "Issued") {
+        return sum;
+      }
       return sum + Number(item.amount || 0);
     }, 0);
 
     return requestAmount - totalPaid - totalBankFees;
   }, [transactions, form.requestAmount, totalBankFees]);
+
+  const totalPendingChequeAmount = useMemo(() => {
+    return transactions.reduce((sum: number, item: any) => {
+      if (item.chequeStatus === "Issued") {
+        return sum + Number(item.amount || 0);
+      }
+      return sum;
+    }, 0);
+  }, [transactions]);
 
   const totalPaidAmount = Number(form.paidAmount || 0);
 
@@ -645,6 +718,13 @@ export default function PaymentForm({ id }: { id?: string }) {
                   <div className="border rounded-md h-10 px-3 flex items-center bg-gray-100 mt-2 font-medium">
                     ₹ {balanceAmount}
                   </div>
+
+                  {totalPendingChequeAmount > 0 && (
+                    <p className="text-xs text-amber-600 mt-1">
+                      Includes ₹ {totalPendingChequeAmount} in cheque(s)
+                      issued but not yet cleared.
+                    </p>
+                  )}
                 </div>
                 {id && (
                   <>
@@ -1038,6 +1118,51 @@ export default function PaymentForm({ id }: { id?: string }) {
                       </select>
                     </div>
 
+                    {/* CHEQUE-SPECIFIC FIELDS */}
+                    {isChequeTxn && (
+                      <>
+                        <div>
+                          <Label>Issued Date</Label>
+
+                          <Input
+                            type="date"
+                            value={txnForm.issuedDate || ""}
+                            onChange={(e) =>
+                              setTxnForm({
+                                ...txnForm,
+                                issuedDate: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-2 mt-6">
+                          <Checkbox
+                            id="pd-cheque"
+                            checked={!!txnForm.isPDCheque}
+                            onCheckedChange={(checked) =>
+                              setTxnForm({
+                                ...txnForm,
+                                isPDCheque: checked === true,
+                              })
+                            }
+                          />
+                          <Label htmlFor="pd-cheque" className="cursor-pointer">
+                            PD Cheque (Post-Dated)
+                          </Label>
+                        </div>
+
+                        {txnForm.isPDCheque && (
+                          <div className="md:col-span-2 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg px-4 py-3 text-sm">
+                            This cheque will be recorded with status{" "}
+                            <strong>Cheque Issued</strong>. The amount will
+                            only be added to the Paid total once it is
+                            approved as cleared below.
+                          </div>
+                        )}
+                      </>
+                    )}
+
                     <div className="mt-3.5">
                       <PaymentToSearch
                         orgId={orgId}
@@ -1093,8 +1218,14 @@ export default function PaymentForm({ id }: { id?: string }) {
                       <TableHead>Amount</TableHead>
                       <TableHead>Transaction Date</TableHead>
                       <TableHead>Transaction Type</TableHead>
+                      {showChequeColumns && (
+                        <TableHead>Issued Date</TableHead>
+                      )}
                       <TableHead>Paid To</TableHead>
                       <TableHead>Transaction Note</TableHead>
+                      {showChequeColumns && (
+                        <TableHead>Cheque Status</TableHead>
+                      )}
                     </TableRow>
                   </TableHeader>
 
@@ -1102,7 +1233,7 @@ export default function PaymentForm({ id }: { id?: string }) {
                     {transactions.length === 0 && (
                       <TableRow>
                         <TableCell
-                          colSpan={5}
+                          colSpan={showChequeColumns ? 7 : 5}
                           className="text-center text-gray-500 py-8"
                         >
                           No Transactions Found
@@ -1110,43 +1241,97 @@ export default function PaymentForm({ id }: { id?: string }) {
                       </TableRow>
                     )}
 
-                    {transactions.map((txn: any) => (
-                      <TableRow key={txn._id}>
-                        <TableCell className="font-medium">
-                          ₹ {txn.amount}
-                        </TableCell>
+                    {transactions.map((txn: any) => {
+                      const isChequeTransaction =
+                        String(txn.txnType || "").trim().toLowerCase() ===
+                        "cheque";
+                      const isPendingClearance =
+                        isChequeTransaction && txn.chequeStatus === "Issued";
+                      const isCleared =
+                        isChequeTransaction && txn.chequeStatus === "Cleared";
 
-                        <TableCell>{txn.txnDate?.substring(0, 10)}</TableCell>
+                      return (
+                        <TableRow key={txn._id}>
+                          <TableCell className="font-medium">
+                            ₹ {txn.amount}
+                          </TableCell>
 
-                        <TableCell>{txn.txnType}</TableCell>
+                          <TableCell>{txn.txnDate?.substring(0, 10)}</TableCell>
 
-                        <TableCell className="max-w-[220px] whitespace-normal break-words">
-                          <HoverCard openDelay={150}>
-                            <HoverCardTrigger asChild>
-                              <span className="block line-clamp-2 cursor-default whitespace-normal break-words">
+                          <TableCell>{txn.txnType}</TableCell>
+
+                          {showChequeColumns && (
+                            <TableCell>
+                              {isChequeTransaction && txn.issuedDate
+                                ? txn.issuedDate.substring(0, 10)
+                                : "-"}
+                            </TableCell>
+                          )}
+
+                          <TableCell className="max-w-[220px] whitespace-normal break-words">
+                            <HoverCard openDelay={150}>
+                              <HoverCardTrigger asChild>
+                                <span className="block line-clamp-2 cursor-default whitespace-normal break-words">
+                                  {txn.paidTo || "-"}
+                                </span>
+                              </HoverCardTrigger>
+                              <HoverCardContent className="w-80 whitespace-pre-wrap break-words text-sm">
                                 {txn.paidTo || "-"}
-                              </span>
-                            </HoverCardTrigger>
-                            <HoverCardContent className="w-80 whitespace-pre-wrap break-words text-sm">
-                              {txn.paidTo || "-"}
-                            </HoverCardContent>
-                          </HoverCard>
-                        </TableCell>
+                              </HoverCardContent>
+                            </HoverCard>
+                          </TableCell>
 
-                        <TableCell className="max-w-[260px] whitespace-normal break-words">
-                          <HoverCard openDelay={150}>
-                            <HoverCardTrigger asChild>
-                              <span className="block line-clamp-2 cursor-default whitespace-normal break-words">
+                          <TableCell className="max-w-[260px] whitespace-normal break-words">
+                            <HoverCard openDelay={150}>
+                              <HoverCardTrigger asChild>
+                                <span className="block line-clamp-2 cursor-default whitespace-normal break-words">
+                                  {txn.txnNote || "-"}
+                                </span>
+                              </HoverCardTrigger>
+                              <HoverCardContent className="w-80 whitespace-pre-wrap break-words text-sm">
                                 {txn.txnNote || "-"}
-                              </span>
-                            </HoverCardTrigger>
-                            <HoverCardContent className="w-80 whitespace-pre-wrap break-words text-sm">
-                              {txn.txnNote || "-"}
-                            </HoverCardContent>
-                          </HoverCard>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                              </HoverCardContent>
+                            </HoverCard>
+                          </TableCell>
+
+                          {showChequeColumns && (
+                            <TableCell>
+                              {!isChequeTransaction && (
+                                <span className="text-gray-400">-</span>
+                              )}
+
+                              {isPendingClearance && (
+                                <div className="flex items-center gap-2">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 text-xs font-medium">
+                                    <Clock className="w-3 h-3" />
+                                    Issued
+                                  </span>
+
+                                  <Button
+                                    size="sm"
+                                    disabled={clearingChequeId === txn._id}
+                                    onClick={() => handleClearCheque(txn._id)}
+                                    className="bg-green-600 hover:bg-green-500 h-7 px-2 text-xs"
+                                    title="Approve / mark this cheque as cleared"
+                                  >
+                                    {clearingChequeId === txn._id
+                                      ? "Approving..."
+                                      : "Approve"}
+                                  </Button>
+                                </div>
+                              )}
+
+                              {isCleared && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 text-xs font-medium">
+                                  <BadgeCheck className="w-3 h-3" />
+                                  Cleared
+                                </span>
+                              )}
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>

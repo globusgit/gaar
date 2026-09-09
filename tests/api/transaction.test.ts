@@ -9,10 +9,20 @@ vi.mock("@/lib/apiGuard", () => ({
     orgId: "TESTORG",
     employeeName: "Test User",
   })),
+  getAuthToken: vi.fn(async () => ({
+    id: "testuser",
+    username: "testuser",
+    role: "ADMIN",
+    orgId: "TESTORG",
+    employeeName: "Test User",
+  })),
   requireOrgScope: vi.fn(async () => "TESTORG"),
   sanitizeRegex: (input: string) => input.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
   sanitizeSortField: (field: string) => field,
+  buildSearchOr: () => [],
 }));
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const mockToken = {
   id: "testuser",
@@ -31,6 +41,91 @@ function createAuthHeaders() {
 }
 
 describe("Transaction API", () => {
+  it("keeps a PD cheque pending until it is cleared", async () => {
+    const { POST: recordTransaction } = await import(
+      "@/app/api/transaction/route.js"
+    );
+    const { POST: clearCheque } = await import(
+      "@/app/api/transaction/[id]/clear-cheque/route.js"
+    );
+    const { GET: listPayments } = await import("@/app/api/payment/route.js");
+    const { GET: getPaymentDashboard } = await import(
+      "@/app/api/payment/dashboard/route.js"
+    );
+    const { default: PaymentInfo } = await import("@/models/PaymentInfo");
+
+    const payment = await PaymentInfo.create({
+      paymentType: "Normal",
+      frType: "Normal",
+      description: "PD cheque payment",
+      requestAmount: 400,
+      paidAmount: 0,
+      balanceAmount: 400,
+      subVertical: "Software",
+      paymentTo: "Vendor",
+      requestedBy: "Test User",
+      status: "Pending",
+      requestedDate: new Date(),
+      orgId: "TESTORG",
+    });
+
+    const recordReq = new NextRequest("http://localhost/api/transaction", {
+      method: "POST",
+      headers: createAuthHeaders(),
+      body: JSON.stringify({
+        entityType: "PAYMENT",
+        entityId: payment._id.toString(),
+        amount: 400,
+        txnDate: "2026-09-08",
+        txnType: "Cheque",
+        issuedDate: "2026-09-10",
+        isPDCheque: true,
+        paidTo: "Vendor",
+      }),
+    });
+
+    const recordRes = await recordTransaction(recordReq);
+    const recordData = await recordRes.json();
+    expect(recordRes.status).toBe(200);
+
+    let storedPayment = await PaymentInfo.findById(payment._id).lean();
+    expect(storedPayment?.status).toBe("Cheque Issued");
+    expect(storedPayment?.paidAmount).toBe(0);
+    expect(storedPayment?.balanceAmount).toBe(400);
+
+    const listReq = new NextRequest(
+      "http://localhost/api/payment?page=1&limit=10",
+      { headers: createAuthHeaders() },
+    );
+    const listData = await (await listPayments(listReq)).json();
+    const listedPayment = listData.data.find(
+      (item: { _id: string }) => item._id === payment._id.toString(),
+    );
+    expect(listedPayment.status).toBe("Cheque Issued");
+    expect(listedPayment.pendingChequeTransactionId).toBe(recordData.data._id);
+
+    const dashboardReq = new NextRequest(
+      "http://localhost/api/payment/dashboard",
+      { headers: createAuthHeaders() },
+    );
+    expect((await (await getPaymentDashboard(dashboardReq)).json()).totalPaidAmount).toBe(0);
+
+    const clearReq = new NextRequest(
+      `http://localhost/api/transaction/${recordData.data._id}/clear-cheque`,
+      { method: "POST", headers: createAuthHeaders() },
+    );
+    const clearRes = await clearCheque(clearReq, {
+      params: Promise.resolve({ id: recordData.data._id }),
+    });
+    expect(clearRes.status).toBe(200);
+
+    storedPayment = await PaymentInfo.findById(payment._id).lean();
+    expect(storedPayment?.status).toBe("Paid");
+    expect(storedPayment?.paidAmount).toBe(400);
+    expect(storedPayment?.balanceAmount).toBe(0);
+    expect((await (await getPaymentDashboard(dashboardReq)).json()).totalPaidAmount).toBe(400);
+  });
+
   it("POST should create a receivable transaction", async () => {
     const { POST, GET } = await import("@/app/api/transaction/route.js");
     const { default: ReceivableInfo } = await import("@/models/ReceivableInfo");

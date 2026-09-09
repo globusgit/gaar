@@ -1,5 +1,6 @@
 import { money, validMoney } from "@/lib/receivableCalculation";
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import connectDB from "@/lib/mongoose";
 import TransactionInfo from "@/models/TransactionInfo";
 import PaymentInfo from "@/models/PaymentInfo";
@@ -8,9 +9,12 @@ import TenderInfo from "@/models/TenderInfo";
 import WorkOrder from "@/models/WorkOrder";
 import FundRequest from "@/models/FundRequest";
 import { requireAuth, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
+import { logActivity } from "@/lib/activityLog";
+import { applyPaymentPaidEffects } from "@/lib/paymentTransactionEffects";
 
 const SAFE_TRANSACTION_FIELDS = [
   "entityType","entityId","amount","txnDate","txnType","paidTo","txnNote",
+  "issuedDate","isPDCheque",
 ];
 
 export async function POST(req) {
@@ -51,8 +55,50 @@ export async function POST(req) {
       return NextResponse.json({ message: "Transaction entity not found" }, { status: 404 });
     }
 
+    const isChequeTxn =
+      data.entityType === "PAYMENT" &&
+      String(data.txnType || "").trim().toLowerCase() === "cheque";
+    const isPDCheque = isChequeTxn && !!body.isPDCheque;
+
+    if (isChequeTxn) {
+      if (!body.issuedDate) {
+        return NextResponse.json(
+          { message: "Issued Date is required for Cheque transactions" },
+          { status: 400 },
+        );
+      }
+      const issuedDate = new Date(body.issuedDate);
+      if (Number.isNaN(issuedDate.getTime())) {
+        return NextResponse.json(
+          { message: "Enter a valid Issued Date" },
+          { status: 400 },
+        );
+      }
+      data.issuedDate = issuedDate;
+      data.isPDCheque = isPDCheque;
+    }
+
+    // Cheques already issued but not yet cleared reduce the amount that is
+    // still genuinely available to commit against - so a payment can't be
+    // over-committed across several outstanding PD cheques.
+    let pendingChequeTotal = 0;
+    if (data.entityType === "PAYMENT") {
+      const pendingChequeAgg = await TransactionInfo.aggregate([
+        {
+          $match: {
+            orgId: token.orgId,
+            entityType: "PAYMENT",
+            entityId: String(data.entityId),
+            chequeStatus: "Issued",
+          },
+        },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]);
+      pendingChequeTotal = pendingChequeAgg[0]?.total || 0;
+    }
+
     const availableBalance = data.entityType === "PAYMENT"
-      ? Number(targetEntity.balanceAmount || 0)
+      ? Number(targetEntity.balanceAmount || 0) - pendingChequeTotal
       : Number(targetEntity.balanceReceivableAmount || 0);
     if (amount > availableBalance) {
       return NextResponse.json(
@@ -63,139 +109,69 @@ export async function POST(req) {
 
     data.amount = amount;
     body.amount = amount;
+
+    // ---- Post-dated cheque: record it, but DO NOT move any money yet. ----
+    if (data.entityType === "PAYMENT" && isPDCheque) {
+      data.chequeStatus = "Issued";
+      const createdTxn = await TransactionInfo.create(data);
+
+      await PaymentInfo.findOneAndUpdate(
+        { _id: data.entityId, orgId: token.orgId },
+        { $set: { status: "Cheque Issued" } },
+        { returnDocument: "after" },
+      );
+
+      await logActivity({
+        activity: "Cheque Issued",
+        description: `Cheque of ₹${amount} recorded as Issued for payment ${data.entityId}`,
+        entity: "Payment",
+        entityId: String(data.entityId),
+        orgId: token.orgId,
+        req,
+      });
+
+      revalidatePath("/dashboard");
+      revalidatePath("/payments");
+      revalidatePath(`/payments/edit/${data.entityId}`);
+
+      return NextResponse.json(
+        {
+          message:
+            "Cheque recorded as Issued. It will count as Paid once cleared.",
+          data: createdTxn,
+        },
+        { status: 200 },
+      );
+    }
+
+    // A non-PD cheque (e.g. a current-dated cheque handed over and already
+    // realised) is treated as cleared immediately.
+    if (isChequeTxn) {
+      data.chequeStatus = "Cleared";
+      data.clearedDate = data.txnDate ? new Date(data.txnDate) : new Date();
+      data.clearedBy = token.username;
+    }
+
     const createdTxn = await TransactionInfo.create(data);
     if (createdTxn) {
       if (body.entityType === "PAYMENT") {
-        const paymentData = targetEntity;
-        const balanceAmount =
-          Number(paymentData.balanceAmount) - Number(body.amount);
+        const { up } = await applyPaymentPaidEffects({
+          targetEntity,
+          createdTxn,
+          amount: body.amount,
+          orgId: token.orgId,
+        });
 
-        let paymentStatus = "Partially Paid";
-        if (Number(balanceAmount) <= 0) {
-          paymentStatus = "Paid";
-        }
-
-        const up = await PaymentInfo.findOneAndUpdate(
-          { _id: body.entityId, orgId: token.orgId },
-          {
-            $inc: {
-              balanceAmount: -body.amount,
-              paidAmount: +body.amount,
-            },
-            $set: {
-              status: paymentStatus,
-            },
-          },
-          { returnDocument: "after" },
-        );
-
-        if (up) {
-          const updatedFundRequest = await FundRequest.findOneAndUpdate(
-            {
-              frNo: up.requestNo,
-              orgId: token.orgId,
-            },
-            {
-              status: paymentStatus,
-            },
-            { returnDocument: "after" },
+        if (!up) {
+          return NextResponse.json(
+            { message: "Payment not found" },
+            { status: 404 },
           );
         }
 
-        if (
-          up.paymentType === "BG" ||
-          up.paymentType === "EMD" ||
-          up.paymentType === "Transaction Fee" ||
-          up.paymentType === "Corpus Fund" ||
-          up.paymentType === "Document Fee"
-        ) {
-          if (up.paymentType === "BG") {
-            await TenderInfo.findOneAndUpdate(
-              {
-                tenderNo: up.tenderNo,
-                orgId: token.orgId,
-              },
-              {
-                bgPaymentDate: createdTxn.txnDate,
-                bgPaymentStatus: paymentStatus,
-              },
-            );
-          }
-          if (up.paymentType === "EMD") {
-            await TenderInfo.findOneAndUpdate(
-              {
-                tenderNo: up.tenderNo,
-                orgId: token.orgId,
-              },
-              {
-                emdPaymentDate: createdTxn.txnDate,
-                emdPaymentStatus: paymentStatus,
-              },
-            );
-          }
-          if (up.paymentType === "Transaction Fee") {
-            await TenderInfo.findOneAndUpdate(
-              {
-                tenderNo: up.tenderNo,
-                orgId: token.orgId,
-              },
-              {
-                transactionFeePaymentDate: createdTxn.txnDate,
-                transactionFeePaymentStatus: paymentStatus,
-              },
-            );
-          }
-          if (up.paymentType === "Corpus Fund") {
-            await TenderInfo.findOneAndUpdate(
-              {
-                tenderNo: up.tenderNo,
-                orgId: token.orgId,
-              },
-              {
-                corpusFundPaymentDate: createdTxn.txnDate,
-                corpusFundPaymentStatus: paymentStatus,
-              },
-            );
-          }
-          if (up.paymentType === "Document Fee") {
-            await TenderInfo.findOneAndUpdate(
-              {
-                tenderNo: up.tenderNo,
-                orgId: token.orgId,
-              },
-              {
-                documentFeePaymentDate: createdTxn.txnDate,
-                documentFeePaymentStatus: paymentStatus,
-              },
-            );
-          }
-        }
-
-        if (up.paymentType === "BG" || up.paymentType === "EMD") {
-          if (Number(up.balanceAmount) === 0) {
-            await ReceivableInfo.create({
-              type: up.paymentType,
-              woNo: up.woNo,
-              woTitle: up.woTitle,
-              description: up.description,
-              receivableAmount: up.requestAmount,
-              balanceReceivableAmount: up.requestAmount,
-              receivedAmount: 0,
-              vertical: up.vertical,
-              subVertical: up.subVertical,
-              paymentFrom: up.paymentTo,
-              owner: "System",
-              status: "Pending",
-              receivedDate: up.receivedDate,
-              invoiceNo: null,
-              dueDate: null,
-              tenderNo: up.tenderNo,
-              tenderDesc: up.tenderDesc,
-              state: up.state,
-              orgId: up.orgId,
-            });
-          }
-        }
+        revalidatePath("/dashboard");
+        revalidatePath("/payments");
+        revalidatePath(`/payments/edit/${body.entityId}`);
       } else if (body.entityType === "RECEIVABLE") {
         const receivableData = targetEntity;
 

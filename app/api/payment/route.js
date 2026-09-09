@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import PaymentInfo from "@/models/PaymentInfo";
+import TransactionInfo from "@/models/TransactionInfo";
 import Employee from "@/models/Employee";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
@@ -65,13 +66,45 @@ export async function GET(req) {
     query.$or = buildSearchOr(search, PAYMENT_SEARCH_FIELDS);
   }
 
-  const [data, total] = await Promise.all([
+  const [payments, total] = await Promise.all([
     PaymentInfo.find(query)
       .sort({ [sortField]: sortOrder })
       .skip(skip)
-      .limit(limit),
+      .limit(limit)
+      .lean(),
     PaymentInfo.countDocuments(query),
   ]);
+
+  const paymentIds = payments.map((payment) => payment._id.toString());
+  const pendingCheques = paymentIds.length
+    ? await TransactionInfo.find({
+        orgId: token.orgId,
+        entityType: "PAYMENT",
+        entityId: { $in: paymentIds },
+        chequeStatus: "Issued",
+      })
+        .sort({ createdAt: -1 })
+        .select("_id entityId")
+        .lean()
+    : [];
+
+  const pendingChequeByPayment = new Map();
+  for (const cheque of pendingCheques) {
+    if (!pendingChequeByPayment.has(cheque.entityId)) {
+      pendingChequeByPayment.set(cheque.entityId, cheque._id.toString());
+    }
+  }
+
+  const data = payments.map((payment) => {
+    const pendingChequeTransactionId =
+      pendingChequeByPayment.get(payment._id.toString()) || null;
+
+    return {
+      ...payment,
+      status: pendingChequeTransactionId ? "Cheque Issued" : payment.status,
+      pendingChequeTransactionId,
+    };
+  });
 
   return NextResponse.json({ data, total, totalPages: Math.ceil(total / limit), page, limit });
 }

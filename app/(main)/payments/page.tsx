@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/hover-card";
 
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
-import { Check, X, Pencil } from "lucide-react";
+import { BadgeCheck, Check, Loader2, Pencil, X } from "lucide-react";
 
 interface PaymentRow {
   _id: string;
@@ -28,6 +28,7 @@ interface PaymentRow {
   isApproved: boolean;
   isAuthorized: boolean;
   requestedBy: string;
+  pendingChequeTransactionId?: string | null;
 }
 
 export default function PaymentList() {
@@ -41,6 +42,7 @@ export default function PaymentList() {
   const [limit, setLimit] = useState(10);
   const [totalRecords, setTotalRecords] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [clearingChequeId, setClearingChequeId] = useState<string | null>(null);
 
   const [sortField, setSortField] = useState("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
@@ -112,6 +114,32 @@ export default function PaymentList() {
     }
   };
 
+  const handleClearCheque = async (transactionId: string) => {
+    if (!confirm("Mark this cheque as cleared? The amount will then count as Paid.")) {
+      return;
+    }
+
+    try {
+      setClearingChequeId(transactionId);
+      const res = await fetch(`/api/transaction/${transactionId}/clear-cheque`, {
+        method: "POST",
+      });
+      const result = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(result?.message || "Failed to clear cheque");
+      }
+
+      await fetchData();
+    } catch (error) {
+      alert(
+        error instanceof Error ? error.message : "Failed to clear cheque",
+      );
+    } finally {
+      setClearingChequeId(null);
+    }
+  };
+
   const totalPages = Math.ceil(total / limit) || 1;
 
   const columns: ColumnDef<PaymentRow>[] = [
@@ -174,6 +202,31 @@ export default function PaymentList() {
     {
       key: "status",
       label: "Status",
+      render: (value, row) => (
+        <div className="flex min-w-max items-center gap-2">
+          <span>{String(value || "-")}</span>
+          {row.pendingChequeTransactionId && (
+            <Button
+              size="sm"
+              className="h-7 bg-green-600 px-2 text-xs hover:bg-green-500"
+              disabled={clearingChequeId === row.pendingChequeTransactionId}
+              onClick={() =>
+                handleClearCheque(row.pendingChequeTransactionId as string)
+              }
+              title="Mark cheque as cleared"
+            >
+              {clearingChequeId === row.pendingChequeTransactionId ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <BadgeCheck className="h-3 w-3" />
+              )}
+              {clearingChequeId === row.pendingChequeTransactionId
+                ? "Clearing..."
+                : "Clear Cheque"}
+            </Button>
+          )}
+        </div>
+      ),
     },
     {
       key: "isApproved",
