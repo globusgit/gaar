@@ -105,8 +105,10 @@ export default function FundRequestList() {
     const orgId = session?.user?.orgId || "";
 
     const res = await fetch(
-      `/api/fund-request/export?orgId=${orgId}&search=${search}&sortField=${sortField}&sortOrder=${sortOrder}`,
+      `/api/fund-request/export?orgId=${orgId}&search=${encodeURIComponent(search)}&sortField=${sortField}&sortOrder=${sortOrder}&scope=${scope}`,
     );
+
+    if (!res.ok) throw new Error("Failed to export fund requests");
 
     const blob = await res.blob();
 
@@ -115,6 +117,7 @@ export default function FundRequestList() {
     a.href = url;
     a.download = "FundRequests.xlsx";
     a.click();
+    window.URL.revokeObjectURL(url);
   };
 
   const columns: ColumnDef<FundRequestRow>[] = [

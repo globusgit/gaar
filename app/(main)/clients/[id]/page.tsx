@@ -8,6 +8,7 @@ import PageHeader from "@/app/_components/PageHeader";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { FormSelect } from "@/components/ui/form-select";
 
@@ -28,6 +29,8 @@ export default function EditClientPage() {
     emailId: "",
     phone: "",
     gstNo: "",
+    address: "",
+    accountDetails: "",
     state: "",
   });
 
@@ -178,13 +181,34 @@ export default function EditClientPage() {
               />
             </FormField>
 
-            <FormField label="GST Number" className="md:col-span-2">
+            <FormField label="GST Number">
               <Input
                 value={formData.gstNo}
                 onChange={(e) =>
                   setFormData({ ...formData, gstNo: e.target.value })
                 }
                 placeholder="Enter GST number"
+              />
+            </FormField>
+
+            <FormField label="Address">
+              <Textarea
+                value={formData.address || ""}
+                onChange={(e) =>
+                  setFormData({ ...formData, address: e.target.value })
+                }
+                placeholder="Enter address"
+                className="min-h-28 resize-y"
+              />
+            </FormField>
+
+            <FormField label="Account Details">
+              <Input
+                value={formData.accountDetails || ""}
+                onChange={(e) =>
+                  setFormData({ ...formData, accountDetails: e.target.value })
+                }
+                placeholder="Enter account details"
               />
             </FormField>
           </div>

@@ -22,6 +22,12 @@ const ClientSchema = new mongoose.Schema(
         gstNo:{
             type: String
         },
+        address:{
+            type: String
+        },
+        accountDetails:{
+            type: String
+        },
         state:{
             type: String,
             required: true

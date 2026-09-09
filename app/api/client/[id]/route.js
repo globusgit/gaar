@@ -61,7 +61,7 @@ export async function PUT(req, { params }) {
   }
 
   const allowedFields = [
-    "client", "clientId", "website", "emailId", "phone", "gstNo", "state",
+    "client", "clientId", "website", "emailId", "phone", "gstNo", "address", "accountDetails", "state",
   ];
   const updateData = {};
   for (const field of allowedFields) {

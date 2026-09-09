@@ -56,6 +56,24 @@ export default function WorkOrdersPage() {
     </HoverCard>
   );
 
+  const exportExcel = async () => {
+    const orgId = session?.user?.orgId;
+    if (!orgId) return;
+
+    const res = await fetch(
+      `/api/work-order/export?orgId=${orgId}&search=${encodeURIComponent(search)}`,
+    );
+    if (!res.ok) throw new Error("Failed to export work orders");
+
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "WorkOrders.xlsx";
+    anchor.click();
+    window.URL.revokeObjectURL(url);
+  };
+
   const columns: ColumnDef<WorkOrder>[] = [
     { key: "woNo", label: "WO No", render: preview },
     { key: "woTitle", label: "Title", render: hoverText },
@@ -83,7 +101,7 @@ export default function WorkOrdersPage() {
       searchPlaceholder="Search work orders..."
       onCreate={() => router.push("/work-orders/create")}
       createLabel="WO"
-      onExport={() => window.open(`/api/work-order/export?orgId=${session?.user?.orgId}`, "_blank")}
+      onExport={exportExcel}
       renderActions={(row) => (
         <Button size="icon" variant="ghost" className="text-orange-500 hover:text-orange-700" onClick={() => router.push(`/work-orders/${row._id}`)}>
           <Pencil className="h-4 w-4" />

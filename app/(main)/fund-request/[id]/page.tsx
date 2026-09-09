@@ -756,6 +756,15 @@ export default function EditFR() {
                 />
               </div>
             </div>
+
+            {form.status === "Rejected" && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Rejected By</label>
+                  <Input value={(form.rejectedBy as string) || ""} disabled />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* PAYMENT */}

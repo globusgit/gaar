@@ -10,7 +10,7 @@ export async function POST(req) {
   if (token instanceof Response) return token;
 
   const body = await req.json();
-  const { client, website, emailId, phone, gstNo, state } = body;
+  const { client, website, emailId, phone, gstNo, address, accountDetails, state } = body;
   const orgId = token.orgId;
 
   if (!client || client.trim() === "") {
@@ -29,6 +29,8 @@ export async function POST(req) {
       emailId,
       phone,
       gstNo,
+      address,
+      accountDetails,
       state,
       orgId,
     });
@@ -85,6 +87,9 @@ export async function GET(req) {
         { website: { $regex: escapedSearch, $options: "i" } },
         { phone: { $regex: escapedSearch, $options: "i" } },
         { emailId: { $regex: escapedSearch, $options: "i" } },
+        { gstNo: { $regex: escapedSearch, $options: "i" } },
+        { address: { $regex: escapedSearch, $options: "i" } },
+        { accountDetails: { $regex: escapedSearch, $options: "i" } },
         { state: { $regex: escapedSearch, $options: "i" } },
       ];
     }
@@ -121,7 +126,7 @@ export async function PATCH(req) {
     const { id } = body;
 
     const allowedFields = [
-      "client", "clientId", "website", "emailId", "phone", "gstNo", "state",
+      "client", "clientId", "website", "emailId", "phone", "gstNo", "address", "accountDetails", "state",
     ];
     const updateData = {};
     for (const field of allowedFields) {

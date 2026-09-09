@@ -83,6 +83,7 @@ export default function TenderListingPage() {
     const orgId = session?.user?.orgId;
     if (!orgId) return;
     const res = await fetch(`/api/tender/export?orgId=${orgId}`);
+    if (!res.ok) throw new Error("Failed to export tenders");
     const blob = await res.blob();
     const url = window.URL.createObjectURL(blob);
     const anchor = document.createElement("a");

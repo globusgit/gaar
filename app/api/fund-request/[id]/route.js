@@ -4,6 +4,8 @@ import FundRequest from "@/models/FundRequest";
 import PaymentInfo from "@/models/PaymentInfo";
 import Employee from "@/models/Employee";
 import FundRequestDocument from "@/models/FundRequestDocument";
+import ActivityLog from "@/models/ActivityLog";
+import User from "@/models/User";
 import { requireAuth, hasModuleAccess } from "@/lib/apiGuard";
 import { logActivity } from "@/lib/activityLog";
 import { emailRequesterForFundRequestStatus } from "@/lib/email";
@@ -49,6 +51,34 @@ export async function GET(req, { params }) {
         { message: "Forbidden: Access denied" },
         { status: 403 },
       );
+    }
+  }
+
+  if (fr.status === "Rejected" && !fr.rejectedBy) {
+    const rejectionLog = await ActivityLog.findOne({
+      entity: "Fund Request",
+      entityId: fr._id.toString(),
+      orgId: token.orgId,
+      activity: "Fund Request Updated",
+    })
+      .sort({ date: -1 })
+      .lean();
+
+    if (rejectionLog?.username) {
+      const rejectingUser = await User.findOne({
+        username: rejectionLog.username,
+        orgId: token.orgId,
+      })
+        .select("employeeName")
+        .lean();
+
+      const historicalRejectedBy =
+        rejectingUser?.employeeName || rejectionLog.username;
+
+      return NextResponse.json({
+        ...fr.toObject(),
+        rejectedBy: historicalRejectedBy,
+      });
     }
   }
 
@@ -125,6 +155,7 @@ export async function PUT(req, { params }) {
         );
       }
       update.status = "Rejected";
+      update.rejectedBy = token.employeeName || token.username || "";
     }
 
     if (body.isApproved && !existingFR.isApproved) {

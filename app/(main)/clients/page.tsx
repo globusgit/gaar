@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "next-auth/react";
 
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import { Pencil } from "lucide-react";
 import * as XLSX from "xlsx";
 
@@ -18,6 +23,9 @@ type Client = {
   website: string;
   phone: string;
   emailId: string;
+  gstNo: string;
+  address: string;
+  accountDetails: string;
   state: string;
 };
 
@@ -106,32 +114,79 @@ export default function ClientsPage() {
     {
       key: "client",
       label: "Client",
+      width: "20%",
       sortable: true,
+      render: (value, row) => (
+        <HoverCard>
+          <HoverCardTrigger asChild>
+            <span className="cursor-pointer">{value || "—"}</span>
+          </HoverCardTrigger>
+          <HoverCardContent align="start" className="w-96 p-4">
+            <div className="space-y-3">
+              <div>
+                <p className="font-semibold text-slate-900">{row.client || "—"}</p>
+                <p className="text-xs text-muted-foreground">{row.clientId || "—"}</p>
+              </div>
+              <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
+                <dt className="font-medium text-slate-600">Website</dt>
+                <dd className="break-words">{row.website || "—"}</dd>
+                <dt className="font-medium text-slate-600">Phone</dt>
+                <dd className="break-words">{row.phone || "—"}</dd>
+                <dt className="font-medium text-slate-600">Email</dt>
+                <dd className="break-words">{row.emailId || "—"}</dd>
+                <dt className="font-medium text-slate-600">GST Number</dt>
+                <dd className="break-words">{row.gstNo || "—"}</dd>
+                <dt className="font-medium text-slate-600">State</dt>
+                <dd className="break-words">{row.state || "—"}</dd>
+                <dt className="font-medium text-slate-600">Address</dt>
+                <dd className="break-words whitespace-pre-wrap">{row.address || "—"}</dd>
+                <dt className="font-medium text-slate-600">Account Details</dt>
+                <dd className="break-words whitespace-pre-wrap">{row.accountDetails || "—"}</dd>
+              </dl>
+            </div>
+          </HoverCardContent>
+        </HoverCard>
+      ),
     },
     {
       key: "clientId",
       label: "Client ID",
+      width: "12%",
       sortable: true,
     },
     {
       key: "website",
       label: "Website",
+      width: "12%",
       sortable: true,
     },
     {
       key: "phone",
       label: "Phone",
+      width: "10%",
       sortable: true,
     },
     {
       key: "emailId",
       label: "Email",
+      width: "14%",
       sortable: true,
     },
     {
-      key: "state",
-      label: "State",
-      sortable: true,
+      key: "address",
+      label: "Address",
+      width: "16%",
+      render: (value) => (
+        <div className="min-w-48 whitespace-pre-wrap break-words">{value || ""}</div>
+      ),
+    },
+    {
+      key: "accountDetails",
+      label: "Account Details",
+      width: "16%",
+      render: (value) => (
+        <div className="min-w-48 whitespace-pre-wrap break-words">{value || ""}</div>
+      ),
     },
   ];
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import TenderInfo from "@/models/TenderInfo";
 import { requireAuth } from "@/lib/apiGuard";
+import * as XLSX from "xlsx";
 
 export async function GET(req) {
   await connectDB();
@@ -10,46 +11,31 @@ export async function GET(req) {
   if (token instanceof Response) return token;
 
   try {
-    const { searchParams } = new URL(req.url);
     const orgId = token.orgId;
 
-    const tenders = await TenderInfo.find({ orgId }).sort({ createdAt: -1 });
+    const tenders = await TenderInfo.find({ orgId }).sort({ createdAt: -1 }).lean();
+    const data = tenders.map((t) => ({
+      "Tender No": t.tenderNo || "",
+      Description: t.description || "",
+      Department: t.tenderingDepartment || "",
+      Client: t.client || "",
+      "Tender Value": t.tenderValue || 0,
+      Status: t.status || "",
+      Position: t.position || "",
+      EMD: t.emdAmount || 0,
+      BG: t.bgAmount || 0,
+      "Tender Date": t.tenderDate ? new Date(t.tenderDate).toLocaleDateString("en-IN") : "",
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Tenders");
+    const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
 
-    const headers = [
-      "Tender No",
-      "Description",
-      "Tender Date",
-      "Tender Type",
-      "Status",
-      "Position",
-      "Department",
-      "Client",
-      "Tender Value",
-      "EMD Amount",
-      "BG Amount",
-    ];
-
-    const rows = tenders.map((t) => [
-      t.tenderNo || "",
-      t.description || "",
-      t.tenderDate ? new Date(t.tenderDate).toLocaleDateString("en-IN") : "",
-      t.tenderType || "",
-      t.status || "",
-      t.position || "",
-      t.tenderingDepartment || "",
-      t.client || "",
-      t.tenderValue || 0,
-      t.emdAmount || 0,
-      t.bgAmount || 0,
-    ]);
-
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-
-    return new NextResponse(csv, {
+    return new NextResponse(buffer, {
       status: 200,
       headers: {
-        "Content-Type": "text/csv",
-        "Content-Disposition": 'attachment; filename="tenders.csv"',
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": 'attachment; filename="tenders.xlsx"',
       },
     });
   } catch (err) {

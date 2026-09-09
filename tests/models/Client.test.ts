@@ -12,6 +12,8 @@ describe("Client Model", () => {
       clientId: "CLI001",
       phone: "9876543210",
       emailId: "client@test.com",
+      address: "123 Main Road",
+      accountDetails: "Account 12345, Main Branch",
       state: "Telangana",
       orgId: "TESTORG",
     });
@@ -19,6 +21,8 @@ describe("Client Model", () => {
     expect(client._id).toBeDefined();
     expect(client.client).toBe("Test Client");
     expect(client.state).toBe("Telangana");
+    expect(client.address).toBe("123 Main Road");
+    expect(client.accountDetails).toBe("Account 12345, Main Branch");
   });
 
   it("should enforce required fields", async () => {

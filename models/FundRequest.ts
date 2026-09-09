@@ -62,6 +62,9 @@ const FundRequestSchema = new mongoose.Schema(
     authorizedBy: {
       type: String,
     },
+    rejectedBy: {
+      type: String,
+    },
     authorizationDate: {
       type: Date,
       default: null,

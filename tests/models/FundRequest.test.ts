@@ -60,6 +60,24 @@ describe("FundRequest Model", () => {
     expect(fr.approvedBy).toBeUndefined();
   });
 
+  it("should store the person who rejected the request", async () => {
+    const fr = await FundRequest.create({
+      frNo: "FR-REJECTED",
+      frType: "Normal",
+      paymentType: "RTGS",
+      amount: 1000,
+      vertical: "IT",
+      subVertical: "Software",
+      paymentTo: "Vendor",
+      requestedBy: "Requester",
+      status: "Rejected",
+      rejectedBy: "Director One",
+      orgId: "ORG1",
+    });
+
+    expect(fr.rejectedBy).toBe("Director One");
+  });
+
   it("should enforce orgId + frNo uniqueness via index", async () => {
     await FundRequest.create({
       frNo: "FR3",
