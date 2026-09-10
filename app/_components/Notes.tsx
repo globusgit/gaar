@@ -1,13 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "next-auth/react";
 
-export default function Notes({ user, entityType, entityId }: any) {
-  const router = useRouter();
+export default function Notes({ entityType, entityId }: any) {
   const { data: session } = useSession();
   const [note, setNote] = useState("");
   const [notes, setNotes] = useState<any[]>([]);
@@ -16,34 +14,42 @@ export default function Notes({ user, entityType, entityId }: any) {
 
   const addNote = async () => {
     if (!note.trim()) return;
-    console.log("Adding note:", note, orgId, entityType, entityId, user);
-    await fetch("/api/note", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        notes: note,
-        orgId,
-        entityType,
-        entityId,
-        username: session?.user?.username,
-        loggedBy: session?.user?.employeeName,
-        date: new Date(),
-      }),
-    });
-
     const newNote = {
       notes: note,
       loggedBy: session?.user?.employeeName || "User",
       createdAt: new Date().toLocaleString(),
     };
 
-    setNotes([newNote, ...notes]);
+    // A create page has no record ID yet, so its draft notes stay on that page.
+    if (entityId) {
+      const response = await fetch("/api/note", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          notes: note,
+          orgId,
+          entityType,
+          entityId,
+          username: session?.user?.username,
+          loggedBy: session?.user?.employeeName,
+          date: new Date(),
+        }),
+      });
+      if (!response.ok) return;
+    }
+
+    setNotes((current) => [newNote, ...current]);
     setNote("");
   };
   const fetchNotes = async () => {
+    if (!orgId || !entityType || !entityId) {
+      setNotes([]);
+      return;
+    }
     const res = await fetch(
-      `/api/note?orgId=${orgId}&entityType=${entityType}&entityId=${entityId}`,
+      `/api/note?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`,
     );
+    if (!res.ok) return;
     const data = await res.json();
     setNotes(data.data || []);
   };

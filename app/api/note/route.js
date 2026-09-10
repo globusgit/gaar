@@ -1,13 +1,7 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import connectDB from "@/lib/mongoose";
-import PaymentInfo from "@/models/PaymentInfo";
-import ReceivableIno from "@/models/ReceivableInfo";
-import FundRequest from "@/models/FundRequest";
-import Config from "@/models/Config";
-import Employee from "@/models/Employee";
 import Note from "@/models/Note";
-import { requireAuth, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
+import { requireAuth, sanitizeSortField } from "@/lib/apiGuard";
 
 export async function GET(req) {
   try {
@@ -22,13 +16,11 @@ export async function GET(req) {
     const sortField = sanitizeSortField(searchParams.get("sortField") || "createdAt");
     const sortOrder = searchParams.get("sortOrder") === "asc" ? 1 : -1;
 
-    const query = { orgId: token.orgId };
-    if (entityId) query.entityId = entityId;
-    if (entityType) {
-      const escapedType = sanitizeRegex(entityType);
-      query.entityType = { $regex: escapedType, $options: "i" };
+    if (!entityType || !entityId) {
+      return NextResponse.json({ data: [] }, { status: 200 });
     }
 
+    const query = { orgId: token.orgId, entityType, entityId };
     const noteList = await Note.find(query).sort({ [sortField]: sortOrder === 1 ? 1 : -1 });
     return NextResponse.json({ data: noteList }, { status: 200 });
   } catch (err) {

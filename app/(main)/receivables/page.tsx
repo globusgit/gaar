@@ -8,11 +8,13 @@ import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { formatDate } from "@/lib/dateUtil";
+import { manualReceivableAmount } from "@/lib/receivableCalculation";
 
 interface ReceivableRow {
   _id: string;
   description?: string;
   receivableAmount?: number;
+  enteredReceivableAmount?: number;
   balanceReceivableAmount?: number;
   invoiceNo?: string;
   invoiceDate?: string;
@@ -42,7 +44,13 @@ export default function ReceivablesPage() {
       const orgId = session?.user?.orgId;
       const res = await fetch(`/api/receivable?page=${page}&limit=${limit}&search=${search}&orgId=${orgId}&sortField=${sortField}&sortOrder=${sortOrder}`);
       const result = await res.json();
-      setData(result.data || []);
+      setData((result.data || []).map((row: ReceivableRow) => ({
+        ...row,
+        receivableAmount: manualReceivableAmount({
+          enteredReceivableAmount: row.enteredReceivableAmount,
+          receivableAmount: row.receivableAmount,
+        }),
+      })));
       setTotal(result.total || 0);
       setTotalRecords(result.total || 0);
     } finally {

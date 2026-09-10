@@ -189,7 +189,7 @@ export default function ClientsPage() {
       ),
     },
   ];
-
+  
   return (
     <DataTable
       data={clients}

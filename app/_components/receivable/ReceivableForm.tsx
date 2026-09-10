@@ -257,8 +257,8 @@ const handleSubmit = async () => {
 
   const balanceAmount = useMemo(() => {
     if (!financialChange && original) return Number(form.balanceReceivableAmount || 0);
-    return (Math.round(calculatedAmount * 100) - Math.round(Number(form.receivedAmount ?? totalReceived) * 100) - Math.round(Number(form.penaltyDeduction || 0) * 100)) / 100;
-  }, [calculatedAmount, form.receivedAmount, totalReceived, financialChange, original, form.balanceReceivableAmount, form.penaltyDeduction]);
+    return (Math.round(calculatedAmount * 100) - Math.round(Number(form.receivedAmount ?? totalReceived) * 100)) / 100;
+  }, [calculatedAmount, form.receivedAmount, totalReceived, financialChange, original, form.balanceReceivableAmount]);
 
   const isEditable = !id || balanceAmount > 0;
 
@@ -492,9 +492,9 @@ const handleSubmit = async () => {
                   ))}
 
                 <div className="md:col-span-2 rounded-xl border bg-cyan-50 p-4 text-sm space-y-2">
-                  <p>Penalty: {Number(form.penaltyDeduction || 0).toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                  <p>Deduction fields are for entry only and do not reduce the receivable or balance.</p>
                   <p className="font-semibold">Receivable Amount: {calculatedAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
-                  <p>Balance = Receivable - (Received + Penalty)</p>
+                  <p>Balance = Receivable - Received</p>
                   <p>Balance: {balanceAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
                 </div>
 
