@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 
 const FundRequestDocumentSchema = new mongoose.Schema(
   {
+    originalFileName: String,
+    originalSize: Number,
+    fileSize: Number,
+    compressed: Boolean,
     requestNo: {
       type: String,
       required: true,

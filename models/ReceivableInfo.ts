@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const ReceivableInfoSchema = new mongoose.Schema(
   {
+    enteredReceivableAmount: { type: Number, min: 0 },
     baseAmount: { type: Number, min: 0 },
     gstAmount: { type: Number, min: 0 },
     gstDeduction: { type: Number, min: 0 },

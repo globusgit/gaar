@@ -25,29 +25,20 @@ async function totals() {
   return (await dashboard(new NextRequest("http://localhost/api/receivable/dashboard"), undefined)).json();
 }
 describe("Manual deductions and dashboard totals", () => {
-  it("creates calculated totals, then edits both routes while preserving receipts", async () => {
-    const response = await POST(req(base));
+  it("keeps manually entered totals when reference amounts change through either API", async () => {
+    const response = await POST(req({ ...base, receivableAmount: 1500 }));
     expect(response.status).toBe(200);
     const { data } = await response.json();
-    expect(data.receivableAmount).toBe(1130);
-    expect(await totals()).toMatchObject({ totalReceivableAmount: 1130, totalBalanceReceivableAmount: 1130 });
-    await ReceivableInfo.updateOne({ _id: data._id }, { receivedAmount: 200, balanceReceivableAmount: 930 });
-    const edited = await PUT(req({ tdsDeduction: 80 }, "PUT"), { params: Promise.resolve({ id: data._id }) });
+    expect(data.receivableAmount).toBe(1500);
+    await ReceivableInfo.updateOne({ _id: data._id }, { receivedAmount: 200, balanceReceivableAmount: 1300 });
+    const edited = await PUT(req({ baseAmount: 5000, gstAmount: 900, tdsDeduction: 800 }, "PUT"), { params: Promise.resolve({ id: data._id }) });
     expect(edited.status).toBe(200);
-    expect(await totals()).toMatchObject({ totalReceivableAmount: 1080, totalReceivedAmount: 200, totalBalanceReceivableAmount: 880 });
-    const second = await updateCollection(req({ id: data._id, gstAmount: 200 }, "PUT"));
-    expect(second.status).toBe(200);
-    expect(await totals()).toMatchObject({ totalReceivableAmount: 1100, totalReceivedAmount: 200, totalBalanceReceivableAmount: 900 });
-    const saved = await ReceivableInfo.findById(data._id);
-    expect(saved.status).toBe("Partially Received");
-    expect(saved.tdsDeduction).toBe(80);
-    const invalid = await PUT(req({ baseAmount: 100 }, "PUT"), { params: Promise.resolve({ id: data._id }) });
-    // 100 + 200 - 20 - 80 = 200, exactly the receipts: fully received.
-    expect(invalid.status).toBe(200);
-    expect((await ReceivableInfo.findById(data._id)).status).toBe("Received");
-    const belowReceived = await PUT(req({ baseAmount: 99 }, "PUT"), { params: Promise.resolve({ id: data._id }) });
-    expect(belowReceived.status).toBe(400);
-    expect(await totals()).toMatchObject({ totalReceivableAmount: 200, totalBalanceReceivableAmount: 0 });
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 1500, totalReceivedAmount: 200, totalBalanceReceivableAmount: 1300 });
+    expect((await updateCollection(req({ id: data._id, gstAmount: 200, otherDeduction: 10000 }, "PUT"))).status).toBe(200);
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 1500, totalReceivedAmount: 200, totalBalanceReceivableAmount: 1300 });
+    expect((await updateCollection(req({ id: data._id, receivableAmount: 1200 }, "PUT"))).status).toBe(200);
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 1200, totalReceivedAmount: 200, totalBalanceReceivableAmount: 1000 });
+    expect((await PUT(req({ receivableAmount: 199 }, "PUT"), { params: Promise.resolve({ id: data._id }) })).status).toBe(400);
   });
   it("preserves direct amount entry for legacy records without a breakdown", async () => {
     const { baseAmount, gstAmount, gstDeduction, tdsDeduction, ...legacy } = base;
@@ -57,12 +48,12 @@ describe("Manual deductions and dashboard totals", () => {
     expect((await updateCollection(req({ id: data._id, receivableAmount: 650 }, "PUT"))).status).toBe(200);
     expect(await totals()).toMatchObject({ totalReceivableAmount: 650, totalBalanceReceivableAmount: 650 });
   });
-  it("rejects deductions exceeding the gross amount", async () => {
-    expect((await POST(req({ ...base, tdsDeduction: 2000 }))).status).toBe(400);
-    expect(await ReceivableInfo.countDocuments()).toBe(0);
+  it("allows information-only deductions even if they exceed the base amount", async () => {
+    expect((await POST(req({ ...base, tdsDeduction: 2000 }))).status).toBe(200);
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 9999, totalBalanceReceivableAmount: 9999 });
   });
   it("keeps decimal receipts exact and rejects stale edits", async () => {
-    const response = await POST(req({ ...base, baseAmount: 0.3, gstAmount: 0, gstDeduction: 0, tdsDeduction: 0 }));
+    const response = await POST(req({ ...base, receivableAmount: 0.3, baseAmount: 0.3, gstAmount: 0, gstDeduction: 0, tdsDeduction: 0 }));
     const { data } = await response.json();
     const { POST: receive } = await import("@/app/api/transaction/route");
     const receipt = (amount: string) => req({ entityType: "RECEIVABLE", entityId: data._id, amount, paidTo: "Client", txnDate: "2026-09-06" });
@@ -86,7 +77,7 @@ describe("Manual deductions and dashboard totals", () => {
       expect(response.status).toBe(409);
       const TransactionInfo = (await import("@/models/TransactionInfo")).default;
       expect(await TransactionInfo.countDocuments()).toBe(0);
-      expect(await totals()).toMatchObject({ totalReceivedAmount: 0, totalBalanceReceivableAmount: 1130 });
+      expect(await totals()).toMatchObject({ totalReceivedAmount: 0, totalBalanceReceivableAmount: 9999 });
     } finally { spy.mockRestore(); }
   });
 
@@ -104,6 +95,33 @@ describe("Manual deductions and dashboard totals", () => {
     expect(result.balanceReceivableAmount).toBe(1300);
     expect(result.status).toBe("On Hold");
     expect(await totals()).toMatchObject({ totalReceivableAmount: 1500, totalReceivedAmount: 200, totalBalanceReceivableAmount: 1300 });
+  });
+
+  it("deducts penalty only from balance and preserves Receivable Amount on repeated saves", async () => {
+    const response = await POST(req({ ...base, enteredReceivableAmount: 1000, penaltyDeduction: 100, gstDeduction: 800, tdsDeduction: 700, otherDeduction: 600 }));
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data.enteredReceivableAmount).toBe(1000); expect(data.receivableAmount).toBe(1000);
+    await ReceivableInfo.updateOne({ _id: data._id }, { receivedAmount: 200, balanceReceivableAmount: 700 });
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 1000, totalReceivedAmount: 200, totalBalanceReceivableAmount: 700 });
+    for (let i = 0; i < 2; i++) {
+      const saved = await ReceivableInfo.findById(data._id);
+      expect((await PUT(req({ ...saved.toObject(), description: "Updated" }, "PUT"), { params: Promise.resolve({ id: data._id }) })).status).toBe(200);
+      expect(await totals()).toMatchObject({ totalReceivableAmount: 1000, totalBalanceReceivableAmount: 700 });
+    }
+    expect((await updateCollection(req({ id: data._id, penaltyDeduction: 200 }, "PUT"))).status).toBe(200);
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 1000, totalBalanceReceivableAmount: 600 });
+    expect((await updateCollection(req({ id: data._id, penaltyDeduction: 0 }, "PUT"))).status).toBe(200);
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 1000, totalBalanceReceivableAmount: 800 });
+    expect((await updateCollection(req({ id: data._id, penaltyDeduction: 801 }, "PUT"))).status).toBe(400);
+  });
+  it("applies penalty once when an old information-only record is explicitly saved with a gross amount", async () => {
+    const old = await ReceivableInfo.create({ ...base, orgId: "TESTORG", receivableAmount: 1000, penaltyDeduction: 100, receivedAmount: 200, balanceReceivableAmount: 800 });
+    expect((await updateCollection(req({ id: String(old._id), enteredReceivableAmount: 1000, penaltyDeduction: 100 }, "PUT"))).status).toBe(200);
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 1000, totalBalanceReceivableAmount: 700 });
+    const saved = await ReceivableInfo.findById(old._id);
+    expect((await updateCollection(req({ ...saved.toObject(), id: String(old._id) }, "PUT"))).status).toBe(200);
+    expect(await totals()).toMatchObject({ totalReceivableAmount: 1000, totalBalanceReceivableAmount: 700 });
   });
 
 });

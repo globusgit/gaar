@@ -16,11 +16,13 @@ const RECEIVABLE_SEARCH_FIELDS = {
 };
 
 const SAFE_RECEIVABLE_FIELDS = [
+  "enteredReceivableAmount",
   "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
   "type","description","receivableAmount","woNo","woTitle","vertical","subVertical","paymentFrom","owner","status","receivedDate","invoiceNo","invoiceDate","dueDate","tenderNo","tenderDesc","state",
 ];
 
 const SAFE_RECEIVABLE_UPDATE_FIELDS = [
+  "enteredReceivableAmount",
   "receivableAmount",
   "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
   "description","type","paymentFrom","vertical","subVertical","woNo","woTitle","tenderNo","tenderDesc","state","dueDate","invoiceNo","invoiceDate","receivedDate","status",

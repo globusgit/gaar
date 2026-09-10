@@ -90,6 +90,7 @@ export default function CreateFR() {
 
   const [files, setFiles] = useState<{ file: File; invoiceNo: string }[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const [lists, setLists] = useState<Record<string, ListItem[]>>({
     vertical: [],
@@ -180,6 +181,7 @@ export default function CreateFR() {
 
   // ---------------- SUBMIT ----------------
   const handleSubmit = async () => {
+    if (submitting) return;
     if (!form.description.trim()) {
       alert("Description is required");
       return;
@@ -228,6 +230,7 @@ export default function CreateFR() {
       return;
     }
 
+    setSubmitting(true);
     try {
       const payload = {
         ...form,
@@ -245,25 +248,31 @@ export default function CreateFR() {
         throw new Error(data.message || "Failed to create fund request");
       }
 
-      const createdFR = (await res.json()) as { data?: { frNo?: string } };
+      const createdFR = (await res.json()) as { data?: { frNo?: string; _id?: string } };
       const frNo = createdFR.data?.frNo;
 
       if (frNo && files.length > 0) {
         setUploading(true);
 
-        await Promise.all(
-          files.map(async ({ file, invoiceNo }) => {
+        const failures: string[] = [];
+        for (const { file, invoiceNo } of files) {
+          try {
             const formData = new FormData();
             formData.append("file", file);
             formData.append("requestNo", frNo);
             formData.append("invoiceNo", invoiceNo);
-
-            await fetch("/api/fund-request/upload", {
-              method: "POST",
-              body: formData,
-            });
-          }),
-        );
+            const upload = await fetch("/api/fund-request/upload", { method: "POST", body: formData });
+            if (!upload.ok) {
+              const error = await safeJson(upload, {}) as { message?: string };
+              throw new Error(error.message || "Upload failed");
+            }
+          } catch (error) { failures.push(`${file.name}: ${error instanceof Error ? error.message : "Upload failed"}`); }
+        }
+        if (failures.length) {
+          alert(`Fund request ${frNo} was created, but these documents were not uploaded:\n${failures.join("\n")}\nUpload smaller files from the request's Documents section.`);
+          router.push(createdFR.data?._id ? `/fund-request/${createdFR.data._id}` : "/fund-request");
+          return;
+        }
 
         setUploading(false);
       }
@@ -272,6 +281,9 @@ export default function CreateFR() {
     } catch (err: any) {
       console.error(err);
       alert(err.message || "Something went wrong");
+    } finally {
+      setSubmitting(false);
+      setUploading(false);
     }
   };
 
@@ -431,13 +443,13 @@ export default function CreateFR() {
             <div className="border rounded-lg p-4 bg-gray-50 space-y-3">
               <div className="flex items-center gap-2 text-sm text-slate-600">
                 <Upload className="h-4 w-4" />
-                <span>Upload relevant documents (images, PDFs, docs, sheets)</span>
+                <span>All file types are compressed automatically when over 500 KB. Files that cannot be optimized directly are saved as ZIP; extract to open the original. Maximum saved size: 500 KB. Source limit: 20 MB.</span>
               </div>
 
               <Input
                 type="file"
                 multiple
-                accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+
                 onChange={(e) => {
                   const selected = Array.from(e.target.files || []);
                   setFiles((prev) => [
@@ -584,9 +596,10 @@ export default function CreateFR() {
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end md:col-span-2">
           <Button
             onClick={handleSubmit}
+            disabled={submitting}
             className="bg-cyan-900 hover:bg-cyan-600 hover:text-black"
           >
-            Request
+            {uploading ? "Compressing and uploading..." : submitting ? "Saving..." : "Request"}
           </Button>
           <Button className="bg-orange-700 hover:bg-orange-500 hover:text-black"
             onClick={() => router.push("/fund-request")}>

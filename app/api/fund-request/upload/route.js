@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
+import { randomUUID } from "crypto";
+import { compressFundRequestDocument, DocumentCompressionError, MAX_SOURCE_BYTES } from "@/lib/fundRequestCompression";
+import FundRequest from "@/models/FundRequest";
 import FundRequestDocument from "@/models/FundRequestDocument";
 import { requireAuth } from "@/lib/apiGuard";
 import { FR_DOCUMENT_UPLOAD_DIR } from "@/lib/uploadConfig";
 import fs from "fs";
 import path from "path";
+
+export const runtime = "nodejs";
 
 export async function POST(req) {
   try {
@@ -19,15 +24,19 @@ export async function POST(req) {
     const requestNo = formData.get("requestNo");
     const invoiceNo = formData.get("invoiceNo");
 
-    if (!file || !requestNo || typeof requestNo !== "string" || !/^[A-Za-z0-9_-]+$/.test(requestNo)) {
+    if (!file || typeof file.arrayBuffer !== "function" || !requestNo || typeof requestNo !== "string" || !/^[A-Za-z0-9_-]+$/.test(requestNo)) {
       return NextResponse.json(
         { message: "A valid file and requestNo are required" },
         { status: 400 },
       );
     }
 
+    if (file.size > MAX_SOURCE_BYTES) return NextResponse.json({ message: "Choose a source file smaller than 20 MB." }, { status: 413 });
+    const request = await FundRequest.exists({ frNo: requestNo, orgId: token.orgId });
+    if (!request) return NextResponse.json({ message: "Fund request not found" }, { status: 404 });
     const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
+    const result = await compressFundRequestDocument(Buffer.from(bytes), file.name);
+    const buffer = result.buffer;
 
     const orgId = token.orgId;
     const orgDir = FR_DOCUMENT_UPLOAD_DIR(orgId);
@@ -38,28 +47,39 @@ export async function POST(req) {
       fs.mkdirSync(/* turbopackIgnore: true */ requestDir, { recursive: true });
     }
 
-    const timestamp = Date.now();
-    const originalName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const timestamp = randomUUID();
+    const originalName = result.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const storedName = `${timestamp}-${originalName}`;
     const filePath = path.join(/* turbopackIgnore: true */ requestDir, storedName);
 
     fs.writeFileSync(/* turbopackIgnore: true */ filePath, buffer);
 
-    const doc = await FundRequestDocument.create({
+    let doc;
+    try {
+      doc = await FundRequestDocument.create({
       requestNo,
-      fileName: file.name,
+      fileName: result.name,
+      originalFileName: file.name,
+      originalSize: file.size,
+      fileSize: buffer.length,
+      compressed: result.compressed,
       filePath: `/api/files/${orgId}/fund-requests/${requestNo}/${storedName}`,
-      fileType: file.type || path.extname(file.name).substring(1),
+      fileType: result.type,
       invoiceNo: typeof invoiceNo === "string" ? invoiceNo.trim() : "",
       uploadedBy: token.username,
       orgId,
-    });
+      });
+    } catch (error) {
+      fs.unlinkSync(/* turbopackIgnore: true */ filePath);
+      throw error;
+    }
 
     return NextResponse.json(
       { message: "Document uploaded successfully", data: doc },
       { status: 201 },
     );
   } catch (err) {
+    if (err instanceof DocumentCompressionError) return NextResponse.json({ message: err.message }, { status: err.status });
     console.error("Document upload error:", err);
     return NextResponse.json(
       { message: "Something went wrong!" },

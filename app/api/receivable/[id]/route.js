@@ -6,6 +6,7 @@ import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 import TransactionInfo from "@/models/TransactionInfo";
 
 const SAFE_RECEIVABLE_UPDATE_FIELDS = [
+  "enteredReceivableAmount",
   "receivableAmount",
   "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
   "description","type","paymentFrom","vertical","subVertical","woNo","woTitle","tenderNo","tenderDesc","state","dueDate","invoiceNo","invoiceDate","receivedDate","status",

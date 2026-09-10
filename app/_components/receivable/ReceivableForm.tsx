@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useEffect, useState, useMemo, useRef } from "react";
-import { hasBreakdown, netReceivable, validMoney, amountsChanged } from "@/lib/receivableCalculation";
+import { hasBreakdown, manualReceivableAmount, validMoney, amountsChanged } from "@/lib/receivableCalculation";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 
@@ -31,7 +31,8 @@ export default function ReceivableForm({ id }: { id?: string }) {
   const [form, setForm] = useState<any>({});
   const [original, setOriginal] = useState<any>(null);
   const financialChange = !original || amountsChanged(form, original);
-  const calculatedAmount = financialChange ? netReceivable(form) : Number(original.receivableAmount || 0);
+  const enteredAmount = manualReceivableAmount(form);
+  const calculatedAmount = enteredAmount;
   const usesBreakdown = hasBreakdown(form);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [showReceiveForm, setShowReceiveForm] = useState(false);
@@ -84,7 +85,7 @@ export default function ReceivableForm({ id }: { id?: string }) {
     fetch(`/api/receivable/${id}`)
       .then((res) => res.json())
       .then((data) => {
-        setForm(data || {});
+        setForm({ ...data, enteredReceivableAmount: data?.enteredReceivableAmount ?? data?.receivableAmount ?? "" });
         setOriginal(data || {});
         if (data?.paymentFrom) {
           setTransactionForm((prev) => ({
@@ -112,7 +113,7 @@ const handleSubmit = async () => {
       return;
     }
 
-    if (!Number.isFinite(calculatedAmount) || calculatedAmount <= 0) {
+    if (!Number.isFinite(calculatedAmount) || calculatedAmount < 0 || enteredAmount <= 0) {
       alert("Receivable Amount is required");
       return;
     }
@@ -155,7 +156,7 @@ const handleSubmit = async () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          receivableAmount: calculatedAmount,
+          enteredReceivableAmount: form.enteredReceivableAmount ?? form.receivableAmount,
           orgId,
         }),
       });
@@ -256,10 +257,13 @@ const handleSubmit = async () => {
 
   const balanceAmount = useMemo(() => {
     if (!financialChange && original) return Number(form.balanceReceivableAmount || 0);
-    return Math.round((calculatedAmount - Number(form.receivedAmount ?? totalReceived)) * 100) / 100;
-  }, [calculatedAmount, form.receivedAmount, totalReceived, financialChange, original, form.balanceReceivableAmount]);
+    return (Math.round(calculatedAmount * 100) - Math.round(Number(form.receivedAmount ?? totalReceived) * 100) - Math.round(Number(form.penaltyDeduction || 0) * 100)) / 100;
+  }, [calculatedAmount, form.receivedAmount, totalReceived, financialChange, original, form.balanceReceivableAmount, form.penaltyDeduction]);
 
   const isEditable = !id || balanceAmount > 0;
+
+  const referenceTotal = Math.round((Number(form.baseAmount || 0) + Number(form.gstAmount || 0)) * 100) / 100;
+  const referenceMatches = Math.round(referenceTotal * 100) === Math.round(enteredAmount * 100);
 
   return (
     <div className="space-y-4 p-3 sm:p-4 lg:p-6">
@@ -337,12 +341,11 @@ const handleSubmit = async () => {
                   <Label className="font-bold">Receivable Amount</Label>
 
                   <AmountToWords
-                    amount={String(calculatedAmount || "")}
-                    readOnly={usesBreakdown}
+                    amount={String(form.enteredReceivableAmount ?? form.receivableAmount ?? "")}
                     onChange={(val) =>
                       setForm((prev: any) => ({
                         ...prev,
-                        receivableAmount: val,
+                        enteredReceivableAmount: val,
                       }))
                     }
                   />
@@ -435,7 +438,7 @@ const handleSubmit = async () => {
             </CardHeader>
 
             <CardContent className="p-6 bg-slate-50">
-              <p className="text-sm text-slate-600 mb-4">Enter amounts manually. Receivable = Base + GST amount - GST, TDS, penalty and other deductions. Totals update after saving.</p>
+              <p className="text-sm text-slate-600 mb-4">Base + GST is compared with the entered Receivable Amount. Penalty reduces only Balance; Receivable Amount stays unchanged. GST, TDS and Other deductions are saved for information only.</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <Label className="font-bold">Base Amount</Label>
@@ -486,7 +489,25 @@ const handleSubmit = async () => {
                       }))}
                     />
                   </div>
-                ))}
+                  ))}
+
+                <div className="md:col-span-2 rounded-xl border bg-cyan-50 p-4 text-sm space-y-2">
+                  <p>Penalty: {Number(form.penaltyDeduction || 0).toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                  <p className="font-semibold">Receivable Amount: {calculatedAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                  <p>Balance = Receivable - (Received + Penalty)</p>
+                  <p>Balance: {balanceAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                </div>
+
+                {usesBreakdown && (
+                  <div className="md:col-span-2 rounded-xl border bg-white p-4 text-sm space-y-2">
+                    <p className="font-semibold">Reference comparison only</p>
+                    <p>Base + GST: {referenceTotal.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                    <p>Entered Receivable Amount: {enteredAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                    <p className={referenceMatches ? "text-emerald-700" : "text-amber-700"}>
+                      {referenceMatches ? "Amounts match." : "Amounts do not match. This is informational and does not block saving."}
+                    </p>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

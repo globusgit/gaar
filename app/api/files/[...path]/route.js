@@ -8,6 +8,7 @@ import connectDB from "@/lib/mongoose";
 import { requireAuth } from "@/lib/apiGuard";
 
 const MIME_TYPES = {
+  zip: "application/zip",
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",

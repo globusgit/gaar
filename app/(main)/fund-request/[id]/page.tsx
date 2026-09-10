@@ -952,11 +952,12 @@ export default function EditFR() {
               <div className="space-y-4 py-2">
                 <Input
                   type="file"
-                  accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+
                   onChange={(e) =>
                     setDocFile(e.target.files?.[0] || null)
                   }
                 />
+                <p className="text-sm text-slate-500">All file types are compressed automatically when over 500 KB. ZIP files contain the original document; download and extract to open. Maximum saved size: 500 KB. Source limit: 20 MB.</p>
                 <Input
                   type="text"
                   placeholder="Invoice No."
@@ -983,7 +984,7 @@ export default function EditFR() {
                   {uploadingDoc && (
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   )}
-                  Upload
+                  {uploadingDoc ? "Compressing and uploading..." : "Upload"}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -1075,7 +1076,7 @@ export default function EditFR() {
           >
             Reject
           </Button>
-          
+
         </div>
       )}
 
@@ -1185,7 +1186,7 @@ export default function EditFR() {
               {previewDoc && !previewDoc.fileType.startsWith("image/") && previewDoc.fileType !== "application/pdf" && (
                 <div className="flex flex-col items-center justify-center gap-3 py-12">
                   <FileText className="h-16 w-16 text-slate-300" />
-                  <p className="text-sm text-slate-600">Inline preview is not available for this file type.</p>
+                  <p className="text-sm text-slate-600">{previewDoc.fileType === "application/zip" ? "This ZIP contains your original document. Download and extract it to open." : "Inline preview is not available for this file type."}</p>
                   <Button
                     variant="outline"
                     onClick={() => window.open(previewDoc.filePath, "_blank")}

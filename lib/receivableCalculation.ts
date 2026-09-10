@@ -10,27 +10,34 @@ export function validMoney(value: unknown) {
   return Number.isFinite(number) && number >= 0 && Number.isSafeInteger(Math.round(number * 100))
     && Math.abs(number * 100 - Math.round(number * 100)) < 0.000001;
 }
-export function netReceivable(values: Values) {
-  if (!hasBreakdown(values)) return money(Number(values.receivableAmount || 0));
-  return (Math.round(Number(values.baseAmount || 0) * 100) + Math.round(Number(values.gstAmount || 0) * 100)
-    - amountFields.slice(2).reduce((sum, field) => sum + Math.round(Number(values[field] || 0) * 100), 0)) / 100;
+export function manualReceivableAmount(values: Values) {
+  return money(Number(values.enteredReceivableAmount ?? values.receivableAmount ?? 0));
 }
 export function amountsChanged(update: Values, existing: Values) {
-  return [...amountFields, "receivableAmount"].some(field =>
-    update[field] !== undefined && Number(update[field] || 0) !== Number(existing[field] || 0));
+  const enteredChanged = update.enteredReceivableAmount !== undefined
+    && Number(update.enteredReceivableAmount) !== manualReceivableAmount(existing);
+  const legacyAmountChanged = update.enteredReceivableAmount === undefined
+    && update.receivableAmount !== undefined && Number(update.receivableAmount) !== Number(existing.receivableAmount || 0);
+  const penaltyChanged = update.penaltyDeduction !== undefined
+    && Number(update.penaltyDeduction || 0) !== Number(existing.penaltyDeduction || 0);
+  // Adopt the explicit gross amount once when an older record first uses the penalty workflow.
+  const adoptPenalty = existing.enteredReceivableAmount == null && update.enteredReceivableAmount !== undefined
+    && Number(update.penaltyDeduction ?? existing.penaltyDeduction ?? 0) > 0;
+  return enteredChanged || legacyAmountChanged || penaltyChanged || adoptPenalty;
 }
 export function financialUpdate(update: Values, existing?: Values) {
-  // Full-form submissions also include unchanged amounts; preserve legacy totals on metadata-only edits.
   if (existing && !amountsChanged(update, existing)) return {};
-  const values = { ...existing, ...update };
-  for (const field of hasBreakdown(values) ? amountFields : ["receivableAmount"]) {
-    if (values[field] !== undefined && !validMoney(values[field])) throw new Error("Enter non-negative amounts with at most two decimal places.");
-  }
-  const receivableAmount = netReceivable(values);
+  const legacyAmountChanged = update.receivableAmount !== undefined && (!existing || Number(update.receivableAmount) !== Number(existing.receivableAmount));
+  const entered = update.enteredReceivableAmount ?? (legacyAmountChanged ? update.receivableAmount : existing?.enteredReceivableAmount ?? existing?.receivableAmount);
+  const penalty = update.penaltyDeduction ?? existing?.penaltyDeduction ?? 0;
+  if (!validMoney(entered) || !validMoney(penalty)) throw new Error("Enter non-negative amounts with at most two decimal places.");
+  const enteredReceivableAmount = money(Number(entered));
+  if (enteredReceivableAmount <= 0) throw new Error("Entered receivable amount must be greater than zero.");
+  // Receivable stays at the entered amount; penalty reduces only the outstanding balance.
+  const receivableAmount = enteredReceivableAmount;
   const receivedAmount = Number(existing?.receivedAmount || 0);
-  if (!Number.isFinite(receivableAmount) || receivableAmount <= 0) throw new Error("Net receivable must be greater than zero. Check base amount, GST and deductions.");
-  if (receivableAmount < receivedAmount) throw new Error("Net receivable cannot be less than the amount already received.");
-  const balanceReceivableAmount = money(receivableAmount - receivedAmount);
-  return { receivableAmount, balanceReceivableAmount,
+  const balanceReceivableAmount = (Math.round(receivableAmount * 100) - Math.round(receivedAmount * 100) - Math.round(Number(penalty) * 100)) / 100;
+  if (balanceReceivableAmount < 0) throw new Error("Received amount plus penalty cannot exceed Receivable Amount.");
+  return { enteredReceivableAmount, receivableAmount, balanceReceivableAmount,
     status: balanceReceivableAmount === 0 ? "Received" : receivedAmount > 0 ? "Partially Received" : "Pending" };
 }
