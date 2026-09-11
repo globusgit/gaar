@@ -17,7 +17,7 @@ import PageHeader from "@/app/_components/PageHeader";
 import { useSession } from "next-auth/react";
 import Notes from "@/app/_components/Notes";
 import { CheckCircle2, ShieldCheck, ImageIcon, FileText, Upload, Loader2, ExternalLink, Download, Trash2, Maximize2, Minimize2 } from "lucide-react";
-import UserSearch from "@/app/_components/searches/UserSearch";
+import PaymentToSearch from "@/app/_components/searches/PaymentToSearch";
 import WorkOrderSearch from "@/app/_components/searches/WorkOrderSearch";
 import {
   Table,
@@ -774,13 +774,13 @@ export default function EditFR() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium">Payment To</label>
-                <UserSearch
+                <PaymentToSearch
                   orgId={session?.user?.orgId || ""}
                   value={form.paymentTo as string}
-                  onSelect={(user) => {
+                  onSelect={(item) => {
                     setForm({
                       ...form,
-                      paymentTo: user.employeeName,
+                      paymentTo: item.name,
                     });
                   }}
                 />

@@ -10,7 +10,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import AmountToWords from "../AmountToWords";
 import Notes from "@/app/_components/Notes";
 
-import UserSearch from "@/app/_components/searches/UserSearch";
 import PaymentToSearch from "@/app/_components/searches/PaymentToSearch";
 
 import {
@@ -464,11 +463,11 @@ export default function PaymentForm({ id }: { id?: string }) {
 
               <div>
                 <Label>Payment To</Label>
-                <UserSearch
+                <PaymentToSearch
                   orgId={orgId}
                   value={form.paymentTo}
-                  onSelect={(user) =>
-                    setForm({ ...form, paymentTo: user.employeeName })
+                  onSelect={(item) =>
+                    setForm({ ...form, paymentTo: item.name })
                   }
                 />
               </div>

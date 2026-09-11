@@ -82,9 +82,11 @@ export default function WorkOrderSearch({
         <Button
           variant="outline"
           role="combobox"
-          className="w-full justify-between"
+          className="h-auto min-h-9 w-full min-w-0 max-w-full shrink justify-between whitespace-normal py-2 text-left"
         >
-          {value || placeholder}
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            {value || placeholder}
+          </span>
           <ChevronsUpDown className="h-4 w-4 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -122,9 +124,9 @@ export default function WorkOrderSearch({
                     )}
                   />
 
-                  <div className="flex flex-col">
-                    <span className="font-medium">{wo.woNo}</span>
-                    <span className="text-xs text-muted-foreground">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="font-medium [overflow-wrap:anywhere]">{wo.woNo}</span>
+                    <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                       {[wo.woTitle, wo.tenderNo].filter(Boolean).join(" • ")}
                     </span>
                   </div>

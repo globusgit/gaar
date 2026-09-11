@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/hover-card";
 
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
+import { RecordHoverPreview } from "@/app/_components/RecordHoverPreview";
 import { BadgeCheck, Check, Loader2, Pencil, X } from "lucide-react";
 
 interface PaymentRow {
@@ -29,6 +30,25 @@ interface PaymentRow {
   isAuthorized: boolean;
   requestedBy: string;
   pendingChequeTransactionId?: string | null;
+  paymentType?: string;
+  frType?: string;
+  woNo?: string;
+  woTitle?: string;
+  tenderNo?: string;
+  tenderDesc?: string;
+  paidAmount?: number;
+  balanceAmount?: number;
+  vertical?: string;
+  subVertical?: string;
+  approvedBy?: string;
+  approvedDate?: string;
+  authorizedBy?: string;
+  authorizationDate?: string;
+  requestedDate?: string;
+  paidDate?: string;
+  state?: string;
+  paymentPriority?: string;
+  bankFees?: Array<{ amount?: number; transactionDate?: string; notes?: string }>;
 }
 
 export default function PaymentList() {
@@ -147,6 +167,54 @@ export default function PaymentList() {
       key: "requestNo",
       label: "Request No",
       sortable: true,
+      render: (value, row) => (
+        <HoverCard openDelay={200}>
+          <HoverCardTrigger asChild>
+            <span className="cursor-pointer">{String(value || "-")}</span>
+          </HoverCardTrigger>
+          <HoverCardContent side="right" align="start" className="w-[calc(100vw-2rem)] max-w-[500px] rounded-xl border bg-white shadow-2xl">
+            <RecordHoverPreview
+              title={row.requestNo}
+              subtitle={row.paymentTo || "-"}
+              description={row.description || "-"}
+              fields={[
+                { label: "Payment Type", value: row.paymentType || "-" },
+                { label: "FR Type", value: row.frType || "-" },
+                { label: "Request Amount", value: `₹ ${Number(row.requestAmount || 0).toLocaleString("en-IN")}` },
+                { label: "Paid Amount", value: `₹ ${Number(row.paidAmount || 0).toLocaleString("en-IN")}` },
+                { label: "Balance Amount", value: `₹ ${Number(row.balanceAmount || 0).toLocaleString("en-IN")}` },
+                { label: "Status", value: row.status || "-" },
+                { label: "Priority", value: row.paymentPriority || row.priority || "-" },
+                { label: "Requested By", value: row.requestedBy || "-" },
+                { label: "Requested Date", value: row.requestedDate ? new Date(row.requestedDate).toLocaleDateString("en-IN") : "-" },
+                { label: "Due Date", value: row.dueDate ? new Date(row.dueDate).toLocaleDateString("en-IN") : "-" },
+                { label: "Approved", value: row.isApproved ? "Yes" : "No" },
+                { label: "Approved By", value: row.approvedBy || "-" },
+                { label: "Approved Date", value: row.approvedDate ? new Date(row.approvedDate).toLocaleDateString("en-IN") : "-" },
+                { label: "Authorized", value: row.isAuthorized ? "Yes" : "No" },
+                { label: "Authorized By", value: row.authorizedBy || "-" },
+                { label: "Authorization Date", value: row.authorizationDate ? new Date(row.authorizationDate).toLocaleDateString("en-IN") : "-" },
+                { label: "Paid Date", value: row.paidDate ? new Date(row.paidDate).toLocaleDateString("en-IN") : "-" },
+                { label: "Invoice No.", value: row.invoiceNo || "-" },
+                { label: "Invoice Date", value: row.invoiceDate ? new Date(row.invoiceDate).toLocaleDateString("en-IN") : "-" },
+                { label: "Vertical", value: row.vertical || "-" },
+                { label: "Sub Vertical", value: row.subVertical || "-" },
+                { label: "State", value: row.state || "-" },
+                { label: "WO No.", value: row.woNo || "-" },
+                { label: "WO Title", value: row.woTitle || "-" },
+                { label: "Tender No.", value: row.tenderNo || "-" },
+                { label: "Tender Description", value: row.tenderDesc || "-" },
+                {
+                  label: "Bank Fees",
+                  value: row.bankFees?.length
+                    ? `${row.bankFees.length} entr${row.bankFees.length === 1 ? "y" : "ies"} · ₹ ${row.bankFees.reduce((total, fee) => total + Number(fee.amount || 0), 0).toLocaleString("en-IN")}`
+                    : "-",
+                },
+              ]}
+            />
+          </HoverCardContent>
+        </HoverCard>
+      ),
     },
     {
       key: "description",

@@ -436,20 +436,35 @@ export default function DashboardPage() {
 
       if (!url) return;
 
-      const res = await fetch(url, { cache: "no-store" });
-      const data = await res.json();
+      const fetchPage = async (page: number) => {
+        const separator = url.includes("?") ? "&" : "?";
+        const res = await fetch(`${url}${separator}page=${page}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error(`Failed to fetch page ${page}`);
+        return res.json();
+      };
 
-      let items: ListItemData[] = [];
-      if (Array.isArray(data)) {
-        items = data;
-      } else if (data?.data && Array.isArray(data.data)) {
-        items = data.data;
+      const firstPage = await fetchPage(1);
+      const getItems = (response: any): ListItemData[] => {
+        if (Array.isArray(response)) return response;
+        return Array.isArray(response?.data) ? response.data : [];
+      };
+
+      let items = getItems(firstPage);
+      const totalPages = Math.max(1, Number(firstPage?.totalPages) || 1);
+
+      if (totalPages > 1) {
+        const remainingPages = await Promise.all(
+          Array.from({ length: totalPages - 1 }, (_, index) => fetchPage(index + 2)),
+        );
+        items = items.concat(...remainingPages.map(getItems));
       }
 
       // Apply filter function
       const filteredItems = moduleType === "Total" ? items : items.filter(filterFn);
 
-      setListData(filteredItems.slice(0, 50));
+      setListData(filteredItems);
       setSelectedModule(moduleName);
       setSelectedType(moduleType);
     } catch (err) {

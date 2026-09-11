@@ -23,14 +23,14 @@ export async function GET(req) {
         orgId: token.orgId,
         name: regex,
       })
-        .limit(10)
+        .sort({ name: 1 })
         .lean(),
 
       Client.find({
         orgId: token.orgId,
         client: regex,
       })
-        .limit(10)
+        .sort({ client: 1 })
         .lean(),
     ]);
 

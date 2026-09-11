@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/hover-card";
 
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
+import { RecordHoverPreview } from "@/app/_components/RecordHoverPreview";
 import { Pencil } from "lucide-react";
 import { formatDate } from "@/lib/dateUtil";
 
@@ -37,6 +38,24 @@ type FundRequestRow = {
   requestedBy: string;
   isApproved: boolean;
   isAuthorized: boolean;
+  frType?: string;
+  paymentType?: string;
+  woNo?: string;
+  woTitle?: string;
+  vertical?: string;
+  subVertical?: string;
+  approvedBy?: string;
+  approvalDate?: string;
+  authorizedBy?: string;
+  authorizationDate?: string;
+  rejectedBy?: string;
+  paymentPriority?: string;
+  dueDate?: string;
+  state?: string;
+  tenderNo?: string;
+  tenderDesc?: string;
+  woDepartment?: string;
+  bgMaturityDate?: string;
 };
 
 export default function FundRequestList() {
@@ -52,7 +71,22 @@ export default function FundRequestList() {
   const [sortField, setSortField] = useState("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [previewRows, setPreviewRows] = useState<Record<string, FundRequestRow>>({});
   const orgId = session?.user?.orgId;
+
+  const loadPreviewRow = async (row: FundRequestRow) => {
+    if (previewRows[row._id]) return;
+
+    try {
+      const res = await fetch(`/api/fund-request/${row._id}`);
+      if (!res.ok) return;
+
+      const detail = (await res.json()) as FundRequestRow;
+      setPreviewRows((current) => ({ ...current, [row._id]: detail }));
+    } catch (error) {
+      console.error("Failed to load fund request preview", error);
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -125,6 +159,57 @@ export default function FundRequestList() {
       key: "frNo",
       label: "FR No",
       sortable: true,
+      render: (value, row) => {
+        const previewRow = previewRows[row._id] || row;
+
+        return (
+          <HoverCard
+            openDelay={200}
+            onOpenChange={(open) => {
+              if (open) void loadPreviewRow(row);
+            }}
+          >
+            <HoverCardTrigger asChild>
+              <span className="cursor-pointer">{String(value || "-")}</span>
+            </HoverCardTrigger>
+            <HoverCardContent side="right" align="start" className="w-[calc(100vw-2rem)] max-w-[500px] rounded-xl border bg-white shadow-2xl">
+            <RecordHoverPreview
+              title={previewRow.frNo}
+              subtitle={previewRow.paymentTo || "-"}
+              description={previewRow.description || "-"}
+              fields={[
+                { label: "FR Type", value: previewRow.frType || "-" },
+                { label: "Payment Type", value: previewRow.paymentType || "-" },
+                { label: "Amount", value: `₹ ${Number(previewRow.amount || 0).toLocaleString("en-IN")}` },
+                { label: "Status", value: previewRow.status || "-" },
+                { label: "Priority", value: previewRow.paymentPriority || "-" },
+                { label: "Requested By", value: previewRow.requestedBy || "-" },
+                { label: "Requested Date", value: previewRow.requestedDate ? formatDate(previewRow.requestedDate) : "-" },
+                { label: "Due Date", value: previewRow.dueDate ? formatDate(previewRow.dueDate) : "-" },
+                { label: "Approved", value: previewRow.isApproved ? "Yes" : "No" },
+                { label: "Approved By", value: previewRow.approvedBy || "-" },
+                { label: "Approval Date", value: previewRow.approvalDate ? formatDate(previewRow.approvalDate) : "-" },
+                { label: "Authorized", value: previewRow.isAuthorized ? "Yes" : "No" },
+                { label: "Authorized By", value: previewRow.authorizedBy || "-" },
+                { label: "Authorization Date", value: previewRow.authorizationDate ? formatDate(previewRow.authorizationDate) : "-" },
+                { label: "Rejected By", value: previewRow.rejectedBy || "-" },
+                { label: "Invoice No.", value: previewRow.invoiceNo || "-" },
+                { label: "Invoice Date", value: previewRow.invoiceDate ? formatDate(previewRow.invoiceDate) : "-" },
+                { label: "Vertical", value: previewRow.vertical || "-" },
+                { label: "Sub Vertical", value: previewRow.subVertical || "-" },
+                { label: "State", value: previewRow.state || "-" },
+                { label: "WO No.", value: previewRow.woNo || "-" },
+                { label: "WO Title", value: previewRow.woTitle || "-" },
+                { label: "WO Department", value: previewRow.woDepartment || "-" },
+                { label: "Tender No.", value: previewRow.tenderNo || "-" },
+                { label: "Tender Description", value: previewRow.tenderDesc || "-" },
+                { label: "BG Maturity Date", value: previewRow.bgMaturityDate ? formatDate(previewRow.bgMaturityDate) : "-" },
+              ]}
+            />
+            </HoverCardContent>
+          </HoverCard>
+        );
+      },
     },
     {
       key: "invoiceNo",
