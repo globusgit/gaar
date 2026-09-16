@@ -861,9 +861,22 @@ export default function EditFR() {
                 <div>
                   <Label className="font-bold">GST Amount</Label>
 
+                                   <AmountToWords
+                    amount={String((form.baseAmount as string) || "")}
+                    onChange={(val) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        baseAmount: val,
+                      }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <Label className="font-bold">GST Amount</Label>
+
                   <AmountToWords
                     amount={String((form.gstAmount as string) || "")}
-                    readOnly={isPageReadOnly}
                     onChange={(val) =>
                       setForm((prev) => ({
                         ...prev,
@@ -889,7 +902,6 @@ export default function EditFR() {
                       min={0}
                       step="0.01"
                       placeholder="Enter amount manually"
-                      disabled={isPageReadOnly}
                       value={(form[field] as string) ?? ""}
                       onChange={(e) => setForm((prev) => ({
                         ...prev,
@@ -898,7 +910,6 @@ export default function EditFR() {
                     />
                   </div>
                 ))}
-
                 <div className="md:col-span-2 rounded-xl border bg-cyan-50 p-4 text-sm space-y-2">
                   <p>Deduction fields are for entry only and do not reduce the request amount.</p>
                   <p className="font-semibold">Request Amount: {enteredAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>

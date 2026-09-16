@@ -789,8 +789,7 @@ export default function PaymentForm({ id }: { id?: string }) {
                     <div>
                       <Label className="font-bold">Base Amount</Label>
 
-                      <AmountToWords
-                        readOnly={isFRLocked || isPaymentLocked}
+                                            <AmountToWords
                         amount={String(form.baseAmount || "")}
                         onChange={(val) =>
                           setForm((prev: any) => ({
@@ -805,7 +804,6 @@ export default function PaymentForm({ id }: { id?: string }) {
                       <Label className="font-bold">GST Amount</Label>
 
                       <AmountToWords
-                        readOnly={isFRLocked || isPaymentLocked}
                         amount={String(form.gstAmount || "")}
                         onChange={(val) =>
                           setForm((prev: any) => ({
@@ -830,7 +828,6 @@ export default function PaymentForm({ id }: { id?: string }) {
                           min={0}
                           step="0.01"
                           placeholder="Enter amount manually"
-                          disabled={isFRLocked || isPaymentLocked}
                           value={form[field] ?? ""}
                           onChange={(e) => setForm((prev: any) => ({
                             ...prev,
