@@ -16,7 +16,12 @@ import {
 import PageHeader from "@/app/_components/PageHeader";
 import { useSession } from "next-auth/react";
 import Notes from "@/app/_components/Notes";
-import { CheckCircle2, ShieldCheck, ImageIcon, FileText, Upload, Loader2, ExternalLink, Download, Trash2, Maximize2, Minimize2 } from "lucide-react";
+import { CheckCircle2, ShieldCheck, ImageIcon, FileText, Upload, Loader2, ExternalLink, Download, Trash2, Maximize2, Minimize2, Percent } from "lucide-react";
+import UserSearch from "@/app/_components/searches/UserSearch";
+import AmountToWords from "@/app/_components/AmountToWords";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { validMoney, money } from "@/lib/receivableCalculation";
 import PaymentToSearch from "@/app/_components/searches/PaymentToSearch";
 import WorkOrderSearch from "@/app/_components/searches/WorkOrderSearch";
 import {
@@ -247,6 +252,13 @@ export default function EditFR() {
   };
 
   const handleSave = async () => {
+       for (const field of ["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"] as const) {
+      const value = form[field];
+      if (value !== undefined && value !== null && value !== "" && !validMoney(value as string)) {
+        alert("Enter non-negative amounts with at most two decimal places");
+        return;
+      }
+    }
     try {
       const res = await fetch(`/api/fund-request/${params.id}`, {
         method: "PUT",
@@ -410,6 +422,12 @@ export default function EditFR() {
       alert(err.message || "Delete failed");
     }
   };
+    // ---------------- GST & TDS DEDUCTIONS (reference-only breakdown) ----------------
+  const enteredAmount = Number(form.amount || 0);
+  const usesBreakdown = (["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"] as const)
+    .some((field) => form[field] !== undefined && form[field] !== null && form[field] !== "");
+  const referenceTotal = money(Number((form.baseAmount as string) || 0) + Number((form.gstAmount as string) || 0));
+  const referenceMatches = money(referenceTotal) === money(enteredAmount);
 
   return (
     <div className="space-y-4 p-3 sm:p-4 lg:p-6">
@@ -810,6 +828,95 @@ export default function EditFR() {
               </div>
             </div>
           </div>
+                    {/* GST & TDS DEDUCTIONS */}
+          <Card className="overflow-hidden border-0 shadow-lg rounded-2xl">
+            <CardHeader className="py-3 px-5 border-b bg-white">
+              <CardTitle className="flex items-center gap-2">
+                <div className="h-6 w-1.5 rounded-full bg-amber-500" />
+                <Percent className="h-5 w-5" />
+                <span className="text-sm font-bold text-slate-800 tracking-wide uppercase">
+                  GST & TDS Deductions
+                </span>
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="p-6 bg-slate-50">
+              <p className="text-sm text-slate-600 mb-4">Base + GST is compared with the entered Request Amount. GST, TDS, Penalty and Other deductions are saved for information only and do not change the Request Amount.</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <Label className="font-bold">Base Amount</Label>
+
+                  <AmountToWords
+                    amount={String((form.baseAmount as string) || "")}
+                    readOnly={isPageReadOnly}
+                    onChange={(val) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        baseAmount: val,
+                      }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <Label className="font-bold">GST Amount</Label>
+
+                  <AmountToWords
+                    amount={String((form.gstAmount as string) || "")}
+                    readOnly={isPageReadOnly}
+                    onChange={(val) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        gstAmount: val,
+                      }))
+                    }
+                  />
+                </div>
+
+                {(
+                  [
+                    ["gstDeduction", "GST Deduction"],
+                    ["tdsDeduction", "TDS Deduction"],
+                    ["penaltyDeduction", "Penalty Deduction"],
+                    ["otherDeduction", "Other Deduction"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <div key={field}>
+                    <Label htmlFor={field} className="font-bold">{label}</Label>
+                    <Input
+                      id={field}
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="Enter amount manually"
+                      disabled={isPageReadOnly}
+                      value={(form[field] as string) ?? ""}
+                      onChange={(e) => setForm((prev) => ({
+                        ...prev,
+                        [field]: e.target.value,
+                      }))}
+                    />
+                  </div>
+                ))}
+
+                <div className="md:col-span-2 rounded-xl border bg-cyan-50 p-4 text-sm space-y-2">
+                  <p>Deduction fields are for entry only and do not reduce the request amount.</p>
+                  <p className="font-semibold">Request Amount: {enteredAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                </div>
+
+                {usesBreakdown && (
+                  <div className="md:col-span-2 rounded-xl border bg-white p-4 text-sm space-y-2">
+                    <p className="font-semibold">Reference comparison only</p>
+                    <p>Base + GST: {referenceTotal.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                    <p>Entered Request Amount: {enteredAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                    <p className={referenceMatches ? "text-emerald-700" : "text-amber-700"}>
+                      {referenceMatches ? "Amounts match." : "Amounts do not match. This is informational and does not block saving."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
 
           {/* DOCUMENTS */}
           <div className="border rounded-lg p-4 bg-white">

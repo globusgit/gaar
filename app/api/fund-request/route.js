@@ -11,6 +11,7 @@ import { requireAuth, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
 
 const SAFE_FR_CREATE_FIELDS = [
   "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","invoiceNo","invoiceDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
+  "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
 ];
 
 const FR_SEARCH_FIELDS = {

@@ -9,6 +9,7 @@ import ReceivableInfo from "@/models/ReceivableInfo";
 
 const SAFE_PAYMENT_UPDATE_FIELDS = [
   "description","paymentPriority","vertical","state","requestedBy","dueDate","invoiceNo","invoiceDate","paymentType","frType","woNo","woTitle","tenderNo","tenderDesc","paymentTo","requestNo","isApproved","approvedBy","approvedDate","isAuthorized","authorizedBy","authorizationDate","requestAmount","paidAmount","balanceAmount",
+  "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
 ];
 
 export async function GET(req, { params }) {

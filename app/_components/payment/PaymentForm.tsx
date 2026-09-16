@@ -7,9 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import AmountToWords from "../AmountToWords";
 import Notes from "@/app/_components/Notes";
+import { validMoney, money } from "@/lib/receivableCalculation";
 
+import UserSearch from "@/app/_components/searches/UserSearch";
 import PaymentToSearch from "@/app/_components/searches/PaymentToSearch";
 
 import {
@@ -47,6 +50,7 @@ import {
   ExternalLink,
   Clock,
   BadgeCheck,
+  Percent,
 } from "lucide-react";
 
 export default function PaymentForm({ id }: { id?: string }) {
@@ -202,7 +206,15 @@ export default function PaymentForm({ id }: { id?: string }) {
     fetchTransactions();
   }, [id]);
 
-  const handleSubmit = async () => {
+    const handleSubmit = async () => {
+    for (const field of ["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"]) {
+      const value = form[field];
+      if (value !== undefined && value !== null && value !== "" && !validMoney(value)) {
+        alert("Enter non-negative amounts with at most two decimal places");
+        return;
+      }
+    }
+
     const method = id ? "PUT" : "POST";
     const url = id ? `/api/payment/${id}` : `/api/payment`;
 
@@ -396,6 +408,13 @@ export default function PaymentForm({ id }: { id?: string }) {
       </div>
     </div>
   );
+
+  // ---------------- GST & TDS DEDUCTIONS (reference-only breakdown) ----------------
+  const enteredAmount = Number(form.requestAmount || 0);
+  const usesBreakdown = ["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"]
+    .some((field) => form[field] !== undefined && form[field] !== null && form[field] !== "");
+  const referenceTotal = money(Number(form.baseAmount || 0) + Number(form.gstAmount || 0));
+  const referenceMatches = money(referenceTotal) === money(enteredAmount);
 
   return (
     <div className="space-y-4 p-3 sm:p-4 lg:p-6">
@@ -751,6 +770,97 @@ export default function PaymentForm({ id }: { id?: string }) {
                 )}
               </div>
             </div>
+                        {/* GST & TDS DEDUCTIONS (edit only) */}
+            {id && (
+              <Card className="overflow-hidden border-0 shadow-lg rounded-2xl">
+                <CardHeader className="py-3 px-5 border-b bg-white">
+                  <CardTitle className="flex items-center gap-2">
+                    <div className="h-6 w-1.5 rounded-full bg-amber-500" />
+                    <Percent className="h-5 w-5" />
+                    <span className="text-sm font-bold text-slate-800 tracking-wide uppercase">
+                      GST & TDS Deductions
+                    </span>
+                  </CardTitle>
+                </CardHeader>
+
+                <CardContent className="p-6 bg-slate-50">
+                  <p className="text-sm text-slate-600 mb-4">Base + GST is compared with the entered Request Amount. GST, TDS, Penalty and Other deductions are saved for information only and do not change the Request Amount.</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <Label className="font-bold">Base Amount</Label>
+
+                      <AmountToWords
+                        readOnly={isFRLocked || isPaymentLocked}
+                        amount={String(form.baseAmount || "")}
+                        onChange={(val) =>
+                          setForm((prev: any) => ({
+                            ...prev,
+                            baseAmount: val,
+                          }))
+                        }
+                      />
+                    </div>
+
+                    <div>
+                      <Label className="font-bold">GST Amount</Label>
+
+                      <AmountToWords
+                        readOnly={isFRLocked || isPaymentLocked}
+                        amount={String(form.gstAmount || "")}
+                        onChange={(val) =>
+                          setForm((prev: any) => ({
+                            ...prev,
+                            gstAmount: val,
+                          }))
+                        }
+                      />
+                    </div>
+
+                    {[
+                      ["gstDeduction", "GST Deduction"],
+                      ["tdsDeduction", "TDS Deduction"],
+                      ["penaltyDeduction", "Penalty Deduction"],
+                      ["otherDeduction", "Other Deduction"],
+                    ].map(([field, label]) => (
+                      <div key={field}>
+                        <Label htmlFor={field} className="font-bold">{label}</Label>
+                        <Input
+                          id={field}
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          placeholder="Enter amount manually"
+                          disabled={isFRLocked || isPaymentLocked}
+                          value={form[field] ?? ""}
+                          onChange={(e) => setForm((prev: any) => ({
+                            ...prev,
+                            [field]: e.target.value,
+                          }))}
+                        />
+                      </div>
+                    ))}
+
+                    <div className="md:col-span-2 rounded-xl border bg-cyan-50 p-4 text-sm space-y-2">
+                      <p>Deduction fields are for entry only and do not reduce the request or balance amount.</p>
+                      <p className="font-semibold">Request Amount: {enteredAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                    </div>
+
+                    {usesBreakdown && (
+                      <div className="md:col-span-2 rounded-xl border bg-white p-4 text-sm space-y-2">
+                        <p className="font-semibold">Reference comparison only</p>
+                        <p>Base + GST: {referenceTotal.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                        <p>Entered Request Amount: {enteredAmount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+                        <p className={referenceMatches ? "text-emerald-700" : "text-amber-700"}>
+                          {referenceMatches ? "Amounts match." : "Amounts do not match. This is informational and does not block saving."}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* TRACKING */}
 
             {/* TRACKING */}
             <div className="border rounded-2xl p-6 shadow-sm space-y-6">

@@ -30,6 +30,12 @@ const PaymentInfoSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+        baseAmount: { type: Number, min: 0 },
+    gstAmount: { type: Number, min: 0 },
+    gstDeduction: { type: Number, min: 0 },
+    tdsDeduction: { type: Number, min: 0 },
+    penaltyDeduction: { type: Number, min: 0 },
+    otherDeduction: { type: Number, min: 0 },
     paidAmount: {
       type: Number,
       required: true,
