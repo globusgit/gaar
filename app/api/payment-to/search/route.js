@@ -14,24 +14,29 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
 
     const q = searchParams.get("q") || "";
+    const type = searchParams.get("type") || ""; // "Employee" | "Client" | "" (both, default)
 
     const escapedQ = sanitizeRegex(q);
     const regex = new RegExp(escapedQ, "i");
 
     const [employees, clients] = await Promise.all([
-      Employee.find({
-        orgId: token.orgId,
-        name: regex,
-      })
-        .sort({ name: 1 })
-        .lean(),
+      type === "Client"
+        ? Promise.resolve([])
+        : Employee.find({
+            orgId: token.orgId,
+            name: regex,
+          })
+            .sort({ name: 1 })
+            .lean(),
 
-      Client.find({
-        orgId: token.orgId,
-        client: regex,
-      })
-        .sort({ client: 1 })
-        .lean(),
+      type === "Employee"
+        ? Promise.resolve([])
+        : Client.find({
+            orgId: token.orgId,
+            client: regex,
+          })
+            .sort({ client: 1 })
+            .lean(),
     ]);
 
     const results = [

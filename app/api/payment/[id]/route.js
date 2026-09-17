@@ -9,7 +9,7 @@ import ReceivableInfo from "@/models/ReceivableInfo";
 import { buildPersonPhotoMap, attachPersonPhotos, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const SAFE_PAYMENT_UPDATE_FIELDS = [
-  "description","paymentPriority","vertical","state","requestedBy","dueDate","invoiceNo","invoiceDate","paymentType","frType","woNo","woTitle","tenderNo","tenderDesc","paymentTo","requestNo","isApproved","approvedBy","approvedDate","isAuthorized","authorizedBy","authorizationDate","requestAmount","paidAmount","balanceAmount",
+  "description","paymentPriority","vertical","state","requestedBy","dueDate","invoiceNo","invoiceDate","paymentType","frType","woNo","woTitle","tenderNo","tenderDesc","paymentTo","paymentToType","requestNo","isApproved","approvedBy","approvedDate","isAuthorized","authorizedBy","authorizationDate","requestAmount","paidAmount","balanceAmount",
   "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
 ];
 

@@ -45,6 +45,11 @@ const FundRequestSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    paymentToType: {
+      type: String,
+      enum: ["Employee", "Client"],
+      required: false,
+    },
     requestedBy: {
       type: String,
       required: true,
@@ -132,3 +137,4 @@ FundRequestSchema.index({ orgId: 1, createdAt: -1 });
 
 export default mongoose.models.FundRequest ||
   mongoose.model("FundRequest", FundRequestSchema);
+  

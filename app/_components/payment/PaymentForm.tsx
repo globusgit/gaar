@@ -479,7 +479,27 @@ export default function PaymentForm({ id }: { id?: string }) {
             </div>
 
             <div>
-              
+              {id && (
+                <div className="mb-4">
+                  <Label>Payment To Type</Label>
+                  <select
+                    className="border p-2 w-full rounded-md mt-2"
+                    value={form.paymentToType || ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        paymentToType: e.target.value,
+                        paymentTo: "",
+                        paymentToPhoto: null,
+                      })
+                    }
+                  >
+                    <option value="">Select</option>
+                    <option value="Employee">Employee</option>
+                    <option value="Client">Client</option>
+                  </select>
+                </div>
+              )}
 
               <div>
                 <Label>Payment To</Label>
@@ -487,8 +507,11 @@ export default function PaymentForm({ id }: { id?: string }) {
                   orgId={orgId}
                   value={form.paymentTo}
                   valuePhoto={form.paymentToPhoto}
+                  restrictType={id ? (form.paymentToType || "") : ""}
+                  disabled={!!id && !form.paymentToType}
+                  placeholder={!id || form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}
                   onSelect={(item) =>
-                    setForm({ ...form, paymentTo: item.name, paymentToPhoto: item.photo || null })
+                    setForm({ ...form, paymentTo: item.name, paymentToType: item.type, paymentToPhoto: item.photo || null })
                   }
                 />
               </div>

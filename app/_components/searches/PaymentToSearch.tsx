@@ -37,9 +37,21 @@ interface Props {
   valuePhoto?: string | null;
   onSelect: (payTo: PaymentTo) => void;
   placeholder?: string;
+  /** Restrict results to only Employees or only Clients. Leave unset to search both (previous behavior). */
+  restrictType?: "Employee" | "Client" | "";
+  /** Disable the search (e.g. until the person picks a Payment To Type). */
+  disabled?: boolean;
 }
 
-export default function PaymentToSearch({ orgId, value, valuePhoto, onSelect, placeholder = "Search Payment To..." }: Props) {
+export default function PaymentToSearch({
+  orgId,
+  value,
+  valuePhoto,
+  onSelect,
+  placeholder = "Search Payment To...",
+  restrictType = "",
+  disabled = false,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<PaymentTo[]>([]);
@@ -51,8 +63,9 @@ export default function PaymentToSearch({ orgId, value, valuePhoto, onSelect, pl
     const delay = setTimeout(async () => {
       try {
         setLoading(true);
+        const typeParam = restrictType ? `&type=${encodeURIComponent(restrictType)}` : "";
         const res = await fetch(
-          `/api/payment-to/search?q=${encodeURIComponent(search)}&orgId=${orgId}`,
+          `/api/payment-to/search?q=${encodeURIComponent(search)}&orgId=${orgId}${typeParam}`,
         );
 
         const data = await res.json();
@@ -71,14 +84,19 @@ export default function PaymentToSearch({ orgId, value, valuePhoto, onSelect, pl
     }, 300);
 
     return () => clearTimeout(delay);
-  }, [search, open, orgId]);
+  }, [search, open, orgId, restrictType]);
+
+  const visibleResults = restrictType
+    ? results.filter((item) => item.type === restrictType)
+    : results;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open && !disabled} onOpenChange={(next) => setOpen(disabled ? false : next)}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
           role="combobox"
+          disabled={disabled}
           className="h-auto min-h-9 w-full min-w-0 max-w-full shrink justify-between gap-2 whitespace-normal py-2 text-left"
         >
           <span className="flex min-w-0 flex-1 items-center gap-2 [overflow-wrap:anywhere]">
@@ -107,7 +125,7 @@ export default function PaymentToSearch({ orgId, value, valuePhoto, onSelect, pl
             <CommandEmpty>No results found</CommandEmpty>
 
             <CommandGroup>
-              {results.map((item) => (
+              {visibleResults.map((item) => (
                 <CommandItem
                   key={item._id}
                   value={item.name}

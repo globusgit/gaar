@@ -804,15 +804,41 @@ export default function EditFR() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
+                <label className="text-sm font-medium">Payment To Type</label>
+
+                <select
+                  className="border p-2 w-full rounded-md"
+                  disabled={isPageReadOnly}
+                  value={(form.paymentToType as string) || ""}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      paymentToType: e.target.value,
+                      paymentTo: "",
+                      paymentToPhoto: null,
+                    })
+                  }
+                >
+                  <option value="">Select</option>
+                  <option value="Employee">Employee</option>
+                  <option value="Client">Client</option>
+                </select>
+              </div>
+
+              <div>
                 <label className="text-sm font-medium">Payment To</label>
                 <PaymentToSearch
                   orgId={session?.user?.orgId || ""}
                   value={form.paymentTo as string}
                   valuePhoto={form.paymentToPhoto as string}
+                  restrictType={(form.paymentToType as "Employee" | "Client" | "") || ""}
+                  disabled={!form.paymentToType}
+                  placeholder={form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}
                   onSelect={(item) => {
                     setForm({
                       ...form,
                       paymentTo: item.name,
+                      paymentToType: item.type,
                       paymentToPhoto: item.photo || null,
                     });
                   }}

@@ -55,6 +55,11 @@ const PaymentInfoSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    paymentToType: {
+      type: String,
+      enum: ["Employee", "Client"],
+      required: false,
+    },
     requestedBy: {
       type: String,
       required: true,

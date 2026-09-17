@@ -655,12 +655,35 @@ export default function CreateFR() {
           placeholder="Select"
         />
 
+        {/* PAYMENT TO TYPE */}
+        <FormSelect
+          label="Payment To Type"
+          value={form.paymentToType}
+          onValueChange={(value) =>
+            setForm({
+              ...form,
+              paymentToType: value,
+              paymentTo: "",
+              paymentToId: "",
+              paymentToPhoto: null,
+            })
+          }
+          options={[
+            { value: "Employee", label: "Employee" },
+            { value: "Client", label: "Client" },
+          ]}
+          placeholder="Select"
+        />
+
         {/* PAYMENT TO */}
         <FormField label="Payment To">
           <PaymentToSearch
             orgId={orgId}
             value={form.paymentTo}
             valuePhoto={form.paymentToPhoto}
+            restrictType={form.paymentToType as "Employee" | "Client" | ""}
+            disabled={!form.paymentToType}
+            placeholder={form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}
             onSelect={(item) => {
               setForm({
                 ...form,
