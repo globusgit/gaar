@@ -3,6 +3,7 @@ import connectDB from "@/lib/mongoose";
 import FundRequest from "@/models/FundRequest";
 import Employee from "@/models/Employee";
 import { requireAuth } from "@/lib/apiGuard";
+import { buildPersonPhotoMap, attachPersonPhotosToList, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
 
 export async function GET(req, res) {
   try {
@@ -49,9 +50,13 @@ export async function GET(req, res) {
       FundRequest.find(filter).skip(skip).limit(limit),
       FundRequest.countDocuments(filter),
     ]);
+
+    const photoMap = await buildPersonPhotoMap(token.orgId);
+    const data = attachPersonPhotosToList(fundRequests, photoMap, FUND_REQUEST_PERSON_FIELDS);
+
     return NextResponse.json(
       {
-        data: fundRequests,
+        data,
         page,
         limit,
         total,

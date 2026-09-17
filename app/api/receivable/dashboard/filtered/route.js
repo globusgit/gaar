@@ -16,7 +16,7 @@ export async function GET(req, res) {
     const limit = parseInt(searchParams.get("limit")) || 20;
     const skip = (page - 1) * limit;
 
-    filter.status = { $in: ["Pending", "Partially Received"] };
+    filter.status = { $ne: "Received" };
     filter.balanceReceivableAmount = { $gt: 0 };
 
     const data = await ReceivableInfo.find(filter)

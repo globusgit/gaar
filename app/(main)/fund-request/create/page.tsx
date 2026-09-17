@@ -34,6 +34,7 @@ type FRForm = {
   paymentTo: string;
   paymentToId: string;
   paymentToType: string;
+  paymentToPhoto: string | null;
   paymentPriority: string;
   dueDate: string;
   invoiceNo: string;
@@ -45,6 +46,7 @@ type FRForm = {
   woTitle: string;
   requestedBy: string;
   requestedById: string | null;
+  requestedByPhoto: string | null;
   orgId: string;
    baseAmount: string;
   gstAmount: string;
@@ -83,6 +85,7 @@ export default function CreateFR() {
     paymentTo: "",
     paymentToId: "",
     paymentToType: "",
+    paymentToPhoto: null,
     paymentPriority: "",
     dueDate: "",
     invoiceNo: "",
@@ -94,6 +97,7 @@ export default function CreateFR() {
     woTitle: "",
     requestedBy: "",
     requestedById: null,
+    requestedByPhoto: null,
     orgId: "",
      baseAmount: "",
     gstAmount: "",
@@ -181,6 +185,7 @@ export default function CreateFR() {
         orgId,
         requestedBy: (employee as { data?: { name?: string } } | null)?.data?.name || employeeName,
         requestedById: (employee as { data?: { _id?: string } } | null)?.data?._id || null,
+        requestedByPhoto: (employee as { data?: { photo?: string } } | null)?.data?.photo || null,
       }));
     };
 
@@ -655,12 +660,14 @@ export default function CreateFR() {
           <PaymentToSearch
             orgId={orgId}
             value={form.paymentTo}
+            valuePhoto={form.paymentToPhoto}
             onSelect={(item) => {
               setForm({
                 ...form,
                 paymentTo: item.name,
                 paymentToId: item._id,
                 paymentToType: item.type,
+                paymentToPhoto: item.photo || null,
               });
             }}
           />

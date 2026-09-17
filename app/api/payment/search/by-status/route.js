@@ -3,6 +3,7 @@ import connectDB from "@/lib/mongoose";
 import PaymentInfo from "@/models/PaymentInfo";
 import Employee from "@/models/Employee";
 import { requireAuth, sanitizeSortField } from "@/lib/apiGuard";
+import { buildPersonPhotoMap, attachPersonPhotosToList, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
 
 export async function GET(req) {
   await connectDB();
@@ -44,12 +45,15 @@ export async function GET(req) {
     query.status = status;
   }
 
-  const data = await PaymentInfo.find(query)
+  const payments = await PaymentInfo.find(query)
     .sort({ [sortField]: sortOrder })
     .skip(skip)
     .limit(limit);
 
   const total = await PaymentInfo.countDocuments(query);
+
+  const photoMap = await buildPersonPhotoMap(token.orgId);
+  const data = attachPersonPhotosToList(payments, photoMap, FUND_REQUEST_PERSON_FIELDS);
 
   return NextResponse.json({ data, total });
 }

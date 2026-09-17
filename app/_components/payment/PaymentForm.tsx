@@ -14,6 +14,7 @@ import { validMoney, money } from "@/lib/receivableCalculation";
 
 import UserSearch from "@/app/_components/searches/UserSearch";
 import PaymentToSearch from "@/app/_components/searches/PaymentToSearch";
+import { PersonAvatar } from "@/app/_components/PersonAvatar";
 
 import {
   Table,
@@ -485,8 +486,9 @@ export default function PaymentForm({ id }: { id?: string }) {
                 <PaymentToSearch
                   orgId={orgId}
                   value={form.paymentTo}
+                  valuePhoto={form.paymentToPhoto}
                   onSelect={(item) =>
-                    setForm({ ...form, paymentTo: item.name })
+                    setForm({ ...form, paymentTo: item.name, paymentToPhoto: item.photo || null })
                   }
                 />
               </div>
@@ -873,11 +875,14 @@ export default function PaymentForm({ id }: { id?: string }) {
                 <div>
                   <div>
                 <Label>Requested By</Label>
-                <Input
-                  readOnly
-                  className="bg-gray-100 mt-2"
-                  value={form.requestedBy || ""}
-                />
+                <div className="mt-2 flex items-center gap-2">
+                  <PersonAvatar name={form.requestedBy} photo={form.requestedByPhoto} />
+                  <Input
+                    readOnly
+                    className="bg-gray-100"
+                    value={form.requestedBy || ""}
+                  />
+                </div>
               </div>
                 </div>
 
@@ -918,11 +923,14 @@ export default function PaymentForm({ id }: { id?: string }) {
 
                 <div>
                 <Label>Approved By</Label>
-                <Input
-                  readOnly
-                  className="bg-gray-100 mt-2"
-                  value={form.approvedBy || ""}
-                />
+                <div className="mt-2 flex items-center gap-2">
+                  <PersonAvatar name={form.approvedBy} photo={form.approvedByPhoto} />
+                  <Input
+                    readOnly
+                    className="bg-gray-100"
+                    value={form.approvedBy || ""}
+                  />
+                </div>
               </div>
 
                 <div>
@@ -950,11 +958,14 @@ export default function PaymentForm({ id }: { id?: string }) {
 
 <div>
                 <Label>Authorized By</Label>
-                <Input
-                  readOnly
-                  className="bg-gray-100 mt-2"
-                  value={form.authorizedBy || ""}
-                />
+                <div className="mt-2 flex items-center gap-2">
+                  <PersonAvatar name={form.authorizedBy} photo={form.authorizedByPhoto} />
+                  <Input
+                    readOnly
+                    className="bg-gray-100"
+                    value={form.authorizedBy || ""}
+                  />
+                </div>
               </div>
 
                 <div>

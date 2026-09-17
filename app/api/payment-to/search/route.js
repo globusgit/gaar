@@ -39,12 +39,14 @@ export async function GET(req) {
         _id: e._id,
         name: e.name,
         type: "Employee",
+        photo: e.photo || null,
       })),
 
       ...clients.map((c) => ({
         _id: c._id,
         name: c.client,
         type: "Client",
+        photo: null,
       })),
     ];
 

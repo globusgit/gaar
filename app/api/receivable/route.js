@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
+import { buildPersonPhotoMap, attachPersonPhotosToList, RECEIVABLE_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const RECEIVABLE_SEARCH_FIELDS = {
   stringFields: [
@@ -57,9 +58,13 @@ export async function GET(req) {
         .limit(limit),
       ReceivableInfo.countDocuments(query),
     ]);
+
+    const photoMap = await buildPersonPhotoMap(token.orgId);
+    const data = attachPersonPhotosToList(receivables, photoMap, RECEIVABLE_PERSON_FIELDS);
+
     return NextResponse.json(
       {
-        data: receivables,
+        data,
         page,
         limit,
         total,

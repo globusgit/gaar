@@ -379,8 +379,9 @@ const handleSubmit = async () => {
                 <UserSearch
                   orgId={orgId}
                   value={form.owner}
+                  valuePhoto={form.ownerPhoto}
                   onSelect={(user) =>
-                    setForm({ ...form, owner: user.employeeName })
+                    setForm({ ...form, owner: user.employeeName, ownerPhoto: user.photo || null })
                   }
                 />
               </div>

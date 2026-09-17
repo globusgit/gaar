@@ -8,6 +8,7 @@ import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { emailApproversForNewFundRequest } from "@/lib/email";
 import { requireAuth, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
+import { buildPersonPhotoMap, attachPersonPhotosToList, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const SAFE_FR_CREATE_FIELDS = [
   "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","invoiceNo","invoiceDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
@@ -83,8 +84,11 @@ export async function GET(req) {
       FundRequest.countDocuments(filter),
     ]);
 
+    const photoMap = await buildPersonPhotoMap(token.orgId);
+    const data = attachPersonPhotosToList(frs, photoMap, FUND_REQUEST_PERSON_FIELDS);
+
     return NextResponse.json({
-      data: frs,
+      data,
       page,
       limit,
       total,

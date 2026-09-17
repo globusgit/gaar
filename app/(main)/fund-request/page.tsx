@@ -22,6 +22,7 @@ import {
 
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import { RecordHoverPreview } from "@/app/_components/RecordHoverPreview";
+import { PersonName } from "@/app/_components/PersonAvatar";
 import { Pencil } from "lucide-react";
 import { formatDate } from "@/lib/dateUtil";
 
@@ -32,10 +33,12 @@ type FundRequestRow = {
   invoiceNo?: string;
   invoiceDate?: string;
   paymentTo?: string;
+  paymentToPhoto?: string | null;
   description: string;
   amount: number;
   status: string;
   requestedBy: string;
+  requestedByPhoto?: string | null;
   isApproved: boolean;
   isAuthorized: boolean;
   frType?: string;
@@ -45,8 +48,10 @@ type FundRequestRow = {
   vertical?: string;
   subVertical?: string;
   approvedBy?: string;
+  approvedByPhoto?: string | null;
   approvalDate?: string;
   authorizedBy?: string;
+  authorizedByPhoto?: string | null;
   authorizationDate?: string;
   rejectedBy?: string;
   paymentPriority?: string;
@@ -175,7 +180,7 @@ export default function FundRequestList() {
             <HoverCardContent side="right" align="start" className="w-[calc(100vw-2rem)] max-w-[500px] rounded-xl border bg-white shadow-2xl">
             <RecordHoverPreview
               title={previewRow.frNo}
-              subtitle={previewRow.paymentTo || "-"}
+              subtitle={<PersonName name={previewRow.paymentTo} photo={previewRow.paymentToPhoto} />}
               description={previewRow.description || "-"}
               fields={[
                 { label: "FR Type", value: previewRow.frType || "-" },
@@ -183,14 +188,14 @@ export default function FundRequestList() {
                 { label: "Amount", value: `₹ ${Number(previewRow.amount || 0).toLocaleString("en-IN")}` },
                 { label: "Status", value: previewRow.status || "-" },
                 { label: "Priority", value: previewRow.paymentPriority || "-" },
-                { label: "Requested By", value: previewRow.requestedBy || "-" },
+                { label: "Requested By", value: <PersonName name={previewRow.requestedBy} photo={previewRow.requestedByPhoto} /> },
                 { label: "Requested Date", value: previewRow.requestedDate ? formatDate(previewRow.requestedDate) : "-" },
                 { label: "Due Date", value: previewRow.dueDate ? formatDate(previewRow.dueDate) : "-" },
                 { label: "Approved", value: previewRow.isApproved ? "Yes" : "No" },
-                { label: "Approved By", value: previewRow.approvedBy || "-" },
+                { label: "Approved By", value: <PersonName name={previewRow.approvedBy} photo={previewRow.approvedByPhoto} /> },
                 { label: "Approval Date", value: previewRow.approvalDate ? formatDate(previewRow.approvalDate) : "-" },
                 { label: "Authorized", value: previewRow.isAuthorized ? "Yes" : "No" },
-                { label: "Authorized By", value: previewRow.authorizedBy || "-" },
+                { label: "Authorized By", value: <PersonName name={previewRow.authorizedBy} photo={previewRow.authorizedByPhoto} /> },
                 { label: "Authorization Date", value: previewRow.authorizationDate ? formatDate(previewRow.authorizationDate) : "-" },
                 { label: "Rejected By", value: previewRow.rejectedBy || "-" },
                 { label: "Invoice No.", value: previewRow.invoiceNo || "-" },
@@ -224,7 +229,7 @@ export default function FundRequestList() {
     {
       key: "paymentTo",
       label: "Department",
-      render: (value) => value || "-",
+      render: (value, row) => <PersonName name={value as string} photo={row.paymentToPhoto} />,
     },
     {
       key: "requestedDate",
@@ -260,6 +265,7 @@ export default function FundRequestList() {
     {
       key: "requestedBy",
       label: "Requested By",
+      render: (value, row) => <PersonName name={value as string} photo={row.requestedByPhoto} />,
     },
     {
       key: "isApproved",

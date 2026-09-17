@@ -5,6 +5,7 @@ import TransactionInfo from "@/models/TransactionInfo";
 import Employee from "@/models/Employee";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
+import { buildPersonPhotoMap, attachPersonPhotos, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const PAYMENT_SEARCH_FIELDS = {
   stringFields: [
@@ -95,15 +96,21 @@ export async function GET(req) {
     }
   }
 
+  const photoMap = await buildPersonPhotoMap(token.orgId);
+
   const data = payments.map((payment) => {
     const pendingChequeTransactionId =
       pendingChequeByPayment.get(payment._id.toString()) || null;
 
-    return {
-      ...payment,
-      status: pendingChequeTransactionId ? "Cheque Issued" : payment.status,
-      pendingChequeTransactionId,
-    };
+    return attachPersonPhotos(
+      {
+        ...payment,
+        status: pendingChequeTransactionId ? "Cheque Issued" : payment.status,
+        pendingChequeTransactionId,
+      },
+      photoMap,
+      FUND_REQUEST_PERSON_FIELDS,
+    );
   });
 
   return NextResponse.json({ data, total, totalPages: Math.ceil(total / limit), page, limit });

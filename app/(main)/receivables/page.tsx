@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { Pencil } from "lucide-react";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import { RecordHoverPreview } from "@/app/_components/RecordHoverPreview";
+import { PersonName } from "@/app/_components/PersonAvatar";
 import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { formatDate } from "@/lib/dateUtil";
@@ -36,6 +37,7 @@ interface ReceivableRow {
   woTitle?: string;
   subVertical?: string;
   owner?: string;
+  ownerPhoto?: string | null;
   receivedDate?: string;
   tenderNo?: string;
   tenderDesc?: string;
@@ -128,7 +130,7 @@ export default function ReceivablesPage() {
                 { label: "Penalty Deduction", value: `₹ ${Number(row.penaltyDeduction || 0).toLocaleString("en-IN")}` },
                 { label: "Other Deduction", value: `₹ ${Number(row.otherDeduction || 0).toLocaleString("en-IN")}` },
                 { label: "Status", value: row.status || "-" },
-                { label: "Owner", value: row.owner || "-" },
+                { label: "Owner", value: <PersonName name={row.owner} photo={row.ownerPhoto} /> },
                 { label: "Invoice No.", value: row.invoiceNo || "-" },
                 { label: "Invoice Date", value: row.invoiceDate ? formatDate(row.invoiceDate) : "-" },
                 { label: "Due Date", value: row.dueDate ? formatDate(row.dueDate) : "-" },

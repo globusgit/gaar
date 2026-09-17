@@ -23,6 +23,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { validMoney, money } from "@/lib/receivableCalculation";
 import PaymentToSearch from "@/app/_components/searches/PaymentToSearch";
+import { PersonAvatar } from "@/app/_components/PersonAvatar";
 import WorkOrderSearch from "@/app/_components/searches/WorkOrderSearch";
 import {
   Table,
@@ -649,7 +650,10 @@ export default function EditFR() {
               <div>
                 <label className="text-sm font-medium">Requested By</label>
 
-                <Input value={(form.requestedBy as string) || ""} disabled />
+                <div className="mt-2 flex items-center gap-2">
+                  <PersonAvatar name={form.requestedBy as string} photo={form.requestedByPhoto as string} />
+                  <Input value={(form.requestedBy as string) || ""} disabled />
+                </div>
               </div>
 
               <div>
@@ -708,7 +712,10 @@ export default function EditFR() {
               <div>
                 <label className="text-sm font-medium">Approved By</label>
 
-                <Input value={(form.approvedBy as string) || ""} disabled />
+                <div className="mt-2 flex items-center gap-2">
+                  <PersonAvatar name={form.approvedBy as string} photo={form.approvedByPhoto as string} />
+                  <Input value={(form.approvedBy as string) || ""} disabled />
+                </div>
               </div>
 
               <div>
@@ -761,7 +768,10 @@ export default function EditFR() {
               <div>
                 <label className="text-sm font-medium">Authorized By</label>
 
-                <Input value={(form.authorizedBy as string) || ""} disabled />
+                <div className="mt-2 flex items-center gap-2">
+                  <PersonAvatar name={form.authorizedBy as string} photo={form.authorizedByPhoto as string} />
+                  <Input value={(form.authorizedBy as string) || ""} disabled />
+                </div>
               </div>
 
               <div>
@@ -779,7 +789,10 @@ export default function EditFR() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="text-sm font-medium">Rejected By</label>
-                  <Input value={(form.rejectedBy as string) || ""} disabled />
+                  <div className="mt-2 flex items-center gap-2">
+                    <PersonAvatar name={form.rejectedBy as string} photo={form.rejectedByPhoto as string} />
+                    <Input value={(form.rejectedBy as string) || ""} disabled />
+                  </div>
                 </div>
               </div>
             )}
@@ -795,10 +808,12 @@ export default function EditFR() {
                 <PaymentToSearch
                   orgId={session?.user?.orgId || ""}
                   value={form.paymentTo as string}
+                  valuePhoto={form.paymentToPhoto as string}
                   onSelect={(item) => {
                     setForm({
                       ...form,
                       paymentTo: item.name,
+                      paymentToPhoto: item.photo || null,
                     });
                   }}
                 />
@@ -1375,7 +1390,7 @@ export default function EditFR() {
                             <TableCell>{p.requestNo || p._id}</TableCell>
                             <TableCell>{p.status}</TableCell>
                             <TableCell>₹ {Number(p.requestAmount || 0).toLocaleString("en-IN")}</TableCell>
-                            <TableCell>{p.paymentTo}</TableCell>
+                            <TableCell><PersonAvatar name={p.paymentTo} photo={p.paymentToPhoto} className="inline-block align-middle mr-2" />{p.paymentTo}</TableCell>
                             <TableCell>{p.requestedDate ? new Date(p.requestedDate).toLocaleDateString("en-IN") : "-"}</TableCell>
                           </TableRow>
                         ))}

@@ -9,6 +9,7 @@ import User from "@/models/User";
 import { requireAuth, hasModuleAccess } from "@/lib/apiGuard";
 import { logActivity } from "@/lib/activityLog";
 import { emailRequesterForFundRequestStatus } from "@/lib/email";
+import { buildPersonPhotoMap, attachPersonPhotos, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const SAFE_FR_UPDATE_FIELDS = [
   "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","invoiceNo","invoiceDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
@@ -76,14 +77,19 @@ export async function GET(req, { params }) {
       const historicalRejectedBy =
         rejectingUser?.employeeName || rejectionLog.username;
 
-      return NextResponse.json({
-        ...fr.toObject(),
-        rejectedBy: historicalRejectedBy,
-      });
+      const photoMap = await buildPersonPhotoMap(token.orgId);
+      return NextResponse.json(
+        attachPersonPhotos(
+          { ...fr.toObject(), rejectedBy: historicalRejectedBy },
+          photoMap,
+          FUND_REQUEST_PERSON_FIELDS,
+        ),
+      );
     }
   }
 
-  return NextResponse.json(fr);
+  const photoMap = await buildPersonPhotoMap(token.orgId);
+  return NextResponse.json(attachPersonPhotos(fr.toObject(), photoMap, FUND_REQUEST_PERSON_FIELDS));
 }
 
 export async function PUT(req, { params }) {

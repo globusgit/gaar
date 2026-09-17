@@ -13,6 +13,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
+import { RecordHoverPreview } from "@/app/_components/RecordHoverPreview";
 import { Pencil } from "lucide-react";
 import * as XLSX from "xlsx";
 
@@ -117,33 +118,25 @@ export default function ClientsPage() {
       width: "20%",
       sortable: true,
       render: (value, row) => (
-        <HoverCard>
+        <HoverCard openDelay={200}>
           <HoverCardTrigger asChild>
             <span className="cursor-pointer">{value || "—"}</span>
           </HoverCardTrigger>
-          <HoverCardContent align="start" className="w-96 p-4">
-            <div className="space-y-3">
-              <div>
-                <p className="font-semibold text-slate-900">{row.client || "—"}</p>
-                <p className="text-xs text-muted-foreground">{row.clientId || "—"}</p>
-              </div>
-              <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
-                <dt className="font-medium text-slate-600">Website</dt>
-                <dd className="break-words">{row.website || "—"}</dd>
-                <dt className="font-medium text-slate-600">Phone</dt>
-                <dd className="break-words">{row.phone || "—"}</dd>
-                <dt className="font-medium text-slate-600">Email</dt>
-                <dd className="break-words">{row.emailId || "—"}</dd>
-                <dt className="font-medium text-slate-600">GST Number</dt>
-                <dd className="break-words">{row.gstNo || "—"}</dd>
-                <dt className="font-medium text-slate-600">State</dt>
-                <dd className="break-words">{row.state || "—"}</dd>
-                <dt className="font-medium text-slate-600">Address</dt>
-                <dd className="break-words whitespace-pre-wrap">{row.address || "—"}</dd>
-                <dt className="font-medium text-slate-600">Account Details</dt>
-                <dd className="break-words whitespace-pre-wrap">{row.accountDetails || "—"}</dd>
-              </dl>
-            </div>
+          <HoverCardContent side="right" align="start" className="w-[calc(100vw-2rem)] max-w-[500px] rounded-xl border bg-white shadow-2xl">
+            <RecordHoverPreview
+              title={row.client || "Client"}
+              subtitle={row.clientId || "-"}
+              description={row.accountDetails}
+              descriptionLabel="Account Details"
+              fields={[
+                { label: "Website", value: row.website || "-" },
+                { label: "Phone", value: row.phone || "-" },
+                { label: "Email", value: row.emailId || "-" },
+                { label: "GST Number", value: row.gstNo || "-" },
+                { label: "State", value: row.state || "-" },
+                { label: "Address", value: row.address || "-" },
+              ]}
+            />
           </HoverCardContent>
         </HoverCard>
       ),
@@ -185,7 +178,16 @@ export default function ClientsPage() {
       label: "Account Details",
       width: "16%",
       render: (value) => (
-        <div className="min-w-48 whitespace-pre-wrap break-words">{value || ""}</div>
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild>
+            <span className="truncate max-w-[200px] block cursor-default">
+              {value || "-"}
+            </span>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+            {value || "-"}
+          </HoverCardContent>
+        </HoverCard>
       ),
     },
   ];

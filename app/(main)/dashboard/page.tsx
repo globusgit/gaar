@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import PageHeader from "@/app/_components/PageHeader";
 import { convertToWords } from "@/lib/convertToWords";
+import { PersonName } from "@/app/_components/PersonAvatar";
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -56,6 +57,8 @@ type FundRequestItem = {
   _id: string;
   frNo?: string;
   frNumber?: string;
+  requestedBy?: string;
+  requestedByPhoto?: string | null;
   requestedByName?: string;
   amount: number;
   status?: string;
@@ -927,9 +930,9 @@ export default function DashboardPage() {
                             {item.frNo}
                           </p>
 
-                          <p className="text-sm text-slate-500">
-                            {item.requestedByName}
-                          </p>
+                          <div className="text-sm text-slate-500">
+                            <PersonName name={item.requestedBy} photo={item.requestedByPhoto} size="xs" />
+                          </div>
                         </div>
 
                         <span className="font-semibold text-amber-600">
@@ -975,9 +978,9 @@ export default function DashboardPage() {
                         <div>
                           <p className="font-semibold text-slate-800">{item.frNo}</p>
 
-                          <p className="text-sm text-slate-500">
-                            {item.requestedByName}
-                          </p>
+                          <div className="text-sm text-slate-500">
+                            <PersonName name={item.requestedBy} photo={item.requestedByPhoto} size="xs" />
+                          </div>
                         </div>
 
                         <span className="font-semibold text-rose-600">

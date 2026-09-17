@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/activityLog";
 import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 import TransactionInfo from "@/models/TransactionInfo";
 import ReceivableInfo from "@/models/ReceivableInfo";
+import { buildPersonPhotoMap, attachPersonPhotos, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const SAFE_PAYMENT_UPDATE_FIELDS = [
   "description","paymentPriority","vertical","state","requestedBy","dueDate","invoiceNo","invoiceDate","paymentType","frType","woNo","woTitle","tenderNo","tenderDesc","paymentTo","requestNo","isApproved","approvedBy","approvedDate","isAuthorized","authorizedBy","authorizationDate","requestAmount","paidAmount","balanceAmount",
@@ -48,7 +49,8 @@ export async function GET(req, { params }) {
     }
   }
 
-  return NextResponse.json(data);
+  const photoMap = await buildPersonPhotoMap(token.orgId);
+  return NextResponse.json(attachPersonPhotos(data.toObject(), photoMap, FUND_REQUEST_PERSON_FIELDS));
 }
 
 export async function PUT(req, { params }) {

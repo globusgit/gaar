@@ -4,6 +4,7 @@ import ReceivableInfo from "@/models/ReceivableInfo";
 import { NextResponse } from "next/server";
 import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 import TransactionInfo from "@/models/TransactionInfo";
+import { buildPersonPhotoMap, attachPersonPhotos, RECEIVABLE_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const SAFE_RECEIVABLE_UPDATE_FIELDS = [
   "enteredReceivableAmount",
@@ -30,7 +31,8 @@ export async function GET(req, { params }) {
   const scope = await requireOrgScope(req, data.orgId, token.orgId);
   if (scope instanceof Response) return scope;
 
-  return NextResponse.json(data);
+  const photoMap = await buildPersonPhotoMap(token.orgId);
+  return NextResponse.json(attachPersonPhotos(data.toObject(), photoMap, RECEIVABLE_PERSON_FIELDS));
 }
 
 export async function PUT(req, { params }) {
