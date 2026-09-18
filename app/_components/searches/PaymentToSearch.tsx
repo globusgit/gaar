@@ -41,6 +41,13 @@ interface Props {
   restrictType?: "Employee" | "Client" | "";
   /** Disable the search (e.g. until the person picks a Payment To Type). */
   disabled?: boolean;
+  /**
+   * The type of the currently selected `value`, if known ("Employee" |
+   * "Client"). When it's "Client", the trigger button won't show a person
+   * avatar next to the name (Clients aren't people and don't have photos).
+   * Leave unset to keep showing the avatar (previous behavior).
+   */
+  valueType?: "Employee" | "Client" | "";
 }
 
 export default function PaymentToSearch({
@@ -51,6 +58,7 @@ export default function PaymentToSearch({
   placeholder = "Search Payment To...",
   restrictType = "",
   disabled = false,
+  valueType = "",
 }: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -100,7 +108,9 @@ export default function PaymentToSearch({
           className="h-auto min-h-9 w-full min-w-0 max-w-full shrink justify-between gap-2 whitespace-normal py-2 text-left"
         >
           <span className="flex min-w-0 flex-1 items-center gap-2 [overflow-wrap:anywhere]">
-            {value ? <PersonAvatar name={value} photo={valuePhoto} size="xs" /> : null}
+            {value && valueType !== "Client" ? (
+              <PersonAvatar name={value} photo={valuePhoto} size="xs" />
+            ) : null}
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {value || placeholder}
             </span>

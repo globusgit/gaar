@@ -831,6 +831,7 @@ export default function EditFR() {
                   orgId={session?.user?.orgId || ""}
                   value={form.paymentTo as string}
                   valuePhoto={form.paymentToPhoto as string}
+                  valueType={(form.paymentToType as "Employee" | "Client" | "") || ""}
                   restrictType={(form.paymentToType as "Employee" | "Client" | "") || ""}
                   disabled={!form.paymentToType}
                   placeholder={form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}
@@ -1416,7 +1417,7 @@ export default function EditFR() {
                             <TableCell>{p.requestNo || p._id}</TableCell>
                             <TableCell>{p.status}</TableCell>
                             <TableCell>₹ {Number(p.requestAmount || 0).toLocaleString("en-IN")}</TableCell>
-                            <TableCell><PersonAvatar name={p.paymentTo} photo={p.paymentToPhoto} className="inline-block align-middle mr-2" />{p.paymentTo}</TableCell>
+                            <TableCell>{p.paymentToIsPerson ? <PersonAvatar name={p.paymentTo} photo={p.paymentToPhoto} className="inline-block align-middle mr-2" /> : null}{p.paymentTo}</TableCell>
                             <TableCell>{p.requestedDate ? new Date(p.requestedDate).toLocaleDateString("en-IN") : "-"}</TableCell>
                           </TableRow>
                         ))}

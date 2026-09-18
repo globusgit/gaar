@@ -681,6 +681,7 @@ export default function CreateFR() {
             orgId={orgId}
             value={form.paymentTo}
             valuePhoto={form.paymentToPhoto}
+            valueType={form.paymentToType as "Employee" | "Client" | ""}
             restrictType={form.paymentToType as "Employee" | "Client" | ""}
             disabled={!form.paymentToType}
             placeholder={form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}

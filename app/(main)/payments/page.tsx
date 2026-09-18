@@ -27,6 +27,7 @@ interface PaymentRow {
   invoiceDate?: string;
   paymentTo?: string;
   paymentToPhoto?: string | null;
+  paymentToIsPerson?: boolean;
   status: string;
   isApproved: boolean;
   isAuthorized: boolean;
@@ -180,7 +181,7 @@ export default function PaymentList() {
           <HoverCardContent side="right" align="start" className="w-[calc(100vw-2rem)] max-w-[500px] rounded-xl border bg-white shadow-2xl">
             <RecordHoverPreview
               title={row.requestNo}
-              subtitle={<PersonName name={row.paymentTo} photo={row.paymentToPhoto} />}
+              subtitle={<PersonName name={row.paymentTo} photo={row.paymentToPhoto} showAvatar={row.paymentToIsPerson} />}
               description={row.description || "-"}
               fields={[
                 { label: "Payment Type", value: row.paymentType || "-" },
@@ -270,7 +271,7 @@ export default function PaymentList() {
     {
       key: "paymentTo",
       label: "Department",
-      render: (value, row) => <PersonName name={value as string} photo={row.paymentToPhoto} />,
+      render: (value, row) => <PersonName name={value as string} photo={row.paymentToPhoto} showAvatar={row.paymentToIsPerson} />,
     },
     {
       key: "status",

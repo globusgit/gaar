@@ -507,6 +507,7 @@ export default function PaymentForm({ id }: { id?: string }) {
                   orgId={orgId}
                   value={form.paymentTo}
                   valuePhoto={form.paymentToPhoto}
+                  valueType={id ? (form.paymentToType || "") : ""}
                   restrictType={id ? (form.paymentToType || "") : ""}
                   disabled={!!id && !form.paymentToType}
                   placeholder={!id || form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}

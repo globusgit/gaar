@@ -34,6 +34,7 @@ type FundRequestRow = {
   invoiceDate?: string;
   paymentTo?: string;
   paymentToPhoto?: string | null;
+  paymentToIsPerson?: boolean;
   description: string;
   amount: number;
   status: string;
@@ -180,7 +181,7 @@ export default function FundRequestList() {
             <HoverCardContent side="right" align="start" className="w-[calc(100vw-2rem)] max-w-[500px] rounded-xl border bg-white shadow-2xl">
             <RecordHoverPreview
               title={previewRow.frNo}
-              subtitle={<PersonName name={previewRow.paymentTo} photo={previewRow.paymentToPhoto} />}
+              subtitle={<PersonName name={previewRow.paymentTo} photo={previewRow.paymentToPhoto} showAvatar={previewRow.paymentToIsPerson} />}
               description={previewRow.description || "-"}
               fields={[
                 { label: "FR Type", value: previewRow.frType || "-" },
@@ -229,7 +230,24 @@ export default function FundRequestList() {
     {
       key: "paymentTo",
       label: "Department",
-      render: (value, row) => <PersonName name={value as string} photo={row.paymentToPhoto} />,
+      render: (value, row) => (
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild>
+            <div className="flex items-center gap-2 max-w-[200px] min-w-0 overflow-hidden cursor-default">
+              <PersonName
+                name={value as string}
+                photo={row.paymentToPhoto}
+                showAvatar={row.paymentToIsPerson}
+                className="min-w-0 flex-1"
+                nameClassName="truncate block"
+              />
+            </div>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+            {(value as string) || "-"}
+          </HoverCardContent>
+        </HoverCard>
+      ),
     },
     {
       key: "requestedDate",

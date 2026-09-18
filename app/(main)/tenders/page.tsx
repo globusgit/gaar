@@ -68,9 +68,54 @@ export default function TenderListingPage() {
         </HoverCard>
       ),
     },
-    { key: "description", label: "Description", render: (value) => <div className="max-w-md line-clamp-3">{value}</div> },
-    { key: "tenderingDepartment", label: "Department" },
-    { key: "client", label: "Client" },
+    {
+      key: "description",
+      label: "Description",
+      render: (value) => (
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild>
+            <span className="truncate max-w-[220px] block cursor-default">
+              {value || "-"}
+            </span>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+            {value || "-"}
+          </HoverCardContent>
+        </HoverCard>
+      ),
+    },
+    {
+      key: "tenderingDepartment",
+      label: "Department",
+      render: (value) => (
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild>
+            <span className="truncate max-w-[200px] block cursor-default">
+              {value || "-"}
+            </span>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+            {value || "-"}
+          </HoverCardContent>
+        </HoverCard>
+      ),
+    },
+    {
+      key: "client",
+      label: "Client",
+      render: (value) => (
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild>
+            <span className="truncate max-w-[200px] block cursor-default">
+              {value || "-"}
+            </span>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+            {value || "-"}
+          </HoverCardContent>
+        </HoverCard>
+      ),
+    },
     { key: "tenderValue", label: "Tender Value", render: (value) => `₹${Number(value || 0).toLocaleString("en-IN")}` },
     { key: "status", label: "Status" },
     { key: "position", label: "Position" },

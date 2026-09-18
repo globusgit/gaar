@@ -50,6 +50,12 @@ export function PersonAvatar({
 interface PersonNameProps extends PersonAvatarProps {
   fallback?: string;
   nameClassName?: string;
+  /**
+   * Set to false to hide the avatar entirely, e.g. when the name isn't
+   * actually a person (a Client name in a "Payment To" field). Defaults to
+   * true so existing callers are unaffected.
+   */
+  showAvatar?: boolean;
 }
 
 /** Avatar + name, side by side. Renders just the fallback text if there's no name. */
@@ -60,9 +66,14 @@ export function PersonName({
   className = "",
   nameClassName = "",
   fallback = "-",
+  showAvatar = true,
 }: PersonNameProps) {
   if (!name) {
     return <span className={nameClassName}>{fallback}</span>;
+  }
+
+  if (!showAvatar) {
+    return <span className={`truncate ${nameClassName}`}>{name}</span>;
   }
 
   return (
