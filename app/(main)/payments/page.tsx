@@ -271,7 +271,24 @@ export default function PaymentList() {
     {
       key: "paymentTo",
       label: "Department",
-      render: (value, row) => <PersonName name={value as string} photo={row.paymentToPhoto} showAvatar={row.paymentToIsPerson} />,
+      render: (value, row) => (
+        <HoverCard openDelay={150}>
+          <HoverCardTrigger asChild>
+            <div className="flex min-w-0 max-w-[200px] items-center gap-2 overflow-hidden cursor-default">
+              <PersonName
+                name={value as string}
+                photo={row.paymentToPhoto}
+                showAvatar={row.paymentToIsPerson}
+                className="min-w-0 flex-1"
+                nameClassName="truncate block"
+              />
+            </div>
+          </HoverCardTrigger>
+          <HoverCardContent className="w-80 whitespace-pre-wrap text-sm">
+            {(value as string) || "-"}
+          </HoverCardContent>
+        </HoverCard>
+      ),
     },
     {
       key: "status",
