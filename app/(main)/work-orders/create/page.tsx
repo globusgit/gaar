@@ -151,34 +151,50 @@ export default function CreateWorkOrderPage() {
   };
 
   const saveWorkOrder = async () => {
-    try {
-      setLoading(true);
+  // Friendly client-side validation before hitting the API
+  if (!formData.woNo?.trim()) {
+    alert("Work Order No is required");
+    return;
+  }
+  if (!formData.woValue || Number(formData.woValue) <= 0) {
+    alert("WO Value is required");
+    return;
+  }
 
-      const res = await fetch("/api/work-order", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+  try {
+    setLoading(true);
 
-        body: JSON.stringify({
-          ...formData,
-          orgId: session?.user?.orgId,
-        }),
-      });
+    const res = await fetch("/api/work-order", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
 
-      const data = await res.json();
+      body: JSON.stringify({
+        ...formData,
+        orgId: session?.user?.orgId,
+      }),
+    });
 
-      if (!res.ok) {
-        throw new Error(data.message);
-      }
+    const data = await res.json();
 
-      router.push("/work-orders");
-    } catch (error: any) {
-      alert(error.message);
-    } finally {
-      setLoading(false);
+    if (!res.ok) {
+      throw new Error(data.message);
     }
-  };
+
+    router.push("/work-orders");
+  } catch (error: any) {
+    // Fallback: clean up raw Mongoose messages if one slips through
+    const rawMessage = error.message || "Something went wrong!";
+    const friendlyMessage = rawMessage.includes("validation failed")
+      ? "Please fill in all required fields correctly."
+      : rawMessage;
+
+    alert(friendlyMessage);
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="space-y-4 p-3 sm:p-4 lg:p-6">

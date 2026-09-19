@@ -9,6 +9,13 @@ const SAFE_WORK_ORDER_UPDATE_FIELDS = [
   "woNo","woTitle","tenderNo","tenderDesc","woDate","woType","vertical","subVertical","projectCompletionDate","actualStartDate","actualEndDate","client","bgAmount","bgMaturityDate","woValue","country","state","clientId","status","bgReceivedStatus","projectManager","scm",
 ];
 
+const DATE_FIELDS = [
+  "woDate",
+  "projectCompletionDate",
+  "actualStartDate",
+  "actualEndDate",
+  "bgMaturityDate",
+];
 export async function POST(req) {
   const token = await requireAuth(req);
   if (token instanceof Response) return token;
@@ -44,13 +51,20 @@ export async function POST(req) {
       if (body[key] !== undefined) safeBody[key] = body[key];
     }
 
-    const woToCreate = new WorkOrder({
+    // Mongoose Date fields can't cast "" — drop empty-string dates
+    // so they're simply omitted instead of throwing a CastError.
+    for (const key of DATE_FIELDS) {
+      if (safeBody[key] === "") {
+        delete safeBody[key];
+      }
+    }
+
+    const createdWorkOrder = await WorkOrder.create({
       ...safeBody,
       orgId: token.orgId,
       status: "Live",
       bgReceivedStatus: "Pending to Pay",
     });
-    const createdWorkOrder = await WorkOrder.create(woToCreate);
 
     await logActivity({
       activity: "Work Order Created",
@@ -69,9 +83,10 @@ export async function POST(req) {
     );
 
     return NextResponse.json({ message: "Success!" }, { status: 200 });
-  } catch (err) {
+    } catch (err) {
+    console.error("Work order create error:", err);
     return NextResponse.json(
-      { message: "Something went wrong!" },
+      { message: err?.message || "Something went wrong!" },
       { status: 500 }
     );
   }
