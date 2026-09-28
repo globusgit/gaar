@@ -1,0 +1,10 @@
+Fix receivable totals and responsive navigation; add director dashboard
+
+- Calculate receivable and balance totals from manually entered deductions.
+- Preserve existing totals when amount fields are unchanged; validate paise precision and reject conflicting updates.
+- Add director-only company dashboards and system-admin-managed company assignments.
+- Add shared Back navigation, reset page scroll, and fix sidebar, table, and form overflow.
+- Refresh client pagination when page size changes.
+- Document permission, legacy-balance, and persistent-layout behavior in code comments.
+
+Validation: 20 API/authorization tests passed; TypeScript passed; 40 local layout cases and navigation interactions passed. Existing lint warnings remain.

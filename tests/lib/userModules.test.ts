@@ -23,10 +23,17 @@ describe("user module permissions", () => {
     expect(normalizeUserModules("dashboard")).toBeNull();
   });
 
-  it("limits USER accounts to their required operational modules", () => {
-    expect(getEffectiveUserModules("USER", ["employees", "clients"])).toEqual(
-      BASIC_USER_MODULES,
-    );
+  it("applies explicitly assigned modules for USER accounts when provided", () => {
+    expect(getEffectiveUserModules("USER", ["employees", "tasks"])).toEqual([
+      "employees",
+      "tasks",
+    ]);
+  });
+
+  it("falls back to basic modules for USER when no modules are provided", () => {
+    expect(getEffectiveUserModules("USER", [])).toEqual(BASIC_USER_MODULES);
+    expect(getEffectiveUserModules("USER", null)).toEqual(BASIC_USER_MODULES);
+    expect(getEffectiveUserModules("USER", undefined)).toEqual(BASIC_USER_MODULES);
   });
 
   it("keeps assigned modules unchanged for other roles", () => {

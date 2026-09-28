@@ -151,3 +151,87 @@ export async function sendSmtpTestEmail(orgId: string, recipient: string, appUrl
     return { sent: false, reason: "notification-failed" };
   }
 }
+
+function taskLink(appUrl: string, taskId: string) {
+  return `${appUrl.replace(/\/$/, "")}/tasks/${encodeURIComponent(taskId)}`;
+}
+
+function taskDetailsHtml(task: { taskId: string; description: string; status: string; assignedAt?: string | null; endDate?: string | null; endTime?: string | null; taskSource?: string | null; taskType?: string | null; subTaskType?: string | null }, appUrl: string, extraMessage?: string) {
+  return `<p>${extraMessage ? escapeHtml(extraMessage) + "<br/><br/>" : ""}</p>
+    <p><strong>Task ID:</strong> ${escapeHtml(task.taskId)}</p>
+    <p><strong>Description:</strong> ${escapeHtml(task.description)}</p>
+    <p><strong>Status:</strong> ${escapeHtml(task.status)}</p>
+    ${task.taskSource ? `<p><strong>Task Source:</strong> ${escapeHtml(task.taskSource)}</p>` : ""}
+    ${task.taskType ? `<p><strong>Task Type:</strong> ${escapeHtml(task.taskType)}${task.subTaskType ? ` / ${escapeHtml(task.subTaskType)}` : ""}</p>` : ""}
+    ${task.assignedAt ? `<p><strong>Assigned Date:</strong> ${escapeHtml(new Date(task.assignedAt).toLocaleString("en-IN"))}</p>` : ""}
+    ${task.endDate ? `<p><strong>End Date:</strong> ${escapeHtml(new Date(task.endDate).toLocaleDateString("en-IN"))}</p>` : ""}
+    ${task.endTime ? `<p><strong>End Time:</strong> ${escapeHtml(task.endTime)}</p>` : ""}
+    <p><a href="${escapeHtml(taskLink(appUrl, task.taskId))}">Open this task in GAAR</a></p>`;
+}
+
+export async function emailTaskAssigned({
+  orgId,
+  task,
+  assignedBy,
+  appUrl,
+}: {
+  orgId: string;
+  task: { taskId: string; description: string; status: string; assignedAt?: string | null; endDate?: string | null; endTime?: string | null; taskSource?: string | null; taskType?: string | null; subTaskType?: string | null; assignedToEmpIds?: string[] };
+  assignedBy: string;
+  appUrl: string;
+}) {
+  try {
+    const employees = await Employee.find({
+      orgId,
+      empId: { $in: task.assignedToEmpIds || [] },
+      email: { $exists: true, $nin: [null, ""] },
+    }).select("email").lean();
+
+    const recipients = employees.map((employee) => employee.email);
+    if (recipients.length === 0) return { sent: false, reason: "no-recipients" };
+
+    return await send(
+      orgId,
+      recipients,
+      `[GAAR] Task assigned: ${task.taskId}`,
+      `<p>A new task has been assigned to you by <strong>${escapeHtml(assignedBy)}</strong>.</p>${taskDetailsHtml(task, appUrl)}`,
+    );
+  } catch (error) {
+    console.error("Task assignment email notification failed:", error);
+    return { sent: false, reason: "notification-failed" };
+  }
+}
+
+export async function emailTaskStatusUpdated({
+  orgId,
+  task,
+  updatedBy,
+  appUrl,
+}: {
+  orgId: string;
+  task: { taskId: string; description: string; status: string; assignedAt?: string | null; endDate?: string | null; endTime?: string | null; taskSource?: string | null; taskType?: string | null; subTaskType?: string | null; createdByEmpId?: string | null };
+  updatedBy: string;
+  appUrl: string;
+}) {
+  try {
+    const creator = await Employee.findOne({
+      orgId,
+      empId: task.createdByEmpId,
+      email: { $exists: true, $nin: [null, ""] },
+    }).select("email").lean();
+
+    const recipients = creator?.email ? [creator.email] : [];
+    if (recipients.length === 0) return { sent: false, reason: "no-recipients" };
+
+    return await send(
+      orgId,
+      recipients,
+      `[GAAR] Task updated: ${task.taskId}`,
+      `<p>The task assigned by you has been updated by <strong>${escapeHtml(updatedBy)}</strong>.</p>${taskDetailsHtml(task, appUrl)}`,
+    );
+  } catch (error) {
+    console.error("Task status update email notification failed:", error);
+    return { sent: false, reason: "notification-failed" };
+  }
+}
+

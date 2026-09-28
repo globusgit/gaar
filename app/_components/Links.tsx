@@ -29,6 +29,8 @@ export const menuItems = [
   { icon: Users, label: "Employees", route: "/employees", module: "employees" },
   { icon: User, label: "Clients", route: "/clients", module: "clients" },
   { icon: Briefcase, label: "Work Orders", route: "/work-orders", module: "work-orders" },
+  { icon: ListChecks, label: "Tasks", route: "/tasks", module: "tasks" },
+  { icon: ListChecks, label: "Task Dashboard", route: "/task-dashboard", module: "tasks" },
   { icon: FileText, label: "Tenders", route: "/tenders", module: "tenders" },
   { icon: Building2, label: "Organizations", route: "/organizations", module: "organizations" },
   { icon: Users, label: "Users", route: "/users", module: "users" },

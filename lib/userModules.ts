@@ -14,6 +14,7 @@ export const USER_MODULES = [
   "master-lists",
   "system-settings",
   "audit-logs",
+  "tasks",
 ] as const;
 
 export type UserModule = (typeof USER_MODULES)[number];
@@ -35,6 +36,7 @@ export const ADMIN_MODULES: UserModule[] = [
   "work-orders",
   "tenders",
   "settings",
+  "tasks",
 ];
 
 export const ADMINISTRATOR_MODULES: UserModule[] = ADMIN_MODULES.filter(
@@ -54,6 +56,7 @@ export const ORG_USER_MODULES: UserModule[] = [
   "users",
   "settings",
   "master-lists",
+  "tasks",
 ];
 
 const USER_MODULE_SET = new Set<string>(USER_MODULES);
@@ -68,6 +71,8 @@ export function normalizeUserModules(value: unknown): UserModule[] | null {
 }
 
 export function getEffectiveUserModules(role: string, value: unknown): UserModule[] {
+  const normalized = normalizeUserModules(value);
+  if (normalized && normalized.length > 0) return normalized;
   if (role === "USER") return [...BASIC_USER_MODULES];
-  return normalizeUserModules(value) ?? [];
+  return [];
 }

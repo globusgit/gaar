@@ -33,6 +33,11 @@ const MODULE_MAP: Record<string, string> = {
   "/api/system-settings": "system-settings",
   "/api/activity-log": "audit-logs",
   "/api/ai": "ai",
+  "/tasks": "tasks",
+  "/api/tasks": "tasks",
+  "/api/task-verticals": "tasks",
+  "/api/task-types": "tasks",
+  "/task-dashboard": "tasks",
 };
 
 // Personal-account routes: every authenticated user manages their own

@@ -34,7 +34,7 @@ export async function GET(req) {
 
     if (
       user.role === "USER" &&
-      JSON.stringify(user.modules || []) !== JSON.stringify(BASIC_USER_MODULES)
+      (!Array.isArray(user.modules) || user.modules.length === 0)
     ) {
       user.modules = BASIC_USER_MODULES;
       await user.save();

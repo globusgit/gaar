@@ -1,0 +1,142 @@
+import { connectDB } from "@/lib/mongoose";
+import Employee from "@/models/Employee";
+import Task from "@/models/Task";
+import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function taskSummary(task) {
+  return {
+    taskId: task.taskId,
+    description: task.description,
+    status: task.status,
+    assignedAt: task.assignedAt || null,
+    endDate: task.endDate || null,
+    endTime: task.endTime || null,
+  };
+}
+
+function bucketByStatus(tasks) {
+  const bucket = {
+    assigned: [],
+    completed: [],
+    pending: [],
+    suspended: [],
+  };
+
+  for (const task of tasks) {
+    const summary = taskSummary(task);
+    bucket.assigned.push(summary);
+    if (task.status === "Done") bucket.completed.push(summary);
+    else if (task.status === "Suspended") bucket.suspended.push(summary);
+    else bucket.pending.push(summary);
+  }
+
+  return bucket;
+}
+
+export async function GET(request) {
+  try {
+    await connectDB();
+    const token = await requireAuth(request);
+    if (token instanceof Response) return token;
+
+    const scope = await requireOrgScope(request, null, token.orgId);
+    if (scope instanceof Response) return scope;
+
+    const identity = token;
+    if (identity.role !== "DIRECTOR" && identity.role !== "SYS_ADMIN") {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const search = searchParams.get("search")?.trim() || "";
+
+    const [allOrgTasks, myTasks] = await Promise.all([
+      Task.find({
+        orgId: identity.orgId,
+        assignedToEmpIds: { $exists: true, $ne: [] },
+      })
+        .select("taskId description status assignedToEmpIds assignedAt endDate endTime")
+        .lean(),
+      Task.find({
+        orgId: identity.orgId,
+        assignedByEmpId: identity.username,
+        assignedToEmpIds: { $exists: true, $ne: [] },
+      })
+        .select("taskId description status assignedToEmpIds assignedAt endDate endTime")
+        .lean(),
+    ]);
+
+    const overallBucket = bucketByStatus(allOrgTasks);
+    const myBucket = bucketByStatus(myTasks);
+
+    const byEmpId = new Map();
+    for (const task of myTasks) {
+      const summary = taskSummary(task);
+      for (const empId of task.assignedToEmpIds || []) {
+        if (!byEmpId.has(empId)) byEmpId.set(empId, { assigned: [], completed: [], pending: [], suspended: [] });
+        const bucket = byEmpId.get(empId);
+        bucket.assigned.push(summary);
+        if (task.status === "Done") bucket.completed.push(summary);
+        else if (task.status === "Suspended") bucket.suspended.push(summary);
+        else bucket.pending.push(summary);
+      }
+    }
+
+    const empIds = [...byEmpId.keys()];
+    const employeeQuery = { orgId: identity.orgId, empId: { $in: empIds } };
+    if (search) {
+      const pattern = new RegExp(escapeRegex(search), "i");
+      employeeQuery.$or = [{ name: pattern }, { empId: pattern }];
+    }
+
+    const employees = empIds.length
+      ? await Employee.find(employeeQuery)
+          .select("empId name photo")
+          .sort({ name: 1 })
+          .lean()
+      : [];
+
+    const rows = employees.map((employee) => {
+      const bucket = byEmpId.get(employee.empId) || { assigned: [], completed: [], pending: [], suspended: [] };
+      return {
+        empId: employee.empId,
+        name: employee.name,
+        photo: employee.photo || null,
+        assignedCount: bucket.assigned.length,
+        completedCount: bucket.completed.length,
+        pendingCount: bucket.pending.length,
+        suspendedCount: bucket.suspended.length,
+        assignedTasks: bucket.assigned,
+        completedTasks: bucket.completed,
+        pendingTasks: bucket.pending,
+        suspendedTasks: bucket.suspended,
+      };
+    });
+
+    return Response.json({
+      rows,
+      total: rows.length,
+      stats: {
+        overall: {
+          total: allOrgTasks.length,
+          completed: overallBucket.completed.length,
+          pending: overallBucket.pending.length,
+          suspended: overallBucket.suspended.length,
+        },
+        my: {
+          total: myTasks.length,
+          completed: myBucket.completed.length,
+          pending: myBucket.pending.length,
+          suspended: myBucket.suspended.length,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Task dashboard error:", error);
+    return Response.json({ message: "Unable to load the task dashboard." }, { status: 500 });
+  }
+}

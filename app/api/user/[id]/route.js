@@ -97,7 +97,7 @@ export async function PUT(req, { params }) {
     }
 
     const effectiveRole = updateData.role || existing.role;
-    if (effectiveRole === "USER") {
+    if (effectiveRole === "USER" && !("modules" in body)) {
       updateData.modules = BASIC_USER_MODULES;
     }
 

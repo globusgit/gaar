@@ -414,6 +414,8 @@ export default function CreateEmployee() {
                   { value: "employees", label: "Employees" },
                   { value: "clients", label: "Clients" },
                   { value: "work-orders", label: "Work Orders" },
+                  { value: "tasks", label: "Tasks" },
+                  { value: "task-dashboard", label: "Task Dashboard" },
                   { value: "tenders", label: "Tenders" },
                   { value: "fund-request", label: "Fund Request" },
                   { value: "payments", label: "Payments" },

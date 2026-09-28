@@ -1,0 +1,365 @@
+{
+  "results": [
+    {
+      "width": 1366,
+      "route": "clients/create",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "clients/sample",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "clients",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "receivables/create",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "employees/create",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "work-orders/create",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "tenders/create",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "fund-request/create",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "organizations/create",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1366,
+      "route": "payments/create",
+      "viewport": 1366,
+      "body": 1366,
+      "content": 1126,
+      "scroll": 1126,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "clients/create",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "clients/sample",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "clients",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "receivables/create",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "employees/create",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "work-orders/create",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "tenders/create",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "fund-request/create",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "organizations/create",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 1024,
+      "route": "payments/create",
+      "viewport": 1024,
+      "body": 1024,
+      "content": 784,
+      "scroll": 784,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "clients/create",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "clients/sample",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "clients",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "receivables/create",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "employees/create",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "work-orders/create",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "tenders/create",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "fund-request/create",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "organizations/create",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 768,
+      "route": "payments/create",
+      "viewport": 768,
+      "body": 768,
+      "content": 768,
+      "scroll": 768,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "clients/create",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "clients/sample",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "clients",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "receivables/create",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "employees/create",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "work-orders/create",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "tenders/create",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "fund-request/create",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "organizations/create",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    },
+    {
+      "width": 390,
+      "route": "payments/create",
+      "viewport": 390,
+      "body": 390,
+      "content": 390,
+      "scroll": 390,
+      "crashed": false
+    }
+  ],
+  "errors": []
+}
