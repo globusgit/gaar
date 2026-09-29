@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/activityLog";
 import { requireAuth, hasModuleAccess } from "@/lib/apiGuard";
 import path from "path";
 import { saveEmployeePhoto, getPhotoUploadMessage } from "@/lib/employeePhoto";
+import { sanitizeUserModules, filterModulesForDesignation } from "@/lib/userModules";
 
 export async function GET(req, { params }) {
   const token = await requireAuth(req);
@@ -23,7 +24,10 @@ export async function GET(req, { params }) {
       );
     }
 
-    return NextResponse.json(employee, { status: 200 });
+    const payload = employee.toObject();
+    payload.modules = sanitizeUserModules(payload.modules);
+
+    return NextResponse.json(payload, { status: 200 });
   } catch (err) {
     return NextResponse.json(
       { message: "Something went wrong!" },
@@ -73,7 +77,11 @@ export async function PUT(req, { params }) {
     };
 
     const modulesValue = formData.getAll("modules");
-    const modules = modulesValue.filter(Boolean);
+    // Task Dashboard is a Director-only module; drop it for anyone else.
+    const modules = filterModulesForDesignation(
+      sanitizeUserModules(modulesValue.filter(Boolean)),
+      formData.get("designation"),
+    );
     if (modules.length > 0) {
       updateData.modules = modules;
     }

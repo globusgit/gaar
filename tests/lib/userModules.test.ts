@@ -3,6 +3,9 @@ import {
   BASIC_USER_MODULES,
   getEffectiveUserModules,
   normalizeUserModules,
+  sanitizeUserModules,
+  filterModulesForDesignation,
+  isDirectorDesignation,
   USER_MODULES,
 } from "@/lib/userModules";
 
@@ -41,5 +44,33 @@ describe("user module permissions", () => {
       "dashboard",
       "employees",
     ]);
+  });
+
+  it("treats tasks and task-dashboard as separate modules", () => {
+    expect(normalizeUserModules(["tasks"])).toEqual(["tasks"]);
+    expect(normalizeUserModules(["tasks", "task-dashboard"])).toEqual([
+      "tasks",
+      "task-dashboard",
+    ]);
+  });
+
+  it("keeps task-dashboard only for Director designation or role", () => {
+    const mods = ["dashboard", "tasks", "task-dashboard"];
+    expect(filterModulesForDesignation(mods, "Director")).toEqual(mods);
+    expect(filterModulesForDesignation(mods, "Engineer", "DIRECTOR")).toEqual(mods);
+    expect(filterModulesForDesignation(mods, "Engineer", "MANAGER")).toEqual([
+      "dashboard",
+      "tasks",
+    ]);
+    expect(isDirectorDesignation("director ")).toBe(true);
+    expect(isDirectorDesignation("Administrator")).toBe(false);
+  });
+
+  it("does not wipe every module when a stored list contains a stale value", () => {
+    expect(
+      getEffectiveUserModules("ADMIN", ["dashboard", "tasks", "bogus"]),
+    ).toEqual(["dashboard", "tasks"]);
+    expect(sanitizeUserModules(["bogus"])).toEqual([]);
+    expect(sanitizeUserModules("dashboard")).toEqual([]);
   });
 });

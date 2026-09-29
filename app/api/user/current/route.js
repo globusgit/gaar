@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import User from "@/models/User";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
-import { BASIC_USER_MODULES, ORG_USER_MODULES, USER_MODULES } from "@/lib/userModules";
+import { BASIC_USER_MODULES, ORG_USER_MODULES, USER_MODULES, sanitizeUserModules } from "@/lib/userModules";
 
 export async function GET(req) {
   const token = await requireAuth(req);
@@ -40,7 +40,13 @@ export async function GET(req) {
       await user.save();
     }
 
-    return NextResponse.json({ data: user }, { status: 200 });
+    // Return modules in exactly the shape the session token uses (legacy
+    // values such as "task-dashboard" resolved, unknown values dropped) so the
+    // menu and the server-side route guard can never disagree.
+    const data = user.toObject();
+    data.modules = sanitizeUserModules(data.modules);
+
+    return NextResponse.json({ data }, { status: 200 });
   } catch (err) {
     return NextResponse.json(
       { message: "Something went wrong!" },

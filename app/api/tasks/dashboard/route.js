@@ -1,7 +1,7 @@
 import { connectDB } from "@/lib/mongoose";
 import Employee from "@/models/Employee";
 import Task from "@/models/Task";
-import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
+import { requireAuth, requireOrgScope, hasModuleAccess } from "@/lib/apiGuard";
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -47,7 +47,13 @@ export async function GET(request) {
     if (scope instanceof Response) return scope;
 
     const identity = token;
-    if (identity.role !== "DIRECTOR" && identity.role !== "SYS_ADMIN") {
+    // Access is granted through the "task-dashboard" module (assigned only to
+    // Director designations). Employees with the Director designation hold the
+    // ADMIN role, so the role alone cannot be used to decide access here.
+    if (
+      identity.role !== "DIRECTOR" &&
+      !hasModuleAccess(identity, "task-dashboard")
+    ) {
       return Response.json({ message: "Forbidden" }, { status: 403 });
     }
 

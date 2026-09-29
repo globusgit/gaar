@@ -20,6 +20,8 @@ const MODULE_MAP: Record<string, string> = {
   "/users": "users",
   "/ai": "ai",
   "/settings": "settings",
+  "/tasks": "tasks",
+  "/task-dashboard": "task-dashboard",
 };
 
 // Personal-account routes: every authenticated user manages their own

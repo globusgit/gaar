@@ -50,11 +50,16 @@ export default function SearchableSelect({
     }
   }, [open]);
 
-  const filtered = options.filter((option) =>
+  // Guard against non-string entries so one bad option can never crash the list.
+  const safeOptions = (options ?? []).filter(
+    (option): option is string => typeof option === "string",
+  );
+
+  const filtered = safeOptions.filter((option) =>
     option.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const showAddNew = onAddNew && search && !options.some((o) => o.toLowerCase() === search.toLowerCase());
+  const showAddNew = onAddNew && search && !safeOptions.some((o) => o.toLowerCase() === search.toLowerCase());
 
   const handleAddNew = async () => {
     if (!onAddNew || !search.trim()) return;

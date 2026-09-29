@@ -18,6 +18,30 @@ const TASK_MANAGE_ROLES = ["ADMIN", "DIRECTOR", "MANAGER", "HR"];
 type Employee = { _id: string; empId: string; name: string };
 type TaskTypeEntry = { name: string; subTypes: string[] };
 
+// /api/task-types returns [{ name, subTypes }]; tolerate plain strings too so a
+// single malformed entry can never crash the select components.
+function normalizeTaskTypes(raw: unknown): TaskTypeEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) =>
+      typeof entry === "string"
+        ? { name: entry, subTypes: [] as string[] }
+        : {
+            name: String((entry as TaskTypeEntry)?.name ?? ""),
+            subTypes: Array.isArray((entry as TaskTypeEntry)?.subTypes)
+              ? (entry as TaskTypeEntry).subTypes.map(String)
+              : [],
+          },
+    )
+    .filter((entry) => entry.name);
+}
+
+// /api/employee/search returns { data: [...] }.
+function normalizeEmployees(json: { data?: unknown; employees?: unknown }): Employee[] {
+  const list = Array.isArray(json?.data) ? json.data : Array.isArray(json?.employees) ? json.employees : [];
+  return list as Employee[];
+}
+
 function cleanReference(value: { number?: string }) {
   return value.number?.trim() ? value : undefined;
 }
@@ -62,7 +86,7 @@ export default function CreateTaskPage() {
     (async () => {
       try {
         const response = await fetch("/api/employee/search?limit=200", { cache: "no-store" });
-        if (response.ok) setEmployees((await response.json()).employees || []);
+        if (response.ok) setEmployees(normalizeEmployees(await response.json()));
       } catch {
         // Non-fatal
       }
@@ -92,7 +116,7 @@ export default function CreateTaskPage() {
         const params = new URLSearchParams({ taskSource });
         if (taskSource === "Project") params.set("taskVertical", taskVertical);
         const response = await fetch(`/api/task-types?${params}`, { cache: "no-store" });
-        if (response.ok) setTaskTypes((await response.json()).taskTypes || []);
+        if (response.ok) setTaskTypes(normalizeTaskTypes((await response.json()).taskTypes));
       } catch {
         // Non-fatal
       }

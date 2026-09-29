@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import PageHeader from "@/app/_components/PageHeader";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
@@ -96,6 +97,7 @@ function ageLabel(createdAt: string, closedAt: string | undefined, now: number) 
 }
 
 export default function TasksPage() {
+  const router = useRouter();
   const { data: session } = useSession();
   const role = session?.user?.role ?? "";
   const currentEmpId = session?.user?.username;
@@ -208,7 +210,10 @@ export default function TasksPage() {
     (async () => {
       try {
         const response = await fetch("/api/employee/search?limit=200", { cache: "no-store" });
-        if (response.ok) setEmployees((await response.json()).employees || []);
+        if (response.ok) {
+          const json = await response.json();
+          setEmployees(Array.isArray(json?.data) ? json.data : Array.isArray(json?.employees) ? json.employees : []);
+        }
       } catch {
         // Non-fatal
       }
@@ -408,9 +413,9 @@ export default function TasksPage() {
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-4 overflow-x-hidden" style={{ contain: "inline-size" }}>
-      <PageHeader title="Tasks" />
+      
       <DataTable
-        title=""
+        title="Tasks"
         data={tasks}
         loading={loading}
         columns={columns}
@@ -423,7 +428,7 @@ export default function TasksPage() {
         searchValue={search}
         onSearchChange={(value) => { setSearch(value); setPage(1); }}
         searchPlaceholder="Search by Task ID, description, project/WO/tender no..."
-        onCreate={() => { window.location.href = "/tasks/create"; }}
+        onCreate={() => router.push("/tasks/create")}
         createLabel="Create Task"
         filterSlot={filterSlot}
         emptyMessage={error || "No tasks found."}

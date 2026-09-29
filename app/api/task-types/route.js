@@ -1,5 +1,6 @@
 import { connectDB } from "@/lib/mongoose";
 import TaskType from "@/models/TaskType";
+import SubTaskType from "@/models/SubTaskType";
 import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 
 export async function GET(req) {
@@ -19,8 +20,26 @@ export async function GET(req) {
     if (taskSource) query.taskSource = taskSource;
     if (taskSource === "Project" && taskVertical) query.taskVertical = taskVertical;
 
-    const types = await TaskType.find(query).sort({ name: 1 }).lean();
-    return Response.json({ taskTypes: types.map((t) => t.name) });
+    const [types, subTypes] = await Promise.all([
+      TaskType.find(query).sort({ name: 1 }).lean(),
+      SubTaskType.find(query).sort({ name: 1 }).lean(),
+    ]);
+
+    // The task pages expect [{ name, subTypes: [...] }] so that sub-task
+    // options can be resolved once a task type is chosen.
+    const subTypesByType = new Map();
+    for (const sub of subTypes) {
+      const list = subTypesByType.get(sub.taskType) || [];
+      if (!list.includes(sub.name)) list.push(sub.name);
+      subTypesByType.set(sub.taskType, list);
+    }
+
+    return Response.json({
+      taskTypes: types.map((t) => ({
+        name: t.name,
+        subTypes: subTypesByType.get(t.name) || [],
+      })),
+    });
   } catch (error) {
     console.error("Task types error:", error);
     return Response.json({ message: "Something went wrong!" }, { status: 500 });

@@ -30,7 +30,7 @@ export const menuItems = [
   { icon: User, label: "Clients", route: "/clients", module: "clients" },
   { icon: Briefcase, label: "Work Orders", route: "/work-orders", module: "work-orders" },
   { icon: ListChecks, label: "Tasks", route: "/tasks", module: "tasks" },
-  { icon: ListChecks, label: "Task Dashboard", route: "/task-dashboard", module: "tasks" },
+  { icon: ListChecks, label: "Task Dashboard", route: "/task-dashboard", module: "task-dashboard" },
   { icon: FileText, label: "Tenders", route: "/tenders", module: "tenders" },
   { icon: Building2, label: "Organizations", route: "/organizations", module: "organizations" },
   { icon: Users, label: "Users", route: "/users", module: "users" },
@@ -49,6 +49,12 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
   const jwtModules = session?.user?.modules || [];
   const jwtModulesKey = [...jwtModules].sort().join("|");
   const [userModules, setUserModules] = useState<string[]>(jwtModules);
+  // The route guard below must not run until the modules have actually been
+  // loaded. On a full page load (e.g. window.location.href, refresh, or a
+  // pasted URL) this component mounts before the session exists, so the initial
+  // state is an empty list. Redirecting on that empty list bounced users to
+  // /dashboard from pages such as /tasks/create.
+  const [modulesReady, setModulesReady] = useState(false);
   const [directorAccess, setDirectorAccess] = useState(false);
   const requestedSessionSignature = useRef<string | null>(null);
 
@@ -81,6 +87,12 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
         }
       } catch (err) {
         console.error("Failed to fetch user modules:", err);
+      } finally {
+        // On any failure, fall back to the modules carried by the session.
+        if (isMounted) {
+          setUserModules((prev) => (prev.length > 0 ? prev : jwtModules));
+          setModulesReady(true);
+        }
       }
     };
 
@@ -94,7 +106,7 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
   const isFullAccess = session?.user?.role === "SYS_ADMIN";
 
   useEffect(() => {
-    if (!session?.user) return;
+    if (!session?.user || !modulesReady) return;
 
     const allowedRoutes = menuItems
       .filter((item) => {
@@ -112,7 +124,9 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
     if (!isAllowed && pathname !== "/director-dashboard" && pathname !== "/" && !pathname.startsWith("/api")) {
       router.replace("/dashboard");
     }
-  }, [session?.user, role, userModules, pathname, router, isFullAccess, directorAccess]);
+  }, [session?.user, role, userModules, modulesReady, pathname, router, isFullAccess, directorAccess]);
+
+  const menuModules = modulesReady ? userModules : jwtModules;
 
   const filteredMenu = menuItems.filter((item) => {
     if (!role) return false;
@@ -120,7 +134,7 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
     if (item.module === "director-dashboard") return directorAccess;
     if (isFullAccess) return true;
 
-    if (item.module && !userModules.includes(item.module)) {
+    if (item.module && !menuModules.includes(item.module)) {
       return false;
     }
 

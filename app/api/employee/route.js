@@ -8,7 +8,7 @@ import { getPhotoUploadMessage, saveEmployeePhoto } from "@/lib/employeePhoto";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, hasModuleAccess, canAssignRole } from "@/lib/apiGuard";
-import { ADMIN_MODULES, ADMINISTRATOR_MODULES, ORG_USER_MODULES } from "@/lib/userModules";
+import { ADMIN_MODULES, ADMINISTRATOR_MODULES, ORG_USER_MODULES, sanitizeUserModules, filterModulesForDesignation } from "@/lib/userModules";
 
 const ALL_MODULES = [
   "dashboard",
@@ -136,7 +136,11 @@ export async function POST(req) {
     const file = formData.get("photo");
 
     const modulesValue = formData.getAll("modules");
-    const modules = modulesValue.filter(Boolean);
+    // Task Dashboard is a Director-only module; drop it for anyone else.
+    const modules = filterModulesForDesignation(
+      sanitizeUserModules(modulesValue.filter(Boolean)),
+      formData.get("designation"),
+    );
     const requestedOrgId = formData.get("orgId");
     const orgId = token.role === "SYS_ADMIN" && requestedOrgId
       ? requestedOrgId

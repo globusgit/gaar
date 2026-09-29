@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { sanitizeUserModules } from "@/lib/userModules";
 
 const ROLE_OPTIONS = ["ADMIN", "ORG_USER", "USER", "MANAGER", "ACCOUNTANT"];
 const STATUS_OPTIONS = ["Active", "Inactive", "Suspended"];
@@ -28,7 +29,7 @@ const MODULE_OPTIONS = [
   { value: "clients", label: "Clients" },
   { value: "work-orders", label: "Work Orders" },
   { value: "tasks", label: "Tasks" },
-  { value: "task-dashboard", label: "Task Dashboard" },
+  { value: "task-dashboard", label: "Task Dashboard (Director only)" },
   { value: "tenders", label: "Tenders" },
   { value: "fund-request", label: "Fund Request" },
   { value: "payments", label: "Payments" },
@@ -53,6 +54,7 @@ export default function EditUserPage() {
     role: "",
     status: "",
     modules: [] as string[],
+    designation: "",
     isFirstLogin: false,
   });
   const [loading, setLoading] = useState(false);
@@ -78,7 +80,8 @@ export default function EditUserPage() {
           employeeName: data.employeeName || "",
           role: data.role || "",
           status: data.status || "",
-          modules: data.modules || [],
+          designation: data.designation || "",
+          modules: sanitizeUserModules(data.modules),
           isFirstLogin: data.isFirstLogin || false,
         });
       } catch (err) {
@@ -257,7 +260,12 @@ export default function EditUserPage() {
                 Modules
               </label>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {MODULE_OPTIONS.map((module) => (
+                {MODULE_OPTIONS.filter(
+                  (module) =>
+                    module.value !== "task-dashboard" ||
+                    form.designation === "Director" ||
+                    form.role === "DIRECTOR",
+                ).map((module) => (
                   <div key={module.value} className="flex items-center gap-2">
                     <input
                       type="checkbox"

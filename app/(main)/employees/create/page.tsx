@@ -28,11 +28,19 @@ const ADMINISTRATOR_MODULES = ADMIN_MODULES.filter((m) => m !== "employees");
 // Mirrors the role resolution in app/api/employee/route.js so the form's
 // default checkbox selection always matches what the backend would assign.
 function getDefaultModulesForForm(designation: string, isManager: boolean): string[] {
-  if (designation === "Director") return [...ADMIN_MODULES];
+  if (designation === "Director") return [...ADMIN_MODULES, "task-dashboard"];
   if (designation === "Administrator") return [...ADMINISTRATOR_MODULES];
   if (designation === "ACCOUNTANT") return [...ACCOUNTANT_MODULES];
   if (isManager) return [...ADMINISTRATOR_MODULES];
   return [...BASIC_USER_MODULES];
+}
+
+// Task Dashboard is only for the Director designation. Drop it from any
+// selection when the designation is anything else.
+function stripDirectorOnlyModules(designation: string, modules: string[]): string[] {
+  return designation === "Director"
+    ? modules
+    : modules.filter((m) => m !== "task-dashboard");
 }
 
 type FormData = {
@@ -366,7 +374,7 @@ export default function CreateEmployee() {
                   managerId: becameDirector ? "" : prev.managerId,
                   managerName: becameDirector ? "" : prev.managerName,
                   modules: modulesManuallyEdited
-                    ? prev.modules
+                    ? stripDirectorOnlyModules(value, prev.modules)
                     : getDefaultModulesForForm(value, prev.isManager),
                 }));
                 if (errors.designation || (becameDirector && errors.managerName)) {
@@ -415,7 +423,7 @@ export default function CreateEmployee() {
                   { value: "clients", label: "Clients" },
                   { value: "work-orders", label: "Work Orders" },
                   { value: "tasks", label: "Tasks" },
-                  { value: "task-dashboard", label: "Task Dashboard" },
+                  { value: "task-dashboard", label: "Task Dashboard (Director only)" },
                   { value: "tenders", label: "Tenders" },
                   { value: "fund-request", label: "Fund Request" },
                   { value: "payments", label: "Payments" },
@@ -426,7 +434,13 @@ export default function CreateEmployee() {
                   { value: "master-lists", label: "Master Lists" },
                   { value: "system-settings", label: "System Settings" },
                   { value: "audit-logs", label: "Audit Logs" },
-                ].map((module) => (
+                ]
+                  .filter(
+                    (module) =>
+                      module.value !== "task-dashboard" ||
+                      form.designation === "Director",
+                  )
+                  .map((module) => (
                   <div key={module.value} className="flex items-center gap-2">
                     <Checkbox
                       id={`module-${module.value}`}

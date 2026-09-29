@@ -28,7 +28,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 
 import UserSearch from "@/app/_components/searches/UserSearch";
-import { ADMIN_MODULES, BASIC_USER_MODULES } from "@/lib/userModules";
+import { ADMIN_MODULES, BASIC_USER_MODULES, sanitizeUserModules } from "@/lib/userModules";
 
 const ACCOUNTANT_MODULES = [
   "dashboard",
@@ -45,7 +45,7 @@ const ADMINISTRATOR_MODULES = ADMIN_MODULES.filter((m) => m !== "employees");
 // Mirrors the role resolution in app/api/employee/route.js so this form's
 // default checkbox selection always matches what the backend would assign.
 function getDefaultModulesForForm(designation: string, isManager: boolean): string[] {
-  if (designation === "Director") return [...ADMIN_MODULES];
+  if (designation === "Director") return [...ADMIN_MODULES, "task-dashboard"];
   if (designation === "Administrator") return [...ADMINISTRATOR_MODULES];
   if (designation === "ACCOUNTANT") return [...ACCOUNTANT_MODULES];
   if (isManager) return [...ADMINISTRATOR_MODULES];
@@ -56,6 +56,14 @@ type SystemListItem = {
   _id: string;
   listItem: string;
 };
+
+// Task Dashboard is only for the Director designation. Drop it from any
+// selection when the designation is anything else.
+function stripDirectorOnlyModules(designation: string, modules: string[]): string[] {
+  return designation === "Director"
+    ? modules
+    : modules.filter((m) => m !== "task-dashboard");
+}
 
 type EmployeeForm = {
   _id: string;
@@ -114,7 +122,13 @@ export default function CreateEmployee() {
       const res = await fetch(`/api/employee/${employeeId}`);
       const data = (await res.json()) as EmployeeForm;
 
-setForm(data);
+setForm({
+        ...data,
+        modules: stripDirectorOnlyModules(
+          data.designation,
+          sanitizeUserModules(data.modules),
+        ),
+      });
      };
 
     loadEmployee();
@@ -270,7 +284,7 @@ setForm(data);
                       ...prev,
                       designation: v,
                       modules: modulesManuallyEdited
-                        ? prev.modules
+                        ? stripDirectorOnlyModules(v, prev.modules)
                         : getDefaultModulesForForm(v, prev.isManager),
                     }))
                   }
@@ -386,7 +400,7 @@ setForm(data);
                   { value: "clients", label: "Clients" },
                   { value: "work-orders", label: "Work Orders" },
                   { value: "tasks", label: "Tasks" },
-                  { value: "task-dashboard", label: "Task Dashboard" },
+                  { value: "task-dashboard", label: "Task Dashboard (Director only)" },
                   { value: "tenders", label: "Tenders" },
                   { value: "fund-request", label: "Fund Request" },
                   { value: "payments", label: "Payments" },
@@ -397,7 +411,13 @@ setForm(data);
                   { value: "master-lists", label: "Master Lists" },
                   { value: "system-settings", label: "System Settings" },
                   { value: "audit-logs", label: "Audit Logs" },
-                ].map((module) => (
+                ]
+                  .filter(
+                    (module) =>
+                      module.value !== "task-dashboard" ||
+                      form.designation === "Director",
+                  )
+                  .map((module) => (
                   <div key={module.value} className="flex items-center gap-2">
                     <Checkbox
                       id={`module-${module.value}`}

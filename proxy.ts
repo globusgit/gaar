@@ -34,10 +34,11 @@ const MODULE_MAP: Record<string, string> = {
   "/api/activity-log": "audit-logs",
   "/api/ai": "ai",
   "/tasks": "tasks",
+  "/api/tasks/dashboard": "task-dashboard",
   "/api/tasks": "tasks",
   "/api/task-verticals": "tasks",
   "/api/task-types": "tasks",
-  "/task-dashboard": "tasks",
+  "/task-dashboard": "task-dashboard",
 };
 
 // Personal-account routes: every authenticated user manages their own
@@ -158,6 +159,27 @@ export async function proxy(req: NextRequest) {
     req.method === "GET" &&
     modules.includes("receivables") &&
     isReceivableOwnerLookup
+  ) {
+    return NextResponse.next();
+  }
+
+  // The Task Dashboard page reads the shared task filter lists.
+  if (
+    req.method === "GET" &&
+    modules.includes("task-dashboard") &&
+    (pathname === "/api/tasks/filters" || pathname.startsWith("/api/tasks/filters/"))
+  ) {
+    return NextResponse.next();
+  }
+
+  // Task create/edit pages load the employee picker (assignees) from the
+  // employee search endpoint. Permit this read-only lookup for task users
+  // without granting the whole employees module.
+  if (
+    req.method === "GET" &&
+    (modules.includes("tasks") || modules.includes("task-dashboard")) &&
+    (pathname === "/api/employee/search" ||
+      pathname.startsWith("/api/employee/search/"))
   ) {
     return NextResponse.next();
   }

@@ -3,7 +3,8 @@ import connectDB from "@/lib/mongoose";
 import User from "@/models/User";
 import { logActivity } from "@/lib/activityLog";
 import { requireAuth, requireOrgScope, hasModuleAccess, canAssignRole, canManageRole } from "@/lib/apiGuard";
-import { BASIC_USER_MODULES, normalizeUserModules } from "@/lib/userModules";
+import Employee from "@/models/Employee";
+import { BASIC_USER_MODULES, normalizeUserModules, sanitizeUserModules, filterModulesForDesignation } from "@/lib/userModules";
 
 export async function GET(req, { params }) {
   const token = await requireAuth(req);
@@ -26,7 +27,16 @@ export async function GET(req, { params }) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
 
-    return NextResponse.json(user, { status: 200 });
+    const payload = user.toObject();
+    payload.modules = sanitizeUserModules(payload.modules);
+    // Designation lives on the linked employee record; the edit form needs it
+    // to decide whether the Director-only Task Dashboard module can be offered.
+    const employee = await Employee.findOne({ orgId: user.orgId, empId: user.username })
+      .select("designation")
+      .lean();
+    payload.designation = employee?.designation || "";
+
+    return NextResponse.json(payload, { status: 200 });
   } catch (err) {
     return NextResponse.json(
       { message: "Something went wrong!" },
@@ -85,7 +95,16 @@ export async function PUT(req, { params }) {
       if (!modules) {
         return NextResponse.json({ message: "One or more selected modules are invalid" }, { status: 400 });
       }
-      body.modules = modules;
+      // Task Dashboard is Director-only: keep it only for a Director
+      // designation (looked up from the linked employee) or DIRECTOR role.
+      const employee = modules.includes("task-dashboard")
+        ? await Employee.findOne({ orgId: existing.orgId, empId: existing.username }).select("designation").lean()
+        : null;
+      body.modules = filterModulesForDesignation(
+        modules,
+        employee?.designation,
+        body.role || existing.role,
+      );
     }
 
     const allowedFields = ["role", "status", "modules"];
