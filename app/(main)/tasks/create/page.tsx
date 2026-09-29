@@ -12,6 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 const TASK_MANAGE_ROLES = ["ADMIN", "DIRECTOR", "MANAGER", "HR"];
 
@@ -407,23 +410,76 @@ const EMPTY_REFERENCE: ReferenceValue = {
 };
 
 function ReferenceField({ label, value, onChange }: { label: string; value: ReferenceValue; onChange: (value: ReferenceValue) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const isWorkOrder = label === "Work-Order No";
+  const searchable = isWorkOrder || label === "Tender No";
+  const endpoint = isWorkOrder ? "/api/work-order/search" : "/api/tender/search";
+  useEffect(() => {
+    if (!open || !searchable) return;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const param = isWorkOrder ? "search" : "q";
+        const res = await fetch(`${endpoint}?${param}=${encodeURIComponent(search)}`, { cache: "no-store" });
+        const json = await res.json();
+        setItems(res.ok && Array.isArray(json.data) ? json.data : []);
+      } catch { setItems([]); }
+      finally { setLoading(false); }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [open, search, searchable, isWorkOrder, endpoint]);
+  const choose = (item: any) => {
+    const number = String(isWorkOrder ? item.woNo || "" : item.tenderNo || "");
+    const description = String(isWorkOrder ? item.woTitle || item.description || "" : item.description || "");
+    onChange({ ...value, number, description,
+      vertical: String(item.vertical || value.vertical || ""),
+      subVertical: String(item.subVertical || value.subVertical || ""),
+      status: String(item.status || value.status || ""),
+      state: String(item.state || value.state || ""),
+    });
+    setOpen(false);
+  };
   return (
     <div className="space-y-2">
       <Label>{label}</Label>
-      <input
-        type="text"
-        className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600"
-        placeholder="Number"
-        value={value.number}
-        onChange={(e) => onChange({ ...value, number: e.target.value })}
-      />
-      <input
-        type="text"
-        className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600"
-        placeholder="Description"
-        value={value.description}
-        onChange={(e) => onChange({ ...value, description: e.target.value })}
-      />
+      {searchable ? (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" role="combobox" className="h-9 w-full justify-between font-normal">
+              <span className="truncate">{value.number || `Search ${label}...`}</span>
+              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-0">
+            <Command shouldFilter={false}>
+              <CommandInput placeholder={`Search ${label}...`} value={search} onValueChange={setSearch} />
+              <CommandList>
+                {loading && <div className="p-3 text-sm text-muted-foreground">Searching...</div>}
+                {!loading && items.length === 0 && <CommandEmpty>No matching records found.</CommandEmpty>}
+                <CommandGroup>
+                  {items.map((item, index) => {
+                    const no = String(isWorkOrder ? item.woNo || "" : item.tenderNo || "");
+                    const desc = String(isWorkOrder ? item.woTitle || item.description || "" : item.description || "");
+                    return <CommandItem key={`${no}-${index}`} value={no} onSelect={() => choose(item)}>
+                      <Check className={`mr-2 h-4 w-4 ${value.number === no ? "opacity-100" : "opacity-0"}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{no}</span>
+                        {desc && <span className="block truncate text-xs text-muted-foreground">{desc}</span>}
+                      </span>
+                    </CommandItem>;
+                  })}
+                </CommandGroup>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <input type="text" className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600" placeholder="Number" value={value.number} onChange={(e) => onChange({ ...value, number: e.target.value })} />
+      )}
+      <input type="text" className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600" placeholder="Description" value={value.description} onChange={(e) => onChange({ ...value, description: e.target.value })} />
     </div>
   );
 }

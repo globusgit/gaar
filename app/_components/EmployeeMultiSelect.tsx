@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -18,7 +17,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-type Employee = { _id: string; empId: string; name: string };
+type Employee = { _id: string; empId: string; name: string; photo?: string };
 
 type EmployeeMultiSelectProps = {
   employees: Employee[];
@@ -96,14 +95,28 @@ export default function EmployeeMultiSelect({
                     value={emp.name}
                     onSelect={() => toggle(emp.empId)}
                   >
-                    <Check
-                      className={cn(
-                        "mr-2 h-4 w-4",
-                        checked ? "opacity-100" : "opacity-0",
-                      )}
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      readOnly
+                      aria-label={`Assign to ${emp.name}`}
+                      className="mr-2 h-4 w-4 shrink-0 cursor-pointer accent-cyan-900"
                     />
-                    <span className="flex-1">{emp.name}</span>
-                    <span className="text-xs text-muted-foreground">{emp.empId}</span>
+                    <img
+                      src={
+                        emp.photo && emp.photo !== "default-avatar.jpg"
+                          ? `/api/files/employees/${encodeURIComponent(emp.photo)}`
+                          : "/default-avatar.jpg"
+                      }
+                      onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src = "/default-avatar.jpg";
+                      }}
+                      alt=""
+                      className="mr-3 h-9 w-9 shrink-0 rounded-full border object-cover"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{emp.name}</span>
+                    <span className="ml-2 shrink-0 text-xs text-muted-foreground">{emp.empId}</span>
                   </CommandItem>
                 );
               })}
