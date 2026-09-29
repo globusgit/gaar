@@ -60,7 +60,7 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim() || "";
 
-    const [allOrgTasks, myTasks] = await Promise.all([
+    const [allOrgTasks, myTasks, assignedToMeTasks] = await Promise.all([
       Task.find({
         orgId: identity.orgId,
         assignedToEmpIds: { $exists: true, $ne: [] },
@@ -74,13 +74,21 @@ export async function GET(request) {
       })
         .select("taskId description status assignedToEmpIds assignedAt endDate endTime")
         .lean(),
+      Task.find({
+        orgId: identity.orgId,
+        assignedToEmpIds: identity.username,
+      })
+        .select("taskId description status assignedToEmpIds assignedAt endDate endTime")
+        .lean(),
     ]);
 
     const overallBucket = bucketByStatus(allOrgTasks);
     const myBucket = bucketByStatus(myTasks);
+    const assignedToMeBucket = bucketByStatus(assignedToMeTasks);
 
+    // Per-employee buckets, built from every task in the org.
     const byEmpId = new Map();
-    for (const task of myTasks) {
+    for (const task of allOrgTasks) {
       const summary = taskSummary(task);
       for (const empId of task.assignedToEmpIds || []) {
         if (!byEmpId.has(empId)) byEmpId.set(empId, { assigned: [], completed: [], pending: [], suspended: [] });
@@ -92,19 +100,17 @@ export async function GET(request) {
       }
     }
 
-    const empIds = [...byEmpId.keys()];
-    const employeeQuery = { orgId: identity.orgId, empId: { $in: empIds } };
+    // All employees of the org (optionally filtered by the search box).
+    const employeeQuery = { orgId: identity.orgId };
     if (search) {
       const pattern = new RegExp(escapeRegex(search), "i");
       employeeQuery.$or = [{ name: pattern }, { empId: pattern }];
     }
 
-    const employees = empIds.length
-      ? await Employee.find(employeeQuery)
-          .select("empId name photo")
-          .sort({ name: 1 })
-          .lean()
-      : [];
+    const employees = await Employee.find(employeeQuery)
+      .select("empId name photo")
+      .sort({ name: 1 })
+      .lean();
 
     const rows = employees.map((employee) => {
       const bucket = byEmpId.get(employee.empId) || { assigned: [], completed: [], pending: [], suspended: [] };
@@ -138,6 +144,12 @@ export async function GET(request) {
           completed: myBucket.completed.length,
           pending: myBucket.pending.length,
           suspended: myBucket.suspended.length,
+        },
+        assignedToMe: {
+          total: assignedToMeTasks.length,
+          completed: assignedToMeBucket.completed.length,
+          pending: assignedToMeBucket.pending.length,
+          suspended: assignedToMeBucket.suspended.length,
         },
       },
     });

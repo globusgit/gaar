@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 export default function PageBack() {
   const pathname = usePathname();
-  if (pathname === "/dashboard") return null;
+  // The Task Dashboard renders its own arrow inside its header.
+  if (pathname === "/dashboard" || pathname === "/task-dashboard") return null;
   const segments = pathname.split("/").filter(Boolean);
   // Create/edit/detail routes return to their list, never to a form URL.
   const href = segments.length > 1 ? `/${segments[0]}` : "/dashboard";
