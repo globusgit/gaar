@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -46,23 +47,21 @@ export default function ClientSearch({ orgId, value, onSelect, disabled }: Props
     const delay = setTimeout(async () => {
       try {
         setLoading(true);
-        console.log(
-          "Searching for clients with query:",
-          search,
-          "and orgId:",
-          orgId,
-        );
+        // The search API expects the query parameter to be named "search".
         const res = await fetch(
-          `/api/client/search?q=${encodeURIComponent(search)}&orgId=${orgId}`,
+          `/api/client/search?search=${encodeURIComponent(search)}&orgId=${encodeURIComponent(orgId)}`,
         );
 
         const data = await res.json();
 
         if (res.ok) {
           setClients(data.data || []);
+        } else {
+          setClients([]);
         }
       } catch (error) {
         console.error(error);
+        setClients([]);
       } finally {
         setLoading(false);
       }
@@ -99,7 +98,9 @@ export default function ClientSearch({ orgId, value, onSelect, disabled }: Props
           <CommandList>
             {loading && <div className="p-4 text-sm">Searching...</div>}
 
-            <CommandEmpty>No Client Found</CommandEmpty>
+            {!loading && clients.length === 0 && (
+              <CommandEmpty>No Client Found</CommandEmpty>
+            )}
 
             <CommandGroup>
               {clients.map((client) => (
