@@ -1,3 +1,6 @@
+// FILE PATH: app/api/fund-request/[id]/route.js   (UPDATED - replace whole file)
+// Copy everything below this line into the file at the path above.
+
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import FundRequest from "@/models/FundRequest";
@@ -9,6 +12,7 @@ import User from "@/models/User";
 import { requireAuth, hasModuleAccess } from "@/lib/apiGuard";
 import { logActivity } from "@/lib/activityLog";
 import { emailRequesterForFundRequestStatus } from "@/lib/email";
+import { ensurePaymentForFundRequest } from "@/lib/authorizedPayments";
 import { buildPersonPhotoMap, attachPersonPhotos, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const SAFE_FR_UPDATE_FIELDS = [
@@ -204,46 +208,7 @@ export async function PUT(req, { params }) {
 
     if (fr.isAuthorized) {
       try {
-        const existingPayment = await PaymentInfo.findOne({
-          requestNo: fr.frNo,
-          orgId: fr.orgId,
-        });
-
-        if (!existingPayment) {
-          await PaymentInfo.create({
-          paymentType: fr.paymentType,
-          frType: fr.frType,
-          woNo: fr.woNo,
-          woTitle: fr.woTitle,
-          tenderNo: fr.tenderNo,
-          tenderDesc: fr.tenderDesc,
-          description: fr.description,
-          requestAmount: fr.amount,
-          paidAmount: 0,
-          balanceAmount: fr.amount,
-          vertical: fr.vertical,
-          subVertical: fr.subVertical,
-          paymentTo: fr.paymentTo,
-          requestedBy: fr.requestedBy,
-          requestedById: fr.requestedById,
-          isApproved: fr.isApproved,
-          approvedBy: fr.approvedBy,
-           approvedDate: fr.approvalDate,
-          isAuthorized: fr.isAuthorized,
-          authorizedBy: fr.authorizedBy,
-          authorizationDate: fr.authorizationDate,
-          status: fr.status,
-          requestedDate: fr.requestedDate,
-          paymentPriority: fr.paymentPriority,
-          dueDate: fr.dueDate,
-          invoiceNo: fr.invoiceNo,
-          invoiceDate: fr.invoiceDate,
-          paidDate: null,
-          requestNo: fr.frNo,
-          state: fr.state,
-          orgId: fr.orgId,
-        });
-        }
+        await ensurePaymentForFundRequest(fr);
 
         await logActivity({
           activity: "Fund Request Authorized",

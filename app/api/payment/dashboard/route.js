@@ -1,7 +1,11 @@
+// FILE PATH: app/api/payment/dashboard/route.js   (UPDATED - replace whole file)
+// Copy everything below this line into the file at the path above.
+
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import PaymentInfo from "@/models/PaymentInfo";
 import Employee from "@/models/Employee";
+import { syncAuthorizedPayments } from "@/lib/authorizedPayments";
 import { requireAuth } from "@/lib/apiGuard";
 
 export async function GET(req, res) {
@@ -10,6 +14,8 @@ export async function GET(req, res) {
 
     const token = await requireAuth(req);
     if (token instanceof Response) return token;
+
+    await syncAuthorizedPayments(token.orgId);
 
     const { searchParams } = new URL(req.url);
 

@@ -1,8 +1,12 @@
+// FILE PATH: app/api/payment/route.js   (UPDATED - replace whole file)
+// Copy everything below this line into the file at the path above.
+
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import PaymentInfo from "@/models/PaymentInfo";
 import TransactionInfo from "@/models/TransactionInfo";
 import Employee from "@/models/Employee";
+import { syncAuthorizedPayments } from "@/lib/authorizedPayments";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
 import { buildPersonPhotoMap, attachPersonPhotos, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
@@ -33,6 +37,8 @@ export async function GET(req) {
 
   const scope = await requireOrgScope(req, null, token.orgId);
   if (scope instanceof Response) return scope;
+
+  await syncAuthorizedPayments(token.orgId);
 
   const { searchParams } = new URL(req.url);
 
