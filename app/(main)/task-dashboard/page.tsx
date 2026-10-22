@@ -36,6 +36,13 @@ type TaskSummary = {
   endTime: string | null;
 };
 
+type CardStats = {
+  total: number;
+  pending: number;
+  completed: number;
+  suspended: number;
+};
+
 type DashboardRow = {
   empId: string;
   name: string;
@@ -50,80 +57,77 @@ type DashboardRow = {
   suspendedTasks: TaskSummary[];
 };
 
-type DashboardStats = {
-  total: number;
-  completed: number;
-  pending: number;
-  suspended: number;
-};
-
+// The API returns stats as { overall, my, assignedToMe }; "my" is the set of
+// tasks assigned BY the logged-in user.
 type DashboardResponse = {
   rows: DashboardRow[];
   total: number;
-  stats: {
-    overall: DashboardStats;
-    my: DashboardStats;
-    assignedToMe: DashboardStats;
+  stats?: {
+    overall?: CardStats;
+    my?: CardStats;
+    assignedToMe?: CardStats;
   };
 };
 
-async function fetchTaskDashboard(
-  search: string,
-): Promise<DashboardResponse> {
+const EMPTY_STATS: CardStats = { total: 0, pending: 0, completed: 0, suspended: 0 };
+
+async function fetchTaskDashboard(search: string): Promise<DashboardResponse> {
   const params = new URLSearchParams();
-
-  if (search) {
-    params.set("search", search);
-  }
-
-  const res = await fetch(
-    `/api/tasks/dashboard?${params.toString()}`,
-    {
-      cache: "no-store",
-    },
-  );
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch the task dashboard");
-  }
-
+  if (search) params.set("search", search);
+  const res = await fetch(`/api/tasks/dashboard?${params.toString()}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch the task dashboard");
   return res.json() as Promise<DashboardResponse>;
 }
 
 function formatDate(value: string | null) {
-  if (!value) {
-    return "—";
-  }
-
-  return new Date(value).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function rowClassForRow(row: DashboardRow) {
-  const base = "text-black [&_td]:text-black";
-
-  if (row.assignedCount === 0) {
-    return base;
-  }
-
-  if (row.pendingCount >= 2) {
-    return `${base} bg-red-400 hover:bg-red-300`;
-  }
-
-  if (row.pendingCount === 1) {
-    return `${base} bg-yellow-300 hover:bg-yellow-200`;
-  }
-
-  if (row.completedCount === row.assignedCount) {
-    return `${base} bg-green-400 hover:bg-green-300`;
-  }
-
-  return base;
+// Pending count decides the row's colour:
+//   0 pending  -> green   (all caught up)
+//   1 pending  -> yellow  (watch)
+//   2+ pending -> red     (falling behind)
+//   no tasks assigned at all -> white
+function rowClassForRow(assignedCount: number, pendingCount: number) {
+  if (assignedCount === 0) return "bg-white hover:bg-slate-50 border-l-4 border-l-slate-200";
+  if (pendingCount >= 2) return "bg-red-500 hover:bg-red-400 border-l-4 border-l-red-500";
+  if (pendingCount === 1) return "bg-amber-500 hover:bg-amber-400 border-l-4 border-l-amber-400";
+  return "bg-emerald-500 hover:bg-emerald-400 border-l-4 border-l-emerald-500";
 }
 
+// One summary card: big total + Pending / Completed / Suspended breakdown.
+function StatCard({ title, stats, accent }: { title: string; stats: CardStats; accent: string }) {
+  const items = [
+    { label: "Pending", value: stats.pending, color: "text-amber-600" },
+    { label: "Completed", value: stats.completed, color: "text-emerald-600" },
+    { label: "Suspended", value: stats.suspended, color: "text-red-600" },
+  ];
+  return (
+    <div className={`rounded-xl border border-slate-200 border-t-4 bg-white p-4 shadow-sm ${accent}`}>
+      <div className="flex items-baseline justify-between">
+        <h3 className="text-sm font-semibold text-slate-700">{title}</h3>
+        <div className="text-right">
+          <div className="text-3xl font-bold leading-none text-slate-900">{stats.total}</div>
+          <div className="mt-1 text-xs text-muted-foreground">Total</div>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-3">
+        {items.map((item) => (
+          <div key={item.label} className="text-center">
+            <div className={`text-xl font-semibold ${item.color}`}>{item.value}</div>
+            <div className="text-xs text-muted-foreground">{item.label}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Clickable count badge. Clicking opens a large, scrollable dialog listing
+// every task in the bucket (Assigned / Completed / Pending / Suspended) as a table.
 function TaskCountCell({
   count,
   tasks,
@@ -142,7 +146,7 @@ function TaskCountCell({
 
   if (count === 0) {
     return (
-      <span className="inline-flex min-w-[2rem] justify-center rounded-full px-3 py-1 text-sm font-semibold text-black">
+      <span className="inline-flex min-w-[2rem] justify-center rounded-full px-2.5 py-1 text-sm font-semibold text-black">
         0
       </span>
     );
@@ -154,89 +158,51 @@ function TaskCountCell({
         type="button"
         onClick={() => setOpen(true)}
         title={`View ${title.toLowerCase()}`}
-        className="inline-flex min-w-[2rem] cursor-pointer justify-center rounded-full px-3 py-1 text-sm font-semibold text-black transition hover:ring-2 hover:ring-cyan-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+        className="inline-flex min-w-[2rem] cursor-pointer justify-center rounded-full px-2.5 py-1 text-sm font-semibold text-black transition hover:ring-2 hover:ring-cyan-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
       >
         {count}
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[85vh] w-full flex-col gap-4 p-5 sm:max-w-4xl sm:p-6">
-          <DialogHeader className="space-y-2">
+        <DialogContent className="flex max-h-[85vh] w-full flex-col gap-3 sm:max-w-4xl">
+          <DialogHeader>
             <DialogTitle className="text-lg">
               {title} — {employeeName}
             </DialogTitle>
-
             <DialogDescription>
               {count} {count === 1 ? "task" : "tasks"}
             </DialogDescription>
           </DialogHeader>
 
+          {/* Scrollable table area */}
           <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
             {tasks.length === 0 ? (
-              <p className="p-8 text-center text-muted-foreground">
-                {emptyLabel}
-              </p>
+              <p className="p-6 text-center text-muted-foreground">{emptyLabel}</p>
             ) : (
               <table className="w-full caption-bottom text-sm">
                 <thead className="sticky top-0 z-10 bg-cyan-200 shadow-sm">
                   <tr className="border-b">
-                    <th className="w-12 px-4 py-3 text-left font-bold">
-                      #
-                    </th>
-
-                    <th className="whitespace-nowrap px-4 py-3 text-left font-bold">
-                      Task ID
-                    </th>
-
-                    <th className="px-4 py-3 text-left font-bold">
-                      Description
-                    </th>
-
-                    <th className="whitespace-nowrap px-4 py-3 text-left font-bold">
-                      Status
-                    </th>
-
-                    <th className="whitespace-nowrap px-4 py-3 text-left font-bold">
-                      Assigned Date
-                    </th>
-
-                    <th className="whitespace-nowrap px-4 py-3 text-left font-bold">
-                      End Date
-                    </th>
+                    <th className="w-12 px-3 py-2 text-left font-bold">#</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Task ID</th>
+                    <th className="px-3 py-2 text-left font-bold">Description</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Status</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Assigned Date</th>
+                    <th className="whitespace-nowrap px-3 py-2 text-left font-bold">End Date</th>
                   </tr>
                 </thead>
-
                 <tbody>
                   {tasks.map((task, index) => (
-                    <tr
-                      key={`${task.taskId}-${index}`}
-                      className="border-b last:border-b-0 hover:bg-slate-50"
-                    >
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {index + 1}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold">
-                        {task.taskId}
-                      </td>
-
-                      <td className="min-w-[16rem] px-4 py-3 text-muted-foreground">
-                        {task.description}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                    <tr key={`${task.taskId}-${index}`} className="border-b last:border-b-0 hover:bg-slate-50">
+                      <td className="px-3 py-2 text-muted-foreground">{index + 1}</td>
+                      <td className="whitespace-nowrap px-3 py-2 font-semibold">{task.taskId}</td>
+                      <td className="min-w-[16rem] px-3 py-2 text-muted-foreground">{task.description}</td>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                           {task.status}
                         </span>
                       </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {formatDate(task.assignedAt)}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-3">
-                        {formatDate(task.endDate)}
-                      </td>
+                      <td className="whitespace-nowrap px-3 py-2">{formatDate(task.assignedAt)}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{formatDate(task.endDate)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -259,20 +225,26 @@ export default function TaskDashboardPage() {
     queryFn: () => fetchTaskDashboard(search),
     placeholderData: keepPreviousData,
     enabled: !!orgId,
+    // Always show fresh numbers: other directors create/assign tasks too.
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
   });
 
   const rows: DashboardRow[] = data?.rows ?? [];
-  const overallStats = data?.stats?.overall;
-  const myStats = data?.stats?.my;
-  const assignedToMeStats = data?.stats?.assignedToMe;
+  const cards = {
+    overall: data?.stats?.overall ?? EMPTY_STATS,
+    assignedByMe: data?.stats?.my ?? EMPTY_STATS,
+    assignedToMe: data?.stats?.assignedToMe ?? EMPTY_STATS,
+  };
 
   const handleExport = () => {
     if (!rows.length) {
       return;
     }
 
-    const header =
-      "Emp ID,Name,Assigned,Pending,Completed,Suspended\n";
+    const header = "Emp ID,Name,Assigned,Pending,Completed,Suspended\n";
 
     const csv = [
       header,
@@ -288,9 +260,7 @@ export default function TaskDashboardPage() {
       ),
     ].join("\n");
 
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -303,11 +273,7 @@ export default function TaskDashboardPage() {
   };
 
   if (status === "loading") {
-    return (
-      <div className="p-8 text-center text-gray-500">
-        Loading session...
-      </div>
-    );
+    return <div className="p-8 text-center text-gray-500">Loading session...</div>;
   }
 
   return (
@@ -322,73 +288,38 @@ export default function TaskDashboardPage() {
               title="Back"
               className="inline-flex size-9 items-center justify-center rounded-full text-white hover:bg-white/20"
             >
-              <ArrowLeft
-                className="h-5 w-5"
-                aria-hidden="true"
-              />
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </Link>
           }
         />
 
-        <div className="mt-6 mb-6 flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 md:flex-row md:items-center md:justify-between">
-          <div className="relative w-full max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <StatCard title="Overall (All Directors)" stats={cards.overall} accent="border-t-cyan-500" />
+          <StatCard title="Tasks Assigned By Me" stats={cards.assignedByMe} accent="border-t-violet-500" />
+          <StatCard title="Tasks Assigned To Me" stats={cards.assignedToMe} accent="border-t-emerald-500" />
+        </div>
 
+        <div className="mt-4 mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+          <div className="relative w-full max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search employee name or ID..."
-              className="h-11 w-full rounded-lg border border-slate-200 py-2 pl-10 pr-3 text-sm outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
+              className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
             />
           </div>
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-muted-foreground">
-            <span className="flex items-center gap-2">
-              <span className="size-3 rounded-full border bg-white" />
-              No tasks
-            </span>
-
-            <span className="flex items-center gap-2">
-              <span className="size-3 rounded-full bg-green-400" />
-              All completed
-            </span>
-
-            <span className="flex items-center gap-2">
-              <span className="size-3 rounded-full bg-yellow-300" />
-              1 pending
-            </span>
-
-            <span className="flex items-center gap-2">
-              <span className="size-3 rounded-full bg-red-400" />
-              2+ pending
-            </span>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border border-slate-300 bg-white" /> No tasks</span>
+            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-emerald-700" /> 0 pending</span>
+            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-amber-700" /> 1 pending</span>
+            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-red-700" /> 2+ pending</span>
           </div>
         </div>
 
-        <div className="mb-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-          <DashboardCard
-            title="Overall Tasks"
-            stats={overallStats}
-          />
-
-          <DashboardCard
-            title="My Tasks"
-            stats={myStats}
-          />
-
-          <DashboardCard
-            title="Tasks assigned to me"
-            stats={assignedToMeStats}
-          />
-        </div>
-
-        <div className="mb-5 flex justify-end">
-          <Button
-            variant="outline"
-            onClick={handleExport}
-            className="h-10 gap-2 px-4"
-          >
+        <div className="mb-4 flex justify-end">
+          <Button variant="outline" onClick={handleExport} className="h-10 gap-2 px-4">
             <Download className="h-4 w-4" />
             Export CSV
           </Button>
@@ -396,41 +327,21 @@ export default function TaskDashboardPage() {
 
         <div className="overflow-x-auto rounded-xl border bg-white shadow">
           <Table>
-            <TableHeader className="bg-cyan-200 shadow-sm">
+            <TableHeader className="sticky top-0 z-10 bg-cyan-200 shadow-sm">
               <TableRow>
-                <TableHead className="whitespace-nowrap px-5 py-4 font-bold">
-                  Emp ID
-                </TableHead>
-
-                <TableHead className="whitespace-nowrap px-5 py-4 font-bold">
-                  Name
-                </TableHead>
-
-                <TableHead className="whitespace-nowrap px-5 py-4 text-center font-bold">
-                  Assigned Tasks
-                </TableHead>
-
-                <TableHead className="whitespace-nowrap px-5 py-4 text-center font-bold">
-                  Completed Tasks
-                </TableHead>
-
-                <TableHead className="whitespace-nowrap px-5 py-4 text-center font-bold">
-                  Pending Tasks
-                </TableHead>
-
-                <TableHead className="whitespace-nowrap px-5 py-4 text-center font-bold">
-                  Suspended Tasks
-                </TableHead>
+                <TableHead className="font-bold">Emp ID</TableHead>
+                <TableHead className="font-bold">Name</TableHead>
+                <TableHead className="font-bold text-center">Assigned Tasks</TableHead>
+                <TableHead className="font-bold text-center">Completed Tasks</TableHead>
+                <TableHead className="font-bold text-center">Pending Tasks</TableHead>
+                <TableHead className="font-bold text-center">Suspended Tasks</TableHead>
               </TableRow>
             </TableHeader>
 
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="px-5 py-8 text-center text-gray-500"
-                  >
+                  <TableCell colSpan={6} className="py-6 text-center text-gray-500">
                     Loading...
                   </TableCell>
                 </TableRow>
@@ -438,10 +349,7 @@ export default function TaskDashboardPage() {
 
               {!!error && (
                 <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="px-5 py-8 text-center text-red-500"
-                  >
+                  <TableCell colSpan={6} className="py-6 text-center text-red-500">
                     Failed to load the task dashboard.
                   </TableCell>
                 </TableRow>
@@ -449,10 +357,7 @@ export default function TaskDashboardPage() {
 
               {!isLoading && !error && rows.length === 0 && (
                 <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="px-5 py-8 text-center text-gray-500"
-                  >
+                  <TableCell colSpan={6} className="py-6 text-center text-gray-500">
                     No employees found.
                   </TableCell>
                 </TableRow>
@@ -461,27 +366,15 @@ export default function TaskDashboardPage() {
               {!isLoading &&
                 !error &&
                 rows.map((row) => (
-                  <TableRow
-                    key={row.empId}
-                    className={rowClassForRow(row)}
-                  >
-                    <TableCell className="px-5 py-4">
-                      {row.empId}
-                    </TableCell>
-
-                    <TableCell className="px-5 py-4 font-medium">
-                      <div className="flex items-center gap-3">
-                        <PersonAvatar
-                          name={row.name}
-                          photo={row.photo}
-                          size="sm"
-                        />
-
+                  <TableRow key={row.empId} className={rowClassForRow(row.assignedCount, row.pendingCount)}>
+                    <TableCell>{row.empId}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        <PersonAvatar name={row.name} photo={row.photo} size="md" />
                         <span>{row.name}</span>
                       </div>
                     </TableCell>
-
-                    <TableCell className="px-5 py-4 text-center">
+                    <TableCell className="text-center">
                       <TaskCountCell
                         count={row.assignedCount}
                         tasks={row.assignedTasks}
@@ -491,8 +384,7 @@ export default function TaskDashboardPage() {
                         employeeName={row.name}
                       />
                     </TableCell>
-
-                    <TableCell className="px-5 py-4 text-center">
+                    <TableCell className="text-center">
                       <TaskCountCell
                         count={row.completedCount}
                         tasks={row.completedTasks}
@@ -502,8 +394,7 @@ export default function TaskDashboardPage() {
                         employeeName={row.name}
                       />
                     </TableCell>
-
-                    <TableCell className="px-5 py-4 text-center">
+                    <TableCell className="text-center">
                       <TaskCountCell
                         count={row.pendingCount}
                         tasks={row.pendingTasks}
@@ -513,8 +404,7 @@ export default function TaskDashboardPage() {
                         employeeName={row.name}
                       />
                     </TableCell>
-
-                    <TableCell className="px-5 py-4 text-center">
+                    <TableCell className="text-center">
                       <TaskCountCell
                         count={row.suspendedCount}
                         tasks={row.suspendedTasks}
@@ -530,67 +420,7 @@ export default function TaskDashboardPage() {
           </Table>
         </div>
 
-        <div className="mt-5 px-1 text-sm text-muted-foreground">
-          Total Employees: {rows.length}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function DashboardCard({
-  title,
-  stats,
-}: {
-  title: string;
-  stats?: DashboardStats;
-}) {
-  return (
-    <div className="rounded-xl border bg-white p-5 shadow-sm sm:p-6">
-      <h3 className="mb-4 text-sm font-semibold text-slate-500">
-        {title}
-      </h3>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Stat
-          label="Total"
-          value={stats?.total ?? 0}
-        />
-
-        <Stat
-          label="Closed"
-          value={stats?.completed ?? 0}
-        />
-
-        <Stat
-          label="Pending"
-          value={stats?.pending ?? 0}
-        />
-
-        <Stat
-          label="Suspended"
-          value={stats?.suspended ?? 0}
-        />
-      </div>
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-}: {
-  label: string;
-  value: number;
-}) {
-  return (
-    <div className="rounded-lg border bg-slate-50 px-4 py-4 text-center">
-      <div className="text-2xl font-bold">
-        {value}
-      </div>
-
-      <div className="mt-1 text-xs text-slate-500">
-        {label}
+        <div className="mt-4 text-sm text-muted-foreground">Total Employees: {rows.length}</div>
       </div>
     </div>
   );

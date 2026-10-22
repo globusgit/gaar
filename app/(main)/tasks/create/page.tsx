@@ -3,41 +3,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { toast } from "sonner";
 import PageHeader from "@/app/_components/PageHeader";
 import EmployeeMultiSelect from "@/app/_components/EmployeeMultiSelect";
 import SearchableSelect from "@/app/_components/SearchableSelect";
-import { TASK_SOURCES } from "@/app/_components/taskConstants";
+import ReferenceDetailCard, { EMPTY_REFERENCE, ReferenceValue } from "@/app/_components/TaskReferenceDetailCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Check, ChevronsUpDown } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
+// Roles allowed to assign a task to someone else - everyone else's tasks are
+// always self-assigned. Keep in sync with TASK_MANAGE_ROLES in
+// app/api/tasks/_lib/tasks.js
 const TASK_MANAGE_ROLES = ["ADMIN", "DIRECTOR", "MANAGER", "HR"];
 
-type Employee = { _id: string; empId: string; name: string };
-type TaskTypeEntry = { name: string; subTypes: string[] };
+type Employee = { _id: string; empId: string; name: string; photo?: string };
 
-// /api/task-types returns [{ name, subTypes }]; tolerate plain strings too so a
-// single malformed entry can never crash the select components.
-function normalizeTaskTypes(raw: unknown): TaskTypeEntry[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((entry) =>
-      typeof entry === "string"
-        ? { name: entry, subTypes: [] as string[] }
-        : {
-            name: String((entry as TaskTypeEntry)?.name ?? ""),
-            subTypes: Array.isArray((entry as TaskTypeEntry)?.subTypes)
-              ? (entry as TaskTypeEntry).subTypes.map(String)
-              : [],
-          },
-    )
-    .filter((entry) => entry.name);
-}
+// Task Type choices. "Project" tasks also capture Work-Order and Tender details.
+const TASK_TYPE_OPTIONS = ["Internal", "Project"];
 
 // /api/employee/search returns { data: [...] }.
 function normalizeEmployees(json: { data?: unknown; employees?: unknown }): Employee[] {
@@ -45,45 +28,51 @@ function normalizeEmployees(json: { data?: unknown; employees?: unknown }): Empl
   return list as Employee[];
 }
 
-function cleanReference(value: { number?: string }) {
-  return value.number?.trim() ? value : undefined;
+// GAAR keeps Verticals / Sub-Verticals in the master lists (System List):
+//   Verticals     -> listName "VERTICAL"
+//   Sub-verticals -> listName = the parent vertical's name
+async function fetchMasterList(listName: string): Promise<string[]> {
+  try {
+    const response = await fetch(`/api/system-list?listName=${encodeURIComponent(listName)}`, { cache: "no-store" });
+    if (!response.ok) return [];
+    const json = await response.json();
+    const items: { listItem?: string; status?: string }[] = Array.isArray(json?.data) ? json.data : [];
+    return items
+      .filter((item) => item?.listItem && item.status !== "Inactive")
+      .map((item) => String(item.listItem));
+  } catch {
+    return [];
+  }
 }
 
-async function postJson(url: string, body: unknown) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.message || "Request failed.");
-  return result;
+function cleanReference(value: ReferenceValue) {
+  return value.number.trim() ? value : undefined;
 }
 
 export default function CreateTaskPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
   const canManage = TASK_MANAGE_ROLES.includes(session?.user?.role ?? "");
+  const selfEmpId = session?.user?.username ?? "";
 
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [taskVerticalOptions, setTaskVerticalOptions] = useState<string[]>([]);
-  const [taskTypes, setTaskTypes] = useState<TaskTypeEntry[]>([]);
+  const [verticalOptions, setVerticalOptions] = useState<string[]>([]);
+  const [subVerticalOptions, setSubVerticalOptions] = useState<string[]>([]);
 
   const [description, setDescription] = useState("");
-  const [taskSource, setTaskSource] = useState("");
+  const [endDateTime, setEndDateTime] = useState("");
+  const [taskType, setTaskType] = useState(""); // Internal | Project
   const [taskVertical, setTaskVertical] = useState("");
-  const [taskType, setTaskType] = useState("");
-  const [subTaskType, setSubTaskType] = useState("");
+  const [subTaskType, setSubTaskType] = useState(""); // saved as the task's Sub-vertical
   const [assignedToEmpIds, setAssignedToEmpIds] = useState<string[]>([]);
-  const [projectNo, setProjectNo] = useState({ number: "", description: "", vertical: "", subVertical: "", status: "", state: "" });
-  const [workOrderNo, setWorkOrderNo] = useState({ number: "", description: "", vertical: "", subVertical: "", status: "", state: "" });
-  const [tenderNo, setTenderNo] = useState({ number: "", description: "", vertical: "", subVertical: "", status: "", state: "" });
-  const [endDate, setEndDate] = useState("");
-  const [endTime, setEndTime] = useState("");
+  const [workOrderNo, setWorkOrderNo] = useState<ReferenceValue>(EMPTY_REFERENCE);
+  const [tenderNo, setTenderNo] = useState<ReferenceValue>(EMPTY_REFERENCE);
   const [descriptionError, setDescriptionError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState("");
 
+  // Everyone can reach the Create Task page - only management roles get
+  // to pick an assignee; everyone else's task is always self-assigned.
   useEffect(() => {
     if (!canManage) return;
     (async () => {
@@ -91,106 +80,72 @@ export default function CreateTaskPage() {
         const response = await fetch("/api/employee/search?limit=200", { cache: "no-store" });
         if (response.ok) setEmployees(normalizeEmployees(await response.json()));
       } catch {
-        // Non-fatal
+        // Non-fatal - the assignee picker will just be empty.
       }
     })();
   }, [canManage]);
 
+  // Verticals come from the GAAR master list.
   useEffect(() => {
-    (async () => {
-      try {
-        const response = await fetch("/api/task-verticals", { cache: "no-store" });
-        if (response.ok) setTaskVerticalOptions((await response.json()).taskVerticals || []);
-      } catch {
-        // Non-fatal
-      }
-    })();
+    let cancelled = false;
+    fetchMasterList("VERTICAL").then((list) => {
+      if (!cancelled) setVerticalOptions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const scopeReady = taskSource && (taskSource !== "Project" || taskVertical);
-
+  // Sub-vertical options depend on the selected Vertical.
   useEffect(() => {
-    (async () => {
-      if (!scopeReady) {
-        setTaskTypes([]);
-        return;
-      }
-      try {
-        const params = new URLSearchParams({ taskSource });
-        if (taskSource === "Project") params.set("taskVertical", taskVertical);
-        const response = await fetch(`/api/task-types?${params}`, { cache: "no-store" });
-        if (response.ok) setTaskTypes(normalizeTaskTypes((await response.json()).taskTypes));
-      } catch {
-        // Non-fatal
-      }
-    })();
-  }, [scopeReady, taskSource, taskVertical]);
+    let cancelled = false;
+    if (!taskVertical) {
+      setSubVerticalOptions([]);
+      return;
+    }
+    fetchMasterList(taskVertical).then((list) => {
+      if (!cancelled) setSubVerticalOptions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [taskVertical]);
 
-  const subTypeOptions = useMemo(
-    () => taskTypes.find((entry) => entry.name === taskType)?.subTypes || [],
-    [taskTypes, taskType],
-  );
+  // The logged-in user's own entry. The employee search is scoped/limited, so
+  // the user may not appear in it - always include them so their name shows
+  // in the Assign To field after clicking "Self Task".
+  const assigneeOptions = useMemo(() => {
+    if (!selfEmpId || employees.some((employee) => employee.empId === selfEmpId)) return employees;
+    return [
+      { _id: session?.user?.id ?? selfEmpId, empId: selfEmpId, name: session?.user?.employeeName || selfEmpId },
+      ...employees,
+    ];
+  }, [employees, selfEmpId, session?.user?.id, session?.user?.employeeName]);
 
-  const handleTaskSourceChange = (nextValue: string) => {
-    setTaskSource(nextValue);
-    setTaskVertical("");
-    setTaskType("");
-    setSubTaskType("");
+  const isProject = taskType === "Project";
+  const isSelfTask = assignedToEmpIds.length === 1 && assignedToEmpIds[0] === selfEmpId;
+
+  // "Self Task": assign the task to the logged-in user (replaces any other
+  // selection). Clicking again clears it.
+  const handleSelfTask = () => {
+    if (!selfEmpId) return;
+    setAssignedToEmpIds(isSelfTask ? [] : [selfEmpId]);
   };
 
-  const handleTaskVerticalChange = (nextValue: string) => {
-    setTaskVertical(nextValue);
-    setTaskType("");
-    setSubTaskType("");
-  };
-
+  // Switching away from "Project" clears the Tender / Work-Order cards (they only
+  // apply to projects). Vertical and Sub-Vertical are kept for every task type.
   const handleTaskTypeChange = (nextValue: string) => {
     setTaskType(nextValue);
+    if (nextValue !== "Project") {
+      setWorkOrderNo(EMPTY_REFERENCE);
+      setTenderNo(EMPTY_REFERENCE);
+    }
+  };
+
+  // Sub-verticals belong to a vertical, so changing it clears the sub-vertical.
+  const handleTaskVerticalChange = (nextValue: string) => {
+    setTaskVertical(nextValue);
     setSubTaskType("");
-  };
-
-  const handleAddTaskVertical = async (name: string) => {
-    try {
-      await postJson("/api/task-verticals", { name });
-      setTaskVerticalOptions((prev) => (prev.includes(name) ? prev : [...prev, name].sort()));
-      handleTaskVerticalChange(name);
-      toast.success("Task vertical added.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to add task vertical.");
-    }
-  };
-
-  const handleAddTaskType = async (name: string) => {
-    try {
-      await postJson("/api/task-types", { name, taskSource, taskVertical: taskSource === "Project" ? taskVertical : undefined });
-      setTaskTypes((prev) => (prev.some((entry) => entry.name === name) ? prev : [...prev, { name, subTypes: [] }]));
-      handleTaskTypeChange(name);
-      toast.success("Task type added.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to add task type.");
-    }
-  };
-
-  const handleAddSubTaskType = async (name: string) => {
-    try {
-      await postJson("/api/task-types/sub-types", {
-        name,
-        taskType,
-        taskSource,
-        taskVertical: taskSource === "Project" ? taskVertical : undefined,
-      });
-      setTaskTypes((prev) =>
-        prev.map((entry) =>
-          entry.name === taskType && !entry.subTypes.includes(name)
-            ? { ...entry, subTypes: [...entry.subTypes, name] }
-            : entry,
-        ),
-      );
-      setSubTaskType(name);
-      toast.success("Sub-task type added.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to add sub-task type.");
-    }
   };
 
   const handleSubmit = async () => {
@@ -199,6 +154,21 @@ export default function CreateTaskPage() {
       setDescriptionError(true);
       return;
     }
+    if (isProject) {
+      const incomplete = [
+        { label: "Work-Order No", value: workOrderNo },
+        { label: "Tender No", value: tenderNo },
+      ].find(({ value }) => !value.number.trim() && (value.description.trim() || value.status.trim()));
+      if (incomplete) {
+        setServerError(`Enter the ${incomplete.label}, or clear its description and status.`);
+        return;
+      }
+    }
+
+    // The date-time picker gives "YYYY-MM-DDTHH:mm"; GAAR stores the end date
+    // and end time as two separate fields.
+    const [endDate, endTime] = endDateTime ? endDateTime.split("T") : [undefined, undefined];
+
     setLoading(true);
     try {
       const response = await fetch("/api/tasks", {
@@ -206,16 +176,14 @@ export default function CreateTaskPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           description,
-          taskSource: taskSource || undefined,
-          taskVertical: taskSource === "Project" ? taskVertical : undefined,
-          taskType,
-          subTaskType,
-          assignedToEmpIds: canManage ? assignedToEmpIds : [],
-          projectNo: cleanReference(projectNo),
-          workOrderNo: cleanReference(workOrderNo),
-          tenderNo: cleanReference(tenderNo),
           endDate: endDate || undefined,
           endTime: endTime || undefined,
+          taskType,
+          taskVertical: taskVertical.trim() || undefined,
+          subTaskType: subTaskType.trim() || undefined,
+          assignedToEmpIds: canManage ? assignedToEmpIds : [],
+          workOrderNo: isProject ? cleanReference(workOrderNo) : undefined,
+          tenderNo: isProject ? cleanReference(tenderNo) : undefined,
         }),
       });
       const result = await response.json().catch(() => ({}));
@@ -244,10 +212,12 @@ export default function CreateTaskPage() {
   return (
     <div className="space-y-4 px-0 md:px-4 lg:px-8">
       <PageHeader title="Create Task" />
+
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle className="text-2xl">Task Information</CardTitle>
         </CardHeader>
+
         <CardContent className="space-y-8">
           {serverError && (
             <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -272,67 +242,72 @@ export default function CreateTaskPage() {
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="space-y-2">
-              <Label>Task Source</Label>
-              <SearchableSelect
-                options={TASK_SOURCES}
-                value={taskSource}
-                onChange={handleTaskSourceChange}
-                placeholder="Search task source..."
+              <Label>End Date &amp; Time</Label>
+              <input
+                type="datetime-local"
+                value={endDateTime}
+                onChange={(e) => setEndDateTime(e.target.value)}
+                className="h-10 w-full rounded-md border bg-transparent px-3 text-sm"
               />
             </div>
-            {taskSource === "Project" && (
-              <div className="space-y-2">
-                <Label>Task Vertical</Label>
-                <SearchableSelect
-                  options={taskVerticalOptions}
-                  value={taskVertical}
-                  onChange={handleTaskVerticalChange}
-                  onAddNew={handleAddTaskVertical}
-                  placeholder="Search or add a vertical..."
-                />
-              </div>
-            )}
-          </div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Task Type</Label>
-              <SearchableSelect
-                options={taskTypes.map((entry) => entry.name)}
+              <select
+                className="h-10 w-full rounded-md border bg-transparent px-3 text-sm"
                 value={taskType}
-                onChange={handleTaskTypeChange}
-                onAddNew={handleAddTaskType}
-                placeholder="Search or add a task type..."
-                disabled={!scopeReady}
-                disabledMessage={
-                  !taskSource
-                    ? "Select a task source first."
-                    : taskSource === "Project"
-                      ? "Select a task vertical first."
-                      : undefined
-                }
+                onChange={(e) => handleTaskTypeChange(e.target.value)}
+              >
+                <option value="">Select task type</option>
+                {TASK_TYPE_OPTIONS.map((option) => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Vertical</Label>
+              <SearchableSelect
+                options={verticalOptions}
+                value={taskVertical}
+                onChange={handleTaskVerticalChange}
+                placeholder="Search a vertical..."
               />
             </div>
+
             <div className="space-y-2">
-              <Label>Sub-Task Type</Label>
+              <Label>Sub-vertical</Label>
               <SearchableSelect
-                options={subTypeOptions}
+                options={subVerticalOptions}
                 value={subTaskType}
                 onChange={setSubTaskType}
-                onAddNew={handleAddSubTaskType}
-                placeholder="Search or add a sub-task type..."
-                disabled={!taskType}
-                disabledMessage={!taskType ? "Select a task type first." : undefined}
+                placeholder="Search a sub-vertical..."
+                disabled={!taskVertical}
+                disabledMessage={!taskVertical ? "Select a vertical first." : undefined}
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label>Assign To</Label>
+            <div className="flex items-center gap-3">
+              <Label>Assign To</Label>
+              {canManage && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSelfTask}
+                  disabled={!selfEmpId}
+                  aria-pressed={isSelfTask}
+                  className={`h-7 bg-blue-600 px-3 text-xs text-white hover:bg-blue-700 ${isSelfTask ? "ring-2 ring-blue-300 ring-offset-1" : ""}`}
+                >
+                  Self Task
+                </Button>
+              )}
+            </div>
             {canManage ? (
               <>
                 <EmployeeMultiSelect
-                  employees={employees}
+                  employees={assigneeOptions}
                   selectedEmpIds={assignedToEmpIds}
                   onChange={setAssignedToEmpIds}
                   placeholder="Leave unassigned (status: New)"
@@ -349,36 +324,31 @@ export default function CreateTaskPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <ReferenceField label="Project No" value={projectNo} onChange={setProjectNo} />
-            <ReferenceField label="Work-Order No" value={workOrderNo} onChange={setWorkOrderNo} />
-            <ReferenceField label="Tender No" value={tenderNo} onChange={setTenderNo} />
-          </div>
-          <p className="-mt-4 text-xs text-muted-foreground">Leave all three blank to mark this as an internal task.</p>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label>End Date</Label>
-              <input
-                type="date"
-                className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+          {isProject && (
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+              <ReferenceDetailCard
+                title="Work-Order Details"
+                numberLabel="Work-Order No"
+                tone="workOrder"
+                value={workOrderNo}
+                onChange={setWorkOrderNo}
+              />
+              <ReferenceDetailCard
+                title="Tender Details"
+                numberLabel="Tender No"
+                tone="tender"
+                value={tenderNo}
+                onChange={setTenderNo}
               />
             </div>
-            <div className="space-y-2">
-              <Label>End Time</Label>
-              <input
-                type="time"
-                className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-              />
-            </div>
-          </div>
+          )}
 
           <div className="flex justify-end gap-4 border-t border-gray-100 pt-6">
-            <Button variant="outline" onClick={() => router.push("/tasks")} className="bg-orange-700 text-white hover:bg-orange-500">
+            <Button
+              variant="outline"
+              onClick={() => router.push("/tasks")}
+              className="bg-orange-700 text-white hover:bg-orange-500"
+            >
               Cancel
             </Button>
             <Button onClick={handleSubmit} disabled={loading} className="bg-cyan-900 hover:bg-cyan-700">
@@ -387,99 +357,6 @@ export default function CreateTaskPage() {
           </div>
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-type ReferenceValue = {
-  number: string;
-  description: string;
-  vertical: string;
-  subVertical: string;
-  status: string;
-  state: string;
-};
-
-const EMPTY_REFERENCE: ReferenceValue = {
-  number: "",
-  description: "",
-  vertical: "",
-  subVertical: "",
-  status: "",
-  state: "",
-};
-
-function ReferenceField({ label, value, onChange }: { label: string; value: ReferenceValue; onChange: (value: ReferenceValue) => void }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [items, setItems] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const isWorkOrder = label === "Work-Order No";
-  const searchable = isWorkOrder || label === "Tender No";
-  const endpoint = isWorkOrder ? "/api/work-order/search" : "/api/tender/search";
-  useEffect(() => {
-    if (!open || !searchable) return;
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const param = isWorkOrder ? "search" : "q";
-        const res = await fetch(`${endpoint}?${param}=${encodeURIComponent(search)}`, { cache: "no-store" });
-        const json = await res.json();
-        setItems(res.ok && Array.isArray(json.data) ? json.data : []);
-      } catch { setItems([]); }
-      finally { setLoading(false); }
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [open, search, searchable, isWorkOrder, endpoint]);
-  const choose = (item: any) => {
-    const number = String(isWorkOrder ? item.woNo || "" : item.tenderNo || "");
-    const description = String(isWorkOrder ? item.woTitle || item.description || "" : item.description || "");
-    onChange({ ...value, number, description,
-      vertical: String(item.vertical || value.vertical || ""),
-      subVertical: String(item.subVertical || value.subVertical || ""),
-      status: String(item.status || value.status || ""),
-      state: String(item.state || value.state || ""),
-    });
-    setOpen(false);
-  };
-  return (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      {searchable ? (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" role="combobox" className="h-9 w-full justify-between font-normal">
-              <span className="truncate">{value.number || `Search ${label}...`}</span>
-              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-0">
-            <Command shouldFilter={false}>
-              <CommandInput placeholder={`Search ${label}...`} value={search} onValueChange={setSearch} />
-              <CommandList>
-                {loading && <div className="p-3 text-sm text-muted-foreground">Searching...</div>}
-                {!loading && items.length === 0 && <CommandEmpty>No matching records found.</CommandEmpty>}
-                <CommandGroup>
-                  {items.map((item, index) => {
-                    const no = String(isWorkOrder ? item.woNo || "" : item.tenderNo || "");
-                    const desc = String(isWorkOrder ? item.woTitle || item.description || "" : item.description || "");
-                    return <CommandItem key={`${no}-${index}`} value={no} onSelect={() => choose(item)}>
-                      <Check className={`mr-2 h-4 w-4 ${value.number === no ? "opacity-100" : "opacity-0"}`} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium">{no}</span>
-                        {desc && <span className="block truncate text-xs text-muted-foreground">{desc}</span>}
-                      </span>
-                    </CommandItem>;
-                  })}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
-      ) : (
-        <input type="text" className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600" placeholder="Number" value={value.number} onChange={(e) => onChange({ ...value, number: e.target.value })} />
-      )}
-      <input type="text" className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600" placeholder="Description" value={value.description} onChange={(e) => onChange({ ...value, description: e.target.value })} />
     </div>
   );
 }

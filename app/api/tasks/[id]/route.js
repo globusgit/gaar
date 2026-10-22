@@ -176,6 +176,11 @@ export async function PUT(request, { params }) {
       const nextStatus = body.status;
       if (nextStatus && !TASK_STATUSES.includes(nextStatus)) return Response.json({ message: "Invalid task status." }, { status: 400 });
 
+      // Status the task had before this save - used below so that assigning an
+      // employee (which moves New -> Assigned) is not undone by the status the
+      // form sends back.
+      const originalStatus = task.status;
+
       const updates = {
         projectNo: normalizeReference(body.projectNo),
         workOrderNo: normalizeReference(body.workOrderNo),
@@ -185,6 +190,24 @@ export async function PUT(request, { params }) {
         ...(body.endDate ? { endDate: new Date(body.endDate) } : {}),
         ...(body.endTime !== undefined ? { endTime: body.endTime ? String(body.endTime).trim() : undefined } : {}),
       };
+
+      // Description is editable from the Edit Task page.
+      if (body.description !== undefined) {
+        const description = String(body.description || "").trim();
+        if (!description) return Response.json({ message: "Task description is required." }, { status: 400 });
+        updates.description = description;
+      }
+
+      // Vertical is editable for every task type.
+      if (body.taskVertical !== undefined) {
+        updates.taskVertical = String(body.taskVertical || "").trim() || undefined;
+      }
+
+      // Task Type "Internal" / "Project" is mirrored into Task Source (both are
+      // valid Task Sources) so the Tasks list's Task Source filter keeps working.
+      if (updates.taskType && ["Internal", "Project"].includes(updates.taskType)) {
+        updates.taskSource = updates.taskType;
+      }
 
       if (Array.isArray(body.assignedToEmpIds)) {
         const nextAssigneeIds = [...new Set(body.assignedToEmpIds.filter(Boolean))];
@@ -223,7 +246,7 @@ export async function PUT(request, { params }) {
       }
 
       task.set(updates);
-      if (nextStatus && nextStatus !== task.status) {
+      if (nextStatus && nextStatus !== originalStatus) {
         task.status = nextStatus;
         if (nextStatus === "Done") {
           task.completedDate = new Date();

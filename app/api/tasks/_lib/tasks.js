@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Counter from "@/models/Counter";
+import Task from "@/models/Task";
 import Employee from "@/models/Employee";
 import User from "@/models/User";
 import { notifyUser } from "@/lib/notification";

@@ -7,14 +7,106 @@ import { toast } from "sonner";
 import PageHeader from "@/app/_components/PageHeader";
 import EmployeeMultiSelect from "@/app/_components/EmployeeMultiSelect";
 import SearchableSelect from "@/app/_components/SearchableSelect";
+import { PersonName } from "@/app/_components/PersonAvatar";
+import ReferenceDetailCard, { EMPTY_REFERENCE, ReferenceValue } from "@/app/_components/TaskReferenceDetailCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { Check, Pause, Play, X, type LucideIcon } from "lucide-react";
 
+// Roles allowed to edit tasks - keep in sync with TASK_MANAGE_ROLES
+// in app/api/tasks/_lib/tasks.js
 const TASK_MANAGE_ROLES = ["ADMIN", "DIRECTOR", "MANAGER", "HR"];
-const TASK_STATUSES = ["New", "Assigned", "In Progress", "Done", "Suspended", "Rejected"];
+
+// Task Type choices on the edit page. "Project" tasks also capture
+// Work-Order No and Tender No details.
+const TASK_TYPE_OPTIONS = ["Internal", "Project"];
+
+// Status action buttons shown in place of the old Task Status dropdown.
+// Colours match the status badges used in the Tasks listing.
+type StatusActionKey = "start" | "resume" | "done" | "reject" | "suspend";
+
+type StatusAction = {
+  label: string;
+  nextStatus: string;
+  // Completes the sentence "Are you sure you want to ...?"
+  confirmText: string;
+  Icon: LucideIcon;
+  buttonClass: string;
+  mediaClass: string;
+};
+
+const STATUS_ACTIONS: Record<StatusActionKey, StatusAction> = {
+  start: {
+    label: "Start",
+    nextStatus: "In Progress",
+    confirmText: "start this task",
+    Icon: Play,
+    buttonClass: "bg-sky-600 hover:bg-sky-700 focus-visible:ring-sky-300",
+    mediaClass: "bg-sky-100 text-sky-700",
+  },
+  resume: {
+    label: "Resume",
+    nextStatus: "In Progress",
+    confirmText: "resume this task",
+    Icon: Play,
+    buttonClass: "bg-sky-600 hover:bg-sky-700 focus-visible:ring-sky-300",
+    mediaClass: "bg-sky-100 text-sky-700",
+  },
+  done: {
+    label: "Done",
+    nextStatus: "Done",
+    confirmText: "mark this task as done",
+    Icon: Check,
+    buttonClass: "bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-300",
+    mediaClass: "bg-emerald-100 text-emerald-700",
+  },
+  reject: {
+    label: "Reject",
+    nextStatus: "Rejected",
+    confirmText: "reject this task",
+    Icon: X,
+    buttonClass: "bg-red-600 hover:bg-red-700 focus-visible:ring-red-300",
+    mediaClass: "bg-red-100 text-red-700",
+  },
+  suspend: {
+    label: "Suspend",
+    nextStatus: "Suspended",
+    confirmText: "suspend this task",
+    Icon: Pause,
+    buttonClass: "bg-orange-500 hover:bg-orange-600 focus-visible:ring-orange-300",
+    mediaClass: "bg-orange-100 text-orange-700",
+  },
+};
+
+// Which buttons are offered for each (current) status.
+//   New / Assigned -> Reject, Suspend, Start
+//   In Progress    -> Reject, Suspend, Done
+//   Suspended      -> Reject, Resume, Done
+//   Done / Rejected -> none (task is closed)
+function getStatusActionKeys(status: string): StatusActionKey[] {
+  switch (status) {
+    case "New":
+    case "Assigned":
+      return ["reject", "suspend", "start"];
+    case "In Progress":
+      return ["reject", "suspend", "done"];
+    case "Suspended":
+      return ["reject", "resume", "done"];
+    default:
+      return [];
+  }
+}
 
 type Reference = {
   number?: string;
@@ -27,6 +119,7 @@ type Reference = {
 
 type AssignedEmployee = { empId: string; name: string; photo?: string | null };
 
+// A single entry in the task's append-only notes log.
 type Note = {
   _id?: string;
   text: string;
@@ -53,40 +146,38 @@ type Task = {
   assignedByName?: string;
   assignedByPhoto?: string | null;
   assignedAt?: string;
-  endDate?: string;
-  endTime?: string;
   projectNo?: Reference;
   workOrderNo?: Reference;
   tenderNo?: Reference;
+  endDate?: string;
+  endTime?: string;
   completedDate?: string;
   notes?: Note[];
 };
 
 type Employee = { _id: string; empId: string; name: string; photo?: string };
-type TaskTypeEntry = { name: string; subTypes: string[] };
-
-// /api/task-types returns [{ name, subTypes }]; tolerate plain strings too so a
-// single malformed entry can never crash the select components.
-function normalizeTaskTypes(raw: unknown): TaskTypeEntry[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((entry) =>
-      typeof entry === "string"
-        ? { name: entry, subTypes: [] as string[] }
-        : {
-            name: String((entry as TaskTypeEntry)?.name ?? ""),
-            subTypes: Array.isArray((entry as TaskTypeEntry)?.subTypes)
-              ? (entry as TaskTypeEntry).subTypes.map(String)
-              : [],
-          },
-    )
-    .filter((entry) => entry.name);
-}
 
 // /api/employee/search returns { data: [...] }.
 function normalizeEmployees(json: { data?: unknown; employees?: unknown }): Employee[] {
   const list = Array.isArray(json?.data) ? json.data : Array.isArray(json?.employees) ? json.employees : [];
   return list as Employee[];
+}
+
+// GAAR keeps Verticals / Sub-Verticals in the master lists (System List):
+//   Verticals     -> listName "VERTICAL"
+//   Sub-verticals -> listName = the parent vertical's name
+async function fetchMasterList(listName: string): Promise<string[]> {
+  try {
+    const response = await fetch(`/api/system-list?listName=${encodeURIComponent(listName)}`, { cache: "no-store" });
+    if (!response.ok) return [];
+    const json = await response.json();
+    const items: { listItem?: string; status?: string }[] = Array.isArray(json?.data) ? json.data : [];
+    return items
+      .filter((item) => item?.listItem && item.status !== "Inactive")
+      .map((item) => String(item.listItem));
+  } catch {
+    return [];
+  }
 }
 
 function formatDate(value?: string) {
@@ -105,7 +196,15 @@ function formatDateTime(value?: string) {
   });
 }
 
-function toReferenceValue(reference?: Reference) {
+// GAAR stores the end date and end time separately - show them as one value.
+function formatEndDateTime(endDate?: string, endTime?: string) {
+  if (!endDate) return "-";
+  if (!endTime) return formatDate(endDate);
+  const combined = new Date(`${endDate.slice(0, 10)}T${endTime}`);
+  return Number.isNaN(combined.getTime()) ? formatDate(endDate) : formatDateTime(combined.toISOString());
+}
+
+function toReferenceValue(reference?: Reference): ReferenceValue {
   return {
     number: reference?.number || "",
     description: reference?.description || "",
@@ -116,8 +215,8 @@ function toReferenceValue(reference?: Reference) {
   };
 }
 
-function cleanReference(value: { number: string }) {
-  return value.number?.trim() ? value : undefined;
+function cleanReference(value: ReferenceValue) {
+  return value.number.trim() ? value : undefined;
 }
 
 async function postJson(url: string, body: unknown) {
@@ -134,8 +233,20 @@ async function postJson(url: string, body: unknown) {
 function ReadOnlyField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="space-y-2">
-      <Label className="text-muted-foreground">{label}</Label>
+      <Label className="text-foreground">{label}</Label>
       <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">{value || "-"}</div>
+    </div>
+  );
+}
+
+// Read-only value shown as plain text on one line - "Label : value" - with no
+// surrounding box. Labels share a fixed width so the colons line up.
+function TextRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 text-sm">
+      <span className="w-36 shrink-0 font-medium text-foreground">{label}</span>
+      <span>:</span>
+      <div className="min-w-0 break-words">{value || "-"}</div>
     </div>
   );
 }
@@ -151,21 +262,28 @@ export default function EditTaskPage() {
   const [loadingTask, setLoadingTask] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [taskTypes, setTaskTypes] = useState<TaskTypeEntry[]>([]);
 
-  const [projectNo, setProjectNo] = useState({ number: "", description: "", vertical: "", subVertical: "", status: "", state: "" });
-  const [workOrderNo, setWorkOrderNo] = useState({ number: "", description: "", vertical: "", subVertical: "", status: "", state: "" });
-  const [tenderNo, setTenderNo] = useState({ number: "", description: "", vertical: "", subVertical: "", status: "", state: "" });
-  const [endDate, setEndDate] = useState("");
-  const [endTime, setEndTime] = useState("");
+  const [projectNo, setProjectNo] = useState<ReferenceValue>(EMPTY_REFERENCE);
+  const [workOrderNo, setWorkOrderNo] = useState<ReferenceValue>(EMPTY_REFERENCE);
+  const [tenderNo, setTenderNo] = useState<ReferenceValue>(EMPTY_REFERENCE);
+  const [description, setDescription] = useState("");
+  const [taskVertical, setTaskVertical] = useState("");
+  const [verticalOptions, setVerticalOptions] = useState<string[]>([]);
+  const [subVerticalOptions, setSubVerticalOptions] = useState<string[]>([]);
   const [taskType, setTaskType] = useState("");
-  const [subTaskType, setSubTaskType] = useState("");
+  const [subTaskType, setSubTaskType] = useState(""); // saved as the task's Sub-vertical
   const [taskStatus, setTaskStatus] = useState("");
   const [assignedToEmpIds, setAssignedToEmpIds] = useState<string[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState("");
 
+  // Status button the user clicked that is waiting for "Are you sure?" confirmation.
+  const [pendingAction, setPendingAction] = useState<StatusActionKey | null>(null);
+
+  // Notes log - anyone who can view this task can add a note. New notes are
+  // appended to the end of the underlying list (see handleAddNote), but the
+  // panel below displays them newest-first via the displayNotes memo.
   const [notes, setNotes] = useState<Note[]>([]);
   const [noteText, setNoteText] = useState("");
   const [addingNote, setAddingNote] = useState(false);
@@ -184,8 +302,8 @@ export default function EditTaskPage() {
         setProjectNo(toReferenceValue(result.projectNo));
         setWorkOrderNo(toReferenceValue(result.workOrderNo));
         setTenderNo(toReferenceValue(result.tenderNo));
-        setEndDate(result.endDate ? result.endDate.slice(0, 10) : "");
-        setEndTime(result.endTime || "");
+        setDescription(result.description || "");
+        setTaskVertical(result.taskVertical || "");
         setTaskType(result.taskType || "");
         setSubTaskType(result.subTaskType || "");
         setTaskStatus(result.status);
@@ -199,10 +317,6 @@ export default function EditTaskPage() {
     })();
   }, [id]);
 
-  const taskSource = task?.taskSource || "";
-  const taskVertical = task?.taskVertical || "";
-  const scopeReady = Boolean(taskSource) && (taskSource !== "Project" || Boolean(taskVertical));
-
   useEffect(() => {
     if (!canManage) return;
     (async () => {
@@ -210,35 +324,79 @@ export default function EditTaskPage() {
         const response = await fetch("/api/employee/search?limit=200", { cache: "no-store" });
         if (response.ok) setEmployees(normalizeEmployees(await response.json()));
       } catch {
-        // Non-fatal
+        // Non-fatal - the assignee picker will just be empty.
       }
     })();
   }, [canManage]);
 
+  // Verticals come from the GAAR master list.
   useEffect(() => {
     if (!canManage) return;
-    (async () => {
-      if (!scopeReady) {
-        setTaskTypes([]);
-        return;
-      }
-      try {
-        const params = new URLSearchParams({ taskSource });
-        if (taskSource === "Project") params.set("taskVertical", taskVertical);
-        const response = await fetch(`/api/task-types?${params}`, { cache: "no-store" });
-        if (response.ok) setTaskTypes(normalizeTaskTypes((await response.json()).taskTypes));
-      } catch {
-        // Non-fatal
-      }
-    })();
-  }, [canManage, scopeReady, taskSource, taskVertical]);
+    let cancelled = false;
+    fetchMasterList("VERTICAL").then((list) => {
+      if (!cancelled) setVerticalOptions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canManage]);
 
-  const subTypeOptions = useMemo(
-    () => taskTypes.find((entry) => entry.name === taskType)?.subTypes || [],
-    [taskTypes, taskType],
-  );
+  // Sub-vertical options depend on the selected Vertical.
+  useEffect(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    if (!taskVertical) {
+      setSubVerticalOptions([]);
+      return;
+    }
+    fetchMasterList(taskVertical).then((list) => {
+      if (!cancelled) setSubVerticalOptions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canManage, taskVertical]);
 
+  // Notes are stored/saved in chronological order (each new note is appended
+  // to the end - see handleAddNote), but displayed newest-first so the most
+  // recent note is immediately visible at the top of the panel.
   const displayNotes = useMemo(() => [...notes].reverse(), [notes]);
+
+  // The logged-in user's own entry. The employee search is scoped/limited, so
+  // the user may not appear in it - always include them so their name shows
+  // in the Assigned To field after clicking "Self Task".
+  const selfEmpId = session?.user?.username ?? "";
+  const assigneeOptions = useMemo(() => {
+    if (!selfEmpId || employees.some((employee) => employee.empId === selfEmpId)) return employees;
+    return [
+      { _id: session?.user?.id ?? selfEmpId, empId: selfEmpId, name: session?.user?.employeeName || selfEmpId },
+      ...employees,
+    ];
+  }, [employees, selfEmpId, session?.user?.id, session?.user?.employeeName]);
+
+  const isSelfTask = assignedToEmpIds.length === 1 && assignedToEmpIds[0] === selfEmpId;
+  // Only offered while the task was created without an assignee.
+  const showSelfTaskButton = canManage && !!selfEmpId && !(task?.assignedToEmpIds?.length);
+
+  // "Self Task": assign the task to the logged-in user. Clicking again clears it.
+  const handleSelfTask = () => {
+    if (!selfEmpId) return;
+    setAssignedToEmpIds(isSelfTask ? [] : [selfEmpId]);
+  };
+
+  // Task Status is read-only text; it only changes through the action buttons.
+  // "New" and "Assigned" are both shown as "New" here.
+  const displayStatus = taskStatus === "Assigned" ? "New" : taskStatus;
+  // Action buttons only make sense once somebody is assigned to the task.
+  const statusActionKeys = assignedToEmpIds.length > 0 ? getStatusActionKeys(taskStatus) : [];
+  const pending = pendingAction ? STATUS_ACTIONS[pendingAction] : null;
+
+  const handleConfirmStatusAction = () => {
+    if (!pending) return;
+    setTaskStatus(pending.nextStatus);
+    setPendingAction(null);
+    toast.success(`Status changed to ${pending.nextStatus}. Click "Save Changes" to apply it.`);
+  };
 
   const employeePhotoByEmpId = useMemo(() => {
     const map = new Map<string, string | undefined>();
@@ -246,42 +404,14 @@ export default function EditTaskPage() {
     return map;
   }, [employees]);
 
-  const handleTaskTypeChange = (nextValue: string) => {
-    setTaskType(nextValue);
+  // "Project" tasks show Work-Order No / Tender No fields; "Internal" ones don't.
+  const isProjectTask = taskType === "Project";
+  const isInternalTask = taskType === "Internal";
+
+  // Sub-verticals belong to a vertical, so changing it clears the sub-vertical.
+  const handleTaskVerticalChange = (nextValue: string) => {
+    setTaskVertical(nextValue);
     setSubTaskType("");
-  };
-
-  const handleAddTaskType = async (name: string) => {
-    try {
-      await postJson("/api/task-types", { name, taskSource, taskVertical: taskSource === "Project" ? taskVertical : undefined });
-      setTaskTypes((prev) => (prev.some((entry) => entry.name === name) ? prev : [...prev, { name, subTypes: [] }]));
-      handleTaskTypeChange(name);
-      toast.success("Task type added.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to add task type.");
-    }
-  };
-
-  const handleAddSubTaskType = async (name: string) => {
-    try {
-      await postJson("/api/task-types/sub-types", {
-        name,
-        taskType,
-        taskSource,
-        taskVertical: taskSource === "Project" ? taskVertical : undefined,
-      });
-      setTaskTypes((prev) =>
-        prev.map((entry) =>
-          entry.name === taskType && !entry.subTypes.includes(name)
-            ? { ...entry, subTypes: [...entry.subTypes, name] }
-            : entry,
-        ),
-      );
-      setSubTaskType(name);
-      toast.success("Sub-task type added.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to add sub-task type.");
-    }
   };
 
   const handleAddNote = async () => {
@@ -302,19 +432,37 @@ export default function EditTaskPage() {
 
   const handleSubmit = async () => {
     setServerError("");
+    if (!description.trim()) {
+      setServerError("Task description is required.");
+      return;
+    }
+    if (isProjectTask) {
+      const incomplete = [
+        { label: "Work-Order No", value: workOrderNo },
+        { label: "Tender No", value: tenderNo },
+      ].find(({ value }) => !value.number.trim() && (value.description.trim() || value.status.trim()));
+      if (incomplete) {
+        setServerError(`Enter the ${incomplete.label}, or clear its description and status.`);
+        return;
+      }
+    }
     setSaving(true);
     try {
       const response = await fetch(`/api/tasks/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          description: description.trim(),
           projectNo: cleanReference(projectNo),
-          workOrderNo: cleanReference(workOrderNo),
-          tenderNo: cleanReference(tenderNo),
-          endDate: endDate || undefined,
-          endTime: endTime || undefined,
+          // Internal tasks carry no Work-Order No / Tender No.
+          workOrderNo: isInternalTask ? undefined : cleanReference(workOrderNo),
+          tenderNo: isInternalTask ? undefined : cleanReference(tenderNo),
+          // Task Type (Internal / Project), Vertical and Sub-vertical.
+          taskVertical: taskVertical.trim(),
           taskType,
-          subTaskType,
+          subTaskType: subTaskType.trim(),
+          // End Date / End Time are not editable on this page - they are not
+          // sent, so saving never changes or clears them.
           status: taskStatus,
           assignedToEmpIds,
         }),
@@ -346,9 +494,7 @@ export default function EditTaskPage() {
     task?.assignedToNames && task.assignedToNames.length > 0 ? (
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {task.assignedToNames.map((employee) => (
-          <span key={employee.empId} className="text-sm">
-            {employee.name}
-          </span>
+          <PersonName key={employee.empId} name={employee.name} photo={employee.photo} size="xs" />
         ))}
       </span>
     ) : (
@@ -357,7 +503,17 @@ export default function EditTaskPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={canManage ? "Edit Task" : "View Task"} />
+      <PageHeader
+        title={canManage ? "Edit Task" : "View Task"}
+        left={
+          task ? (
+            <>
+              <span className="truncate">Task ID : {task.taskId}</span>
+              <span className="truncate">Created By : {task.createdByName || task.createdByEmpId}</span>
+            </>
+          ) : undefined
+        }
+      />
       {loadingTask ? (
         <Card className="shadow-sm">
           <CardHeader>
@@ -377,155 +533,251 @@ export default function EditTaskPage() {
           </CardContent>
         </Card>
       ) : task ? (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          <Card className="shadow-sm lg:col-span-2">
+        // Notes column is a fixed, narrower width on large screens so the
+        // task form gets the remaining space.
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {/* Left: all the editable/read-only task fields. */}
+          <Card className="min-w-0 overflow-visible shadow-sm">
             <CardHeader>
               <CardTitle className="text-2xl">Task Information</CardTitle>
-              {canManage && (
-                <p className="text-sm text-muted-foreground">
-                  Project No, Work-Order No, Tender No, Task Type, Sub-Task Type, Assigned To and Task Status can be edited here.
-                </p>
-              )}
             </CardHeader>
             <CardContent>
-              <div className="space-y-8">
+              <div className="space-y-6">
                 {serverError && (
                   <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                     {serverError}
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                  <ReadOnlyField label="Task ID" value={task.taskId} />
-                  <ReadOnlyField label="Created By" value={task.createdByName || task.createdByEmpId} />
-                </div>
+                {/* Two columns (70% / 30%) on large screens, stacked on small ones. */}
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[7fr_3fr]">
+                  {/* Left column: Description, Task Status, Sources */}
+                  <div className="min-w-0 space-y-6">
+                    {canManage ? (
+                      <div className="space-y-2">
+                        <Label>Description</Label>
+                        <Textarea
+                          value={description}
+                          onChange={(e) => setDescription(e.target.value)}
+                          placeholder="Describe the task..."
+                          rows={3}
+                        />
+                      </div>
+                    ) : (
+                      <ReadOnlyField label="Description" value={task.description} />
+                    )}
 
-                <ReadOnlyField label="Description" value={task.description} />
+                    {/* Task Status: plain read-only text, with the action icon buttons below it */}
+                    <div className="space-y-3">
+                      <TextRow label="Task Status" value={canManage ? displayStatus : task.status} />
+                      {canManage && statusActionKeys.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          {statusActionKeys.map((key) => {
+                            const action = STATUS_ACTIONS[key];
+                            return (
+                              <HoverCard key={key} openDelay={100} closeDelay={50}>
+                                <HoverCardTrigger asChild>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPendingAction(key)}
+                                    disabled={saving}
+                                    aria-label={action.label}
+                                    className={`flex size-9 items-center justify-center rounded-full text-white shadow-sm outline-none transition-colors focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${action.buttonClass}`}
+                                  >
+                                    <action.Icon className="size-4" strokeWidth={2.5} />
+                                  </button>
+                                </HoverCardTrigger>
+                                <HoverCardContent className="w-max whitespace-nowrap px-2 py-1 text-xs" side="bottom">
+                                  {action.label}
+                                </HoverCardContent>
+                              </HoverCard>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
 
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                  <ReadOnlyField label="Task Source" value={task.taskSource || ""} />
-                  {task.taskSource === "Project" && <ReadOnlyField label="Task Vertical" value={task.taskVertical || ""} />}
-                </div>
+                    {/* Card 1: Sources */}
+                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-2xl shadow-cyan-700/40 ring-2 ring-cyan-700 transition-transform duration-200 hover:-translate-y-1">
+                      <CardHeader className="rounded-t-xl bg-linear-to-r from-cyan-900 to-cyan-600 py-3">
+                        <CardTitle className="text-base font-semibold tracking-wide text-white">Sources</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        {canManage ? (
+                          <div className="grid grid-cols-1 gap-5">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                              <div className="space-y-2">
+                                <Label>Task Type</Label>
+                                <select
+                                  className="h-10 w-full rounded-md border bg-transparent px-3 text-sm"
+                                  value={TASK_TYPE_OPTIONS.includes(taskType) ? taskType : ""}
+                                  onChange={(e) => setTaskType(e.target.value)}
+                                >
+                                  <option value="" disabled>Select task type</option>
+                                  {TASK_TYPE_OPTIONS.map((option) => (
+                                    <option key={option} value={option}>{option}</option>
+                                  ))}
+                                </select>
+                              </div>
 
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                  <ReadOnlyField label="Created Date" value={formatDate(task.createdAt)} />
-                  <ReadOnlyField label="Assigned By" value={task.assignedByName || ""} />
-                  <ReadOnlyField label="Assigned Date" value={formatDate(task.assignedAt)} />
-                </div>
+                              <div className="space-y-2">
+                                <Label>Vertical</Label>
+                                <SearchableSelect
+                                  options={verticalOptions}
+                                  value={taskVertical}
+                                  onChange={handleTaskVerticalChange}
+                                  placeholder="Search a vertical..."
+                                />
+                              </div>
 
-                {!canManage && (
-                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                    <ReadOnlyField label="Task Type" value={[task.taskType, task.subTaskType].filter(Boolean).join(" / ")} />
-                    <ReadOnlyField label="Assigned To" value={assignedToDisplay} />
+                              <div className="space-y-2">
+                                <Label>Sub-vertical</Label>
+                                <SearchableSelect
+                                  options={subVerticalOptions}
+                                  value={subTaskType}
+                                  onChange={setSubTaskType}
+                                  placeholder="Search a sub-vertical..."
+                                  disabled={!taskVertical}
+                                  disabledMessage={!taskVertical ? "Select a vertical first." : undefined}
+                                />
+                              </div>
+                            </div>
+
+                            {isProjectTask && (
+                              <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-5 xl:grid-cols-2">
+                                <ReferenceDetailCard
+                                  title="Work-Order Details"
+                                  numberLabel="Work-Order No"
+                                  tone="workOrder"
+                                  value={workOrderNo}
+                                  onChange={setWorkOrderNo}
+                                />
+                                <ReferenceDetailCard
+                                  title="Tender Details"
+                                  numberLabel="Tender No"
+                                  tone="tender"
+                                  value={tenderNo}
+                                  onChange={setTenderNo}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 gap-5">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                              <ReadOnlyField label="Task Type" value={task.taskType || ""} />
+                              <ReadOnlyField label="Vertical" value={task.taskVertical || ""} />
+                              <ReadOnlyField label="Sub-vertical" value={task.subTaskType || ""} />
+                            </div>
+                            {task.taskType === "Project" && (
+                              <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-5 xl:grid-cols-2">
+                                <ReferenceDetailCard
+                                  readOnly
+                                  title="Work-Order Details"
+                                  numberLabel="Work-Order No"
+                                  tone="workOrder"
+                                  value={toReferenceValue(task.workOrderNo)}
+                                />
+                                <ReferenceDetailCard
+                                  readOnly
+                                  title="Tender Details"
+                                  numberLabel="Tender No"
+                                  tone="tender"
+                                  value={toReferenceValue(task.tenderNo)}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
                   </div>
-                )}
+
+                  {/* Right column: Assigned, Time Lines */}
+                  <div className="min-w-0 space-y-6">
+                    {/* Card 2: Assigned */}
+                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-2xl shadow-indigo-700/40 ring-2 ring-indigo-700 transition-transform duration-200 hover:-translate-y-1">
+                      <CardHeader className="rounded-t-xl bg-linear-to-r from-indigo-900 to-indigo-600 py-3">
+                        <CardTitle className="text-base font-semibold tracking-wide text-white">Assigned</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid grid-cols-1 gap-5">
+                          <TextRow
+                            label="Assigned By"
+                            value={
+                              task.assignedByName ? (
+                                <PersonName name={task.assignedByName} photo={task.assignedByPhoto} size="xs" />
+                              ) : (
+                                ""
+                              )
+                            }
+                          />
+
+                          {canManage ? (
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-3">
+                                <Label>Assigned To</Label>
+                                {showSelfTaskButton && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={handleSelfTask}
+                                    aria-pressed={isSelfTask}
+                                    className={`h-7 bg-blue-600 px-3 text-xs text-white hover:bg-blue-700 ${isSelfTask ? "ring-2 ring-blue-300 ring-offset-1" : ""}`}
+                                  >
+                                    Self Task
+                                  </Button>
+                                )}
+                              </div>
+                              <EmployeeMultiSelect
+                                employees={assigneeOptions}
+                                selectedEmpIds={assignedToEmpIds}
+                                onChange={setAssignedToEmpIds}
+                                placeholder="Unassigned"
+                              />
+                              <p className="text-xs text-muted-foreground">Select multiple employees to assign this task to a team - the Tasks list will show &quot;Team&quot; for it.</p>
+                            </div>
+                          ) : (
+                            <ReadOnlyField label="Assigned To" value={assignedToDisplay} />
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Card 3: Time Lines (all read-only) */}
+                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-2xl shadow-teal-700/40 ring-2 ring-teal-700 transition-transform duration-200 hover:-translate-y-1">
+                      <CardHeader className="rounded-t-xl bg-linear-to-r from-teal-900 to-emerald-600 py-3">
+                        <CardTitle className="text-base font-semibold tracking-wide text-white">Time Lines</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid grid-cols-1 gap-4">
+                          <TextRow label="Create Date" value={formatDateTime(task.createdAt)} />
+                          <TextRow label="Assigned Date" value={formatDateTime(task.assignedAt)} />
+                          <TextRow label="Expected End Date" value={formatEndDateTime(task.endDate, task.endTime)} />
+                          <TextRow label="Actual End Date" value={task.status === "Done" ? formatDateTime(task.completedDate) : ""} />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </div>
 
                 {canManage ? (
-                  <>
-                    <div className="grid grid-cols-1 gap-6 border-t border-gray-100 pt-6 md:grid-cols-2">
-                      <div className="space-y-2">
-                        <Label>Task Type</Label>
-                        <SearchableSelect
-                          options={taskTypes.map((entry) => entry.name)}
-                          value={taskType}
-                          onChange={handleTaskTypeChange}
-                          onAddNew={handleAddTaskType}
-                          placeholder="Search or add a task type..."
-                          disabled={!scopeReady}
-                          disabledMessage={!scopeReady ? "This task has no task source set." : undefined}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Sub-Task Type</Label>
-                        <SearchableSelect
-                          options={subTypeOptions}
-                          value={subTaskType}
-                          onChange={setSubTaskType}
-                          onAddNew={handleAddSubTaskType}
-                          placeholder="Search or add a sub-task type..."
-                          disabled={!taskType}
-                          disabledMessage={!taskType ? "Select a task type first." : undefined}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Assigned To</Label>
-                      <EmployeeMultiSelect
-                        employees={employees}
-                        selectedEmpIds={assignedToEmpIds}
-                        onChange={setAssignedToEmpIds}
-                        placeholder="Unassigned"
-                      />
-                      <p className="text-xs text-muted-foreground">Select multiple employees to assign this task to a team - the Tasks list will show &quot;Team&quot; for it.</p>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-6 md:grid-cols-3">
-                      <ReferenceField label="Project No" value={projectNo} onChange={setProjectNo} />
-                      <ReferenceField label="Work-Order No" value={workOrderNo} onChange={setWorkOrderNo} />
-                      <ReferenceField label="Tender No" value={tenderNo} onChange={setTenderNo} />
-                    </div>
-                    <p className="-mt-4 text-xs text-muted-foreground">Leave all three blank to mark this as an internal task.</p>
-
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <div className="space-y-2">
-                        <Label>End Date</Label>
-                        <input
-                          type="date"
-                          className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600"
-                          value={endDate}
-                          onChange={(e) => setEndDate(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>End Time</Label>
-                        <input
-                          type="time"
-                          className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600"
-                          value={endTime}
-                          onChange={(e) => setEndTime(e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                      <div className="space-y-2">
-                        <Label>Task Status</Label>
-                        <Select value={taskStatus} onValueChange={setTaskStatus}>
-                          <SelectTrigger className="h-10 w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {TASK_STATUSES.map((option) => (
-                              <SelectItem key={option} value={option}>{option}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <ReadOnlyField label="Completed Date" value={task.status === "Done" ? formatDate(task.completedDate) : ""} />
-                    </div>
-
-                    <div className="flex justify-end gap-4 border-t border-gray-100 pt-6">
-                      <Button variant="outline" onClick={() => router.push("/tasks")} className="bg-orange-700 text-white hover:bg-orange-500">
-                        Cancel
-                      </Button>
-                      <Button onClick={handleSubmit} disabled={saving} className="bg-cyan-900 hover:bg-cyan-700">
-                        {saving ? "Saving..." : "Save Changes"}
-                      </Button>
-                    </div>
-                  </>
+                  <div className="flex justify-end gap-4 border-t border-gray-100 pt-6">
+                    <Button
+                      variant="outline"
+                      onClick={() => router.push("/tasks")}
+                      className="bg-orange-700 text-white hover:bg-orange-500"
+                    >
+                      Cancel
+                    </Button>
+                    <Button onClick={handleSubmit} disabled={saving} className="bg-cyan-900 hover:bg-cyan-700">
+                      {saving ? "Saving..." : "Save Changes"}
+                    </Button>
+                  </div>
                 ) : (
                   <>
                     <div className="grid grid-cols-1 gap-6 border-t border-gray-100 pt-6 md:grid-cols-3">
                       <ReadOnlyField label="Project No" value={task.projectNo?.number || ""} />
-                      <ReadOnlyField label="Work-Order No" value={task.workOrderNo?.number || ""} />
-                      <ReadOnlyField label="Tender No" value={task.tenderNo?.number || ""} />
-                    </div>
-                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                      <ReadOnlyField label="End Date" value={task.endDate ? formatDate(task.endDate) : ""} />
-                      <ReadOnlyField label="End Time" value={task.endTime || ""} />
-                      <ReadOnlyField label="Task Status" value={task.status} />
-                      <ReadOnlyField label="Completed Date" value={task.status === "Done" ? formatDate(task.completedDate) : ""} />
                     </div>
                     <div className="flex justify-end border-t border-gray-100 pt-6">
                       <Button variant="outline" onClick={() => router.push("/tasks")}>Back</Button>
@@ -536,7 +788,9 @@ export default function EditTaskPage() {
             </CardContent>
           </Card>
 
-          <Card className="shadow-sm lg:col-span-1 lg:sticky lg:top-4 lg:self-start">
+          {/* Right: Notes - narrower fixed-width column, stays pinned while
+              the task-information card scrolls. */}
+          <Card className="min-w-0 shadow-sm lg:sticky lg:top-4 lg:self-start">
             <CardHeader>
               <CardTitle className="text-2xl">Notes</CardTitle>
               <p className="text-xs text-muted-foreground">
@@ -576,7 +830,12 @@ export default function EditTaskPage() {
                   displayNotes.map((note, index) => (
                     <div key={note._id || index} className="rounded-md border bg-slate-50 p-3 text-sm shadow-sm">
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                        <span className="font-semibold">{note.authorName || note.authorEmpId}</span>
+                        <PersonName
+                          name={note.authorName || note.authorEmpId}
+                          photo={employeePhotoByEmpId.get(note.authorEmpId)}
+                          size="xs"
+                          nameClassName="font-semibold"
+                        />
                         <span className="text-xs text-muted-foreground">{formatDateTime(note.createdAt)}</span>
                       </div>
                       <p className="whitespace-pre-wrap">{note.text}</p>
@@ -588,28 +847,34 @@ export default function EditTaskPage() {
           </Card>
         </div>
       ) : null}
-    </div>
-  );
-}
 
-function ReferenceField({ label, value, onChange }: { label: string; value: { number: string; description: string; vertical: string; subVertical: string; status: string; state: string }; onChange: (value: { number: string; description: string; vertical: string; subVertical: string; status: string; state: string }) => void }) {
-  return (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      <input
-        type="text"
-        className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600"
-        placeholder="Number"
-        value={value.number}
-        onChange={(e) => onChange({ ...value, number: e.target.value })}
-      />
-      <input
-        type="text"
-        className="h-9 w-full rounded-md border bg-white px-3 text-sm outline-none focus:border-cyan-600"
-        placeholder="Description"
-        value={value.description}
-        onChange={(e) => onChange({ ...value, description: e.target.value })}
-      />
+      {/* "Are you sure?" confirmation for the status icon buttons */}
+      <Dialog
+        open={pendingAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingAction(null);
+        }}
+      >
+        <DialogContent showCloseButton={false}>
+          <DialogHeader className="items-center text-center sm:items-start sm:text-left">
+            {pending && (
+              <div className={`mb-1 flex size-10 items-center justify-center rounded-full ${pending.mediaClass}`}>
+                <pending.Icon className="size-5" />
+              </div>
+            )}
+            <DialogTitle>Confirm {pending?.label}</DialogTitle>
+            <DialogDescription>Are you sure you want to {pending?.confirmText}?</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingAction(null)}>
+              No, cancel
+            </Button>
+            <Button onClick={handleConfirmStatusAction} className={`text-white ${pending?.buttonClass ?? ""}`}>
+              Yes, {pending?.label}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

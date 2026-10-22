@@ -103,8 +103,17 @@ export async function POST(request) {
     const description = String(body.description || "").trim();
     if (!description) return Response.json({ message: "Task description is required." }, { status: 400 });
 
-    const taskSource = TASK_SOURCES.includes(body.taskSource) ? body.taskSource : undefined;
-    const taskVertical = taskSource === "Project" ? String(body.taskVertical || "").trim() || undefined : undefined;
+    // Task Type is "Internal" or "Project". Both are also valid Task Sources, so
+    // the matching Task Source is stored too - this keeps the Tasks list's
+    // Task Source filter working for tasks created from the new form.
+    const taskType = String(body.taskType || "").trim() || undefined;
+    const taskSource = ["Internal", "Project"].includes(taskType)
+      ? taskType
+      : TASK_SOURCES.includes(body.taskSource)
+        ? body.taskSource
+        : undefined;
+    // Vertical is now captured for every task type (not only "Project").
+    const taskVertical = String(body.taskVertical || "").trim() || undefined;
 
     let assignedToEmpIds = [...new Set((body.assignedToEmpIds || []).filter(Boolean))];
     if (!canManage) {
@@ -125,7 +134,7 @@ export async function POST(request) {
       description,
       taskSource,
       taskVertical,
-      taskType: String(body.taskType || "").trim() || undefined,
+      taskType,
       subTaskType: String(body.subTaskType || "").trim() || undefined,
       projectNo: normalizeReference(body.projectNo),
       workOrderNo: normalizeReference(body.workOrderNo),

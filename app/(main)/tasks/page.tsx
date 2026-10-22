@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Pencil } from "lucide-react";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import PageHeader from "@/app/_components/PageHeader";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import { Button } from "@/components/ui/button";
@@ -47,6 +49,8 @@ type Task = {
   taskId: string;
   description: string;
   status: string;
+  taskSource?: string;
+  taskVertical?: string;
   taskType?: string;
   subTaskType?: string;
   createdByEmpId: string;
@@ -87,6 +91,17 @@ function formatDate(value: string | undefined) {
   return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+function formatDateTime(value: string | undefined) {
+  if (!value) return "-";
+  return new Date(value).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function ageLabel(createdAt: string, closedAt: string | undefined, now: number) {
   const start = new Date(createdAt).getTime();
   const end = closedAt ? new Date(closedAt).getTime() : now;
@@ -94,6 +109,73 @@ function ageLabel(createdAt: string, closedAt: string | undefined, now: number) 
   const days = Math.floor(diffMs / 86400000);
   const hours = Math.floor((diffMs % 86400000) / 3600000);
   return `${days}d ${hours}h`;
+}
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 text-xs">
+      <span className="w-28 shrink-0 font-medium text-muted-foreground">{label}</span>
+      <span className="min-w-0 break-words text-foreground">{value || "-"}</span>
+    </div>
+  );
+}
+
+// Task ID cell: hovering it opens a card with every detail of the task.
+function TaskIdHover({ task, now }: { task: Task; now: number }) {
+  const assignedTo = (task.assignedToNames || []).map((employee) => employee.name).join(", ");
+  const endDate = task.endDate
+    ? `${formatDate(task.endDate)}${task.endTime ? `, ${task.endTime}` : ""}`
+    : "";
+  const reference = (ref?: Reference) =>
+    ref?.number ? (
+      <span>
+        {ref.number}
+        {ref.status ? ` (${ref.status})` : ""}
+        {ref.description ? <span className="block text-muted-foreground">{ref.description}</span> : null}
+      </span>
+    ) : (
+      ""
+    );
+
+  return (
+    <HoverCard openDelay={150} closeDelay={80}>
+      <HoverCardTrigger asChild>
+        <span className="cursor-pointer whitespace-nowrap font-semibold text-cyan-800 hover:underline">
+          {task.taskId}
+        </span>
+      </HoverCardTrigger>
+      <HoverCardContent align="start" className="max-h-[70vh] w-[26rem] max-w-[90vw] overflow-y-auto p-0">
+        <div className="flex items-center justify-between gap-2 rounded-t-lg bg-cyan-900 px-3 py-2 text-white">
+          <span className="text-sm font-semibold">{task.taskId}</span>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_BADGE[task.status] || "bg-slate-100 text-slate-700"}`}>
+            {task.status}
+          </span>
+        </div>
+        <div className="space-y-2 p-3">
+          <p className="whitespace-pre-wrap break-words text-sm">{task.description}</p>
+          <div className="space-y-1.5 border-t pt-2">
+            {task.taskSource && task.taskSource !== task.taskType && (
+              <DetailRow label="Task Source" value={task.taskSource} />
+            )}
+            <DetailRow label="Task Type" value={task.taskType} />
+            <DetailRow label="Vertical" value={task.taskVertical} />
+            <DetailRow label="Sub-vertical" value={task.subTaskType} />
+            <DetailRow label="Created By" value={task.createdByName || task.createdByEmpId} />
+            <DetailRow label="Created On" value={formatDateTime(task.createdAt)} />
+            <DetailRow label="Assigned By" value={task.assignedByName} />
+            <DetailRow label="Assigned To" value={assignedTo} />
+            <DetailRow label="Assigned On" value={formatDateTime(task.assignedAt)} />
+            <DetailRow label="End Date" value={endDate} />
+            {task.status === "Done" && <DetailRow label="Completed On" value={formatDateTime(task.completedDate)} />}
+            <DetailRow label="Age" value={ageLabel(task.createdAt, task.closedAt, now)} />
+            <DetailRow label="Project No" value={task.projectNo?.number} />
+            <DetailRow label="Work-Order No" value={reference(task.workOrderNo)} />
+            <DetailRow label="Tender No" value={reference(task.tenderNo)} />
+          </div>
+        </div>
+      </HoverCardContent>
+    </HoverCard>
+  );
 }
 
 export default function TasksPage() {
@@ -240,6 +322,11 @@ export default function TasksPage() {
   }, [loadTasks]);
 
   const columns = useMemo<ColumnDef<Task>[]>(() => [
+    {
+      key: "taskId",
+      label: "Task ID",
+      render: (_value, row) => <TaskIdHover task={row} now={now} />,
+    },
     {
       key: "description",
       label: "Description",
@@ -431,6 +518,19 @@ export default function TasksPage() {
         onCreate={() => router.push("/tasks/create")}
         createLabel="Create Task"
         filterSlot={filterSlot}
+        renderActions={(row) => (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-orange-500 hover:text-orange-700"
+            title={canManage ? "Edit task" : "View task"}
+            aria-label={canManage ? `Edit task ${row.taskId}` : `View task ${row.taskId}`}
+            onClick={() => router.push(`/tasks/${row._id}/edit`)}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+        )}
         emptyMessage={error || "No tasks found."}
       />
       {error && <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
