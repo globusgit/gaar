@@ -110,7 +110,7 @@ export default function OrganizationSettingsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 px-0 md:px-4 lg:px-8">
+      <div className="space-y-4 px-0 md:px-3 lg:px-4">
         <PageHeader title="Organization Settings" />
         <div className="text-center py-12 text-slate-500">
           Loading organization settings...
@@ -120,7 +120,7 @@ export default function OrganizationSettingsPage() {
   }
 
   return (
-    <div className="space-y-6 px-0 md:px-4 lg:px-8">
+    <div className="space-y-4 px-0 md:px-3 lg:px-4">
       <PageHeader title="Organization Settings" />
 
       <form onSubmit={handleSubmit}>

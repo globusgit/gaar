@@ -8,26 +8,49 @@ import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 
 export const TASK_MANAGE_ROLES = ["ADMIN", "DIRECTOR", "MANAGER", "HR"];
 
-export const TASK_ORG_WIDE_ROLES = ["ADMIN", "DIRECTOR", "MANAGER", "HR", "SYS_ADMIN"];
+// Roles that can see every task of their organization. Everybody else - including
+// ADMIN / DIRECTOR / MANAGER / HR - only sees the tasks they are personally
+// involved in (see taskVisibilityFilter below).
+export const TASK_UNRESTRICTED_ROLES = ["SYS_ADMIN"];
+
+/**
+ * Task isolation: a user can only see a task when they
+ *   - created it,
+ *   - assigned it to somebody, or
+ *   - are one of the people it is assigned to.
+ * So a task a director assigns is visible only to that director and the
+ * assignee(s); tasks a person creates for themselves are visible only to them.
+ * Returns an object that can be spread into a Mongo query ({} = no restriction).
+ */
+export function taskVisibilityFilter(identity) {
+  if (TASK_UNRESTRICTED_ROLES.includes(identity.role)) return {};
+  return {
+    $or: [
+      { createdByEmpId: identity.username },
+      { assignedByEmpId: identity.username },
+      { assignedToEmpIds: identity.username },
+    ],
+  };
+}
+
+export function canViewTask(task, identity) {
+  if (TASK_UNRESTRICTED_ROLES.includes(identity.role)) return true;
+  return (
+    task.createdByEmpId === identity.username ||
+    task.assignedByEmpId === identity.username ||
+    (task.assignedToEmpIds || []).includes(identity.username)
+  );
+}
 
 export async function scopedTaskQuery(identity) {
-  const query = { orgId: identity.orgId };
-  if (!TASK_ORG_WIDE_ROLES.includes(identity.role)) {
-    query.$or = [
-      { assignedToEmpIds: { $in: [identity.username] } },
-      { createdByEmpId: identity.username },
-    ];
-  }
-  return query;
+  return { orgId: identity.orgId, ...taskVisibilityFilter(identity) };
 }
 
 export async function scopedTask(id, identity) {
   if (!mongoose.isValidObjectId(id)) throw new Error("Invalid task.");
   const task = await Task.findOne({ _id: id, orgId: identity.orgId });
   if (!task) throw new Error("Task not found.");
-
-  if (TASK_ORG_WIDE_ROLES.includes(identity.role)) return task;
-  if (task.createdByEmpId === identity.username || (task.assignedToEmpIds || []).includes(identity.username)) return task;
+  if (canViewTask(task, identity)) return task;
   throw new Error("You are not allowed to access this task.");
 }
 

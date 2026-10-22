@@ -61,6 +61,7 @@ export async function GET(request) {
     const search = searchParams.get("search")?.trim() || "";
 
     const [allOrgTasks, myTasks, assignedToMeTasks] = await Promise.all([
+      // Dashboard counts are intentionally organization-wide (not isolated).
       Task.find({
         orgId: identity.orgId,
         assignedToEmpIds: { $exists: true, $ne: [] },

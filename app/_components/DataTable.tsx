@@ -105,7 +105,7 @@ export default function DataTable<T>({
   };
 
   return (
-    <section className="min-w-0 max-w-full space-y-4 p-3 sm:p-4 lg:p-6" aria-busy={loading}>
+    <section className="min-w-0 max-w-full space-y-3 p-2 sm:p-3 lg:p-4" aria-busy={loading}>
       {title && (
         <h1 className="bg-gradient-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 rounded-md text-lg font-semibold">{title}</h1>
       )}

@@ -22,11 +22,13 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { Label } from "@/components/ui/label";
+import { PersonAvatar } from "@/app/_components/PersonAvatar";
 
 type Props = {
   placeholder?: string;
   value?: string;
+  /** Photo filename of the currently selected value, so the trigger can show it. */
+  valuePhoto?: string | null;
   fetchUrl: (query: string) => string;
   onSelect: (item: any) => void;
   displayField?: string;
@@ -36,6 +38,7 @@ type Props = {
 export default function EmployeeSearch({
   placeholder = "Search...",
   value,
+  valuePhoto,
   fetchUrl,
   onSelect,
   displayField = "name",
@@ -85,9 +88,17 @@ export default function EmployeeSearch({
         <Button
           variant="outline"
           role="combobox"
-          className="w-full justify-between"
+          className={cn(
+            "w-full justify-between gap-2",
+            error && "border-red-500",
+          )}
         >
-          {value || placeholder}
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
+            {value ? (
+              <PersonAvatar name={value} photo={valuePhoto} size="xs" />
+            ) : null}
+            <span className="min-w-0 flex-1 truncate">{value || placeholder}</span>
+          </span>
           <ChevronsUpDown className="h-4 w-4 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -124,7 +135,22 @@ export default function EmployeeSearch({
                       search === item[displayField] ? "opacity-100" : "opacity-0",
                     )}
                   />
-                  {item[displayField]}
+                  <PersonAvatar
+                    name={item[displayField]}
+                    photo={item.photo}
+                    size="sm"
+                    className="mr-2"
+                  />
+                  <div className="flex min-w-0 flex-col">
+                    <span className="font-medium [overflow-wrap:anywhere]">
+                      {item[displayField]}
+                    </span>
+                    {(item.empId || item.designation) && (
+                      <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        {[item.empId, item.designation].filter(Boolean).join(" • ")}
+                      </span>
+                    )}
+                  </div>
                 </CommandItem>
               ))}
             </CommandGroup>

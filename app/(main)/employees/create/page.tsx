@@ -52,6 +52,7 @@ type FormData = {
   isManager: boolean;
   managerId: string;
   managerName: string;
+  managerPhoto: string;
   modules: string[];
   orgId: string;
 };
@@ -82,6 +83,7 @@ export default function CreateEmployee() {
     isManager: false,
     managerId: "",
     managerName: "",
+    managerPhoto: "",
     modules: [],
     orgId: orgId,
   }));
@@ -185,6 +187,7 @@ export default function CreateEmployee() {
       const formData = new FormData();
 
       Object.entries(form || {}).forEach(([key, value]) => {
+        if (key === "managerPhoto") return;
         if (value !== undefined && value !== null) {
           if (key === "modules" && Array.isArray(value)) {
             value.forEach((m) => formData.append("modules", m));
@@ -221,6 +224,7 @@ export default function CreateEmployee() {
         isManager: false,
         managerId: "",
         managerName: "",
+        managerPhoto: "",
         modules: [],
         orgId: "",
       });
@@ -235,7 +239,7 @@ export default function CreateEmployee() {
   };
 
   return (
-    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
+    <div className="space-y-3 p-2 sm:p-3 lg:p-4">
       <PageHeader title="Create New Employee" />
 
       {successMessage && (
@@ -350,7 +354,13 @@ export default function CreateEmployee() {
                 error={errors.orgId ? "* This is Mandatory" : undefined}
                 value={form.orgId}
                 onValueChange={(value) => {
-                  setForm({ ...form, orgId: value });
+                  setForm({
+                    ...form,
+                    orgId: value,
+                    managerId: "",
+                    managerName: "",
+                    managerPhoto: "",
+                  });
                   if (errors.orgId) setErrors({ ...errors, orgId: false });
                 }}
                 options={organizations.map((o) => ({
@@ -373,6 +383,7 @@ export default function CreateEmployee() {
                   // previously selected reporting manager.
                   managerId: becameDirector ? "" : prev.managerId,
                   managerName: becameDirector ? "" : prev.managerName,
+                  managerPhoto: becameDirector ? "" : prev.managerPhoto,
                   modules: modulesManuallyEdited
                     ? stripDirectorOnlyModules(value, prev.modules)
                     : getDefaultModulesForForm(value, prev.isManager),
@@ -483,6 +494,7 @@ export default function CreateEmployee() {
                     : "Search manager..."
                 }
                 value={form.managerName}
+                valuePhoto={form.managerPhoto}
                 fetchUrl={fetchManagerUrl}
                 displayField="name"
                 error={!!errors.managerName}
@@ -491,6 +503,7 @@ export default function CreateEmployee() {
                     ...form,
                     managerId: m._id,
                     managerName: m.name,
+                    managerPhoto: m.photo || "",
                   });
                   if (errors.managerName)
                     setErrors({ ...errors, managerName: false });

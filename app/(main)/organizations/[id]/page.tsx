@@ -316,9 +316,9 @@ export default function EditOrganizationPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-2 sm:p-3 lg:p-4">
       <PageHeader title="Edit Organization" />
-      <div className="bg-white shadow rounded-xl border border-cyan-100 p-6 mt-5">
+      <div className="bg-white shadow rounded-xl border border-cyan-100 p-6 mt-3">
         
         <form
           onSubmit={handleSubmit}

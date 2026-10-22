@@ -287,7 +287,7 @@ export default function EditTenderPage() {
   }
 
   return (
-    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
+    <div className="space-y-3 p-2 sm:p-3 lg:p-4">
       <PageHeader title="Edit Tender" />
 
       <div className="mt-4 grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-4">

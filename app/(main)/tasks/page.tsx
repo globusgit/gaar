@@ -17,8 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import MultiSelectDropdown from "@/app/_components/MultiSelectDropdown";
-import { TASK_SOURCES } from "@/app/_components/taskConstants";
+import SearchableSelect from "@/app/_components/SearchableSelect";
 
 const TASK_MANAGE_ROLES = ["ADMIN", "DIRECTOR", "MANAGER", "HR"];
 
@@ -72,19 +71,26 @@ type Task = {
   closedAt?: string;
 };
 
-type TaskFilterOptions = {
-  taskSources: string[];
-  taskVerticals: string[];
-  taskTypes: string[];
-  subTaskTypes: string[];
-};
+// Task Type choices - same as the Create Task page.
+const TASK_TYPE_OPTIONS = ["Internal", "Project"];
 
-const EMPTY_FILTER_OPTIONS: TaskFilterOptions = {
-  taskSources: [],
-  taskVerticals: [],
-  taskTypes: [],
-  subTaskTypes: [],
-};
+// Verticals / Sub-verticals live in the master lists (System List), exactly as
+// on the Create Task page:
+//   Verticals     -> listName "VERTICAL"
+//   Sub-verticals -> listName = the parent vertical's name
+async function fetchMasterList(listName: string): Promise<string[]> {
+  try {
+    const response = await fetch(`/api/system-list?listName=${encodeURIComponent(listName)}`, { cache: "no-store" });
+    if (!response.ok) return [];
+    const json = await response.json();
+    const items: { listItem?: string; status?: string }[] = Array.isArray(json?.data) ? json.data : [];
+    return items
+      .filter((item) => item?.listItem && item.status !== "Inactive")
+      .map((item) => String(item.listItem));
+  } catch {
+    return [];
+  }
+}
 
 function formatDate(value: string | undefined) {
   if (!value) return "-";
@@ -114,7 +120,7 @@ function ageLabel(createdAt: string, closedAt: string | undefined, now: number) 
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2 text-xs">
-      <span className="w-28 shrink-0 font-medium text-muted-foreground">{label}</span>
+      <span className="w-24 shrink-0 font-medium text-muted-foreground">{label}</span>
       <span className="min-w-0 break-words text-foreground">{value || "-"}</span>
     </div>
   );
@@ -144,7 +150,12 @@ function TaskIdHover({ task, now }: { task: Task; now: number }) {
           {task.taskId}
         </span>
       </HoverCardTrigger>
-      <HoverCardContent align="start" className="max-h-[70vh] w-[26rem] max-w-[90vw] overflow-y-auto p-0">
+      <HoverCardContent
+        align="start"
+        collisionPadding={12}
+        style={{ maxHeight: "var(--radix-hover-card-content-available-height)" }}
+        className="w-[38rem] max-w-[92vw] overflow-y-auto p-0"
+      >
         <div className="flex items-center justify-between gap-2 rounded-t-lg bg-cyan-900 px-3 py-2 text-white">
           <span className="text-sm font-semibold">{task.taskId}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_BADGE[task.status] || "bg-slate-100 text-slate-700"}`}>
@@ -153,7 +164,7 @@ function TaskIdHover({ task, now }: { task: Task; now: number }) {
         </div>
         <div className="space-y-2 p-3">
           <p className="whitespace-pre-wrap break-words text-sm">{task.description}</p>
-          <div className="space-y-1.5 border-t pt-2">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 border-t pt-2 sm:grid-cols-2">
             {task.taskSource && task.taskSource !== task.taskType && (
               <DetailRow label="Task Source" value={task.taskSource} />
             )}
@@ -189,18 +200,20 @@ export default function TasksPage() {
   const [employees, setEmployees] = useState<{ _id: string; empId: string; name: string }[]>([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [size, setSize] = useState(20);
+  const [size, setSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
-  const [taskSourceFilter, setTaskSourceFilter] = useState<string[]>([]);
-  const [taskVerticalFilter, setTaskVerticalFilter] = useState("");
+  // Filters: Task Type (Internal / Project), Vertical and Sub-vertical.
+  // The Sub-vertical is stored on the task as `subTaskType`.
   const [taskTypeFilter, setTaskTypeFilter] = useState("");
-  const [subTaskTypeFilter, setSubTaskTypeFilter] = useState("");
-  const [filterOptions, setFilterOptions] = useState<TaskFilterOptions>(EMPTY_FILTER_OPTIONS);
+  const [taskVerticalFilter, setTaskVerticalFilter] = useState("");
+  const [subVerticalFilter, setSubVerticalFilter] = useState("");
+  const [verticalOptions, setVerticalOptions] = useState<string[]>([]);
+  const [subVerticalOptions, setSubVerticalOptions] = useState<string[]>([]);
 
   const [projectNoSearch, setProjectNoSearch] = useState("");
   const [projectNoQuery, setProjectNoQuery] = useState("");
@@ -227,33 +240,40 @@ export default function TasksPage() {
     return () => window.clearTimeout(timer);
   }, [tenderNoSearch]);
 
-  const loadFilterOptions = useCallback(async () => {
-    const params = new URLSearchParams();
-    taskSourceFilter.forEach((source) => params.append("taskSource", source));
-    if (taskVerticalFilter) params.set("taskVertical", taskVerticalFilter);
-    if (taskTypeFilter) params.set("taskType", taskTypeFilter);
-    try {
-      const response = await fetch(`/api/tasks/filters?${params}`, { cache: "no-store" });
-      if (response.ok) setFilterOptions(await response.json());
-    } catch {
-      // Non-fatal
-    }
-  }, [taskSourceFilter, taskVerticalFilter, taskTypeFilter]);
-
+  // Verticals come from the master list.
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadFilterOptions(), 0);
-    return () => window.clearTimeout(timer);
-  }, [loadFilterOptions]);
+    let cancelled = false;
+    fetchMasterList("VERTICAL").then((list) => {
+      if (!cancelled) setVerticalOptions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Sub-vertical options depend on the selected Vertical.
+  useEffect(() => {
+    let cancelled = false;
+    if (!taskVerticalFilter) {
+      setSubVerticalOptions([]);
+      return;
+    }
+    fetchMasterList(taskVerticalFilter).then((list) => {
+      if (!cancelled) setSubVerticalOptions(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [taskVerticalFilter]);
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
     setError("");
     const params = new URLSearchParams({ page: String(page), limit: String(size) });
     if (search) params.set("search", search);
-    taskSourceFilter.forEach((source) => params.append("taskSource", source));
-    if (taskVerticalFilter) params.set("taskVertical", taskVerticalFilter);
     if (taskTypeFilter) params.set("taskType", taskTypeFilter);
-    if (subTaskTypeFilter) params.set("subTaskType", subTaskTypeFilter);
+    if (taskVerticalFilter) params.set("taskVertical", taskVerticalFilter);
+    if (subVerticalFilter) params.set("subTaskType", subVerticalFilter);
     if (projectNoQuery) params.set("projectNo", projectNoQuery);
     if (workOrderNoQuery) params.set("workOrderNo", workOrderNoQuery);
     if (tenderNoQuery) params.set("tenderNo", tenderNoQuery);
@@ -273,10 +293,9 @@ export default function TasksPage() {
     page,
     size,
     search,
-    taskSourceFilter,
-    taskVerticalFilter,
     taskTypeFilter,
-    subTaskTypeFilter,
+    taskVerticalFilter,
+    subVerticalFilter,
     projectNoQuery,
     workOrderNoQuery,
     tenderNoQuery,
@@ -428,70 +447,47 @@ export default function TasksPage() {
   ], [canManage, currentEmpId, employees, busyId, runAction, now]);
 
   const filterSlot = (
-    <div className="flex flex-wrap items-center gap-2">
-      <MultiSelectDropdown
-        label="Task Source"
-        options={filterOptions.taskSources}
-        selected={taskSourceFilter}
-        onChange={(values) => { setTaskSourceFilter(values); setPage(1); }}
-        placeholder="All Sources"
-      />
-      <div>
-        <Label className="mb-1 block text-xs font-semibold text-muted-foreground">Vertical</Label>
-        <Select
-          value={taskVerticalFilter}
-          disabled={taskSourceFilter.length !== 1 || filterOptions.taskVerticals.length === 0}
-          onValueChange={(value) => { setTaskVerticalFilter(value); setPage(1); }}
-        >
-          <SelectTrigger className="h-9 min-w-[190px]">
-            <SelectValue placeholder={taskSourceFilter.length === 1 ? "All Verticals" : "Select a source first"} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All Verticals</SelectItem>
-            {filterOptions.taskVerticals.map((v) => (
-              <SelectItem key={v} value={v}>{v}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="w-[190px]">
         <Label className="mb-1 block text-xs font-semibold text-muted-foreground">Task Type</Label>
-        <Select
+        <SearchableSelect
+          options={TASK_TYPE_OPTIONS}
           value={taskTypeFilter}
-          disabled={!taskSourceFilter.length}
-          onValueChange={(value) => { setTaskTypeFilter(value); setSubTaskTypeFilter(""); setPage(1); }}
-        >
-          <SelectTrigger className="h-9 min-w-[190px]">
-            <SelectValue placeholder={!taskSourceFilter.length ? "Select a source first" : "All Task Types"} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All Task Types</SelectItem>
-            {filterOptions.taskTypes.map((t) => (
-              <SelectItem key={t} value={t}>{t}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onChange={(value) => { setTaskTypeFilter(value); setPage(1); }}
+          placeholder="All Task Types"
+        />
       </div>
-      <div>
-        <Label className="mb-1 block text-xs font-semibold text-muted-foreground">Sub-Task Type</Label>
-        <Select
-          value={subTaskTypeFilter}
-          disabled={!taskTypeFilter}
-          onValueChange={(value) => { setSubTaskTypeFilter(value); setPage(1); }}
-        >
-          <SelectTrigger className="h-9 min-w-[190px]">
-            <SelectValue placeholder={!taskTypeFilter ? "Select a type first" : "All Sub-Task Types"} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All Sub-Task Types</SelectItem>
-            {filterOptions.subTaskTypes.map((t) => (
-              <SelectItem key={t} value={t}>{t}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="w-[190px]">
+        <Label className="mb-1 block text-xs font-semibold text-muted-foreground">Vertical</Label>
+        <SearchableSelect
+          options={verticalOptions}
+          value={taskVerticalFilter}
+          onChange={(value) => { setTaskVerticalFilter(value); setSubVerticalFilter(""); setPage(1); }}
+          placeholder="All Verticals"
+        />
       </div>
-      {(taskSourceFilter.length > 0 || taskVerticalFilter || taskTypeFilter || subTaskTypeFilter) && (
-        <Button variant="outline" size="sm" className="h-9" onClick={() => { setTaskSourceFilter([]); setTaskVerticalFilter(""); setTaskTypeFilter(""); setSubTaskTypeFilter(""); setPage(1); }}>
+      <div className="w-[190px]">
+        <Label className="mb-1 block text-xs font-semibold text-muted-foreground">Sub-vertical</Label>
+        <SearchableSelect
+          options={subVerticalOptions}
+          value={subVerticalFilter}
+          onChange={(value) => { setSubVerticalFilter(value); setPage(1); }}
+          placeholder={taskVerticalFilter ? "All Sub-verticals" : "Select a vertical first"}
+          disabled={!taskVerticalFilter}
+        />
+      </div>
+      {(taskTypeFilter || taskVerticalFilter || subVerticalFilter) && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9"
+          onClick={() => {
+            setTaskTypeFilter("");
+            setTaskVerticalFilter("");
+            setSubVerticalFilter("");
+            setPage(1);
+          }}
+        >
           Clear Filters
         </Button>
       )}

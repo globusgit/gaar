@@ -73,6 +73,8 @@ type EmployeeForm = {
   email: string;
   designation: string;
   managerName: string;
+  managerObjId?: string;
+  managerPhoto?: string;
   isManager: boolean;
   orgId: string;
   photo: string;
@@ -100,6 +102,8 @@ export default function CreateEmployee() {
     email: "",
     designation: "",
     managerName: "",
+    managerObjId: "",
+    managerPhoto: "",
     isManager: false,
     orgId: "",
     photo: "",
@@ -122,14 +126,36 @@ export default function CreateEmployee() {
       const res = await fetch(`/api/employee/${employeeId}`);
       const data = (await res.json()) as EmployeeForm;
 
-setForm({
+      // Look up the current reporting manager so their photo can be shown.
+      let managerPhoto = "";
+      try {
+        if (data.managerName) {
+          const mRes = await fetch(
+            `/api/employee?search=${encodeURIComponent(data.managerName)}&limit=20&orgId=${encodeURIComponent(data.orgId || "")}`,
+          );
+          if (mRes.ok) {
+            const mData = await mRes.json();
+            const match = (Array.isArray(mData?.data) ? mData.data : []).find(
+              (e: any) =>
+                (data.managerObjId && e._id === data.managerObjId) ||
+                e.name === data.managerName,
+            );
+            managerPhoto = match?.photo || "";
+          }
+        }
+      } catch {
+        managerPhoto = "";
+      }
+
+      setForm({
         ...data,
+        managerPhoto,
         modules: stripDirectorOnlyModules(
           data.designation,
           sanitizeUserModules(data.modules),
         ),
       });
-     };
+    };
 
     loadEmployee();
   }, [employeeId]);
@@ -220,7 +246,7 @@ setForm({
 
   return (
      <>
-      <div className="space-y-4 p-3 sm:p-4 lg:p-6">
+      <div className="space-y-3 p-2 sm:p-3 lg:p-4">
       <PageHeader title="Update Employee" />
 
       <div className="container mx-auto">
@@ -360,12 +386,15 @@ setForm({
 <Label>Reporting Manager</Label>
 
                 <UserSearch
-                  orgId={session?.user?.orgId || ""}
+                  orgId={form.orgId || session?.user?.orgId || ""}
                   value={form.managerName}
+                  valuePhoto={form.managerPhoto}
                   onSelect={(user) => {
                     setForm({
                       ...form,
                       managerName: user.employeeName,
+                      managerObjId: user._id,
+                      managerPhoto: user.photo || "",
                     });
                   }}
                   placeholder="Search manager..."

@@ -169,11 +169,11 @@ export default function EditUserPage() {
   if (loading) return null;
 
   return (
-    <div className="space-y-4 px-0 md:px-4 lg:px-8">
+    <div className="space-y-3 px-0 md:px-3 lg:px-4">
       <PageHeader title="Update User" />
       {form.role === "DIRECTOR" && <DirectorAccess userId={String(params.id)} />}
 
-      <div className="container mx-auto pt-4">
+      <div className="container mx-auto pt-2">
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="text-2xl">User Information</CardTitle>

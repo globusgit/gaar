@@ -310,19 +310,18 @@ export default function TaskDashboardPage() {
               className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border border-slate-300 bg-white" /> No tasks</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-emerald-700" /> 0 pending</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-amber-700" /> 1 pending</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-red-700" /> 2+ pending</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border border-slate-300 bg-white" /> No tasks</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-emerald-700" /> 0 pending</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-amber-700" /> 1 pending</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-red-700" /> 2+ pending</span>
+            </div>
+            <Button variant="outline" onClick={handleExport} className="h-10 gap-2 px-4">
+              <Download className="h-4 w-4" />
+              Export CSV
+            </Button>
           </div>
-        </div>
-
-        <div className="mb-4 flex justify-end">
-          <Button variant="outline" onClick={handleExport} className="h-10 gap-2 px-4">
-            <Download className="h-4 w-4" />
-            Export CSV
-          </Button>
         </div>
 
         <div className="overflow-x-auto rounded-xl border bg-white shadow">

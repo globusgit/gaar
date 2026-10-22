@@ -111,7 +111,7 @@ export default function EditClientPage() {
   };
 
   return (
-    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
+    <div className="space-y-3 p-2 sm:p-3 lg:p-4">
       <PageHeader title="Edit Client" />
 
       <form onSubmit={handleSubmit} className="space-y-6">

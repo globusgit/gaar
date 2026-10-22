@@ -484,7 +484,7 @@ export default function EditTaskPage() {
 
   if (status === "loading") {
     return (
-      <div className="space-y-4 px-0 md:px-4 lg:px-8">
+      <div className="space-y-3 p-2 sm:p-3 lg:p-4">
         <PageHeader title="Task" />
       </div>
     );
@@ -502,15 +502,19 @@ export default function EditTaskPage() {
     );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 p-2 sm:p-3 lg:p-4">
       <PageHeader
         title={canManage ? "Edit Task" : "View Task"}
         left={
           task ? (
-            <>
-              <span className="truncate">Task ID : {task.taskId}</span>
-              <span className="truncate">Created By : {task.createdByName || task.createdByEmpId}</span>
-            </>
+            <span className="truncate rounded-md bg-white/90 px-3 py-1 text-sm font-bold text-cyan-900 shadow-sm">
+              {[
+                task.taskId,
+                task.assignedByName || task.createdByName || task.createdByEmpId,
+              ]
+                .filter(Boolean)
+                .join(" - ")}
+            </span>
           ) : undefined
         }
       />

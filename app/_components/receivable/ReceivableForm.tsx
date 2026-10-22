@@ -266,7 +266,7 @@ const handleSubmit = async () => {
   const referenceMatches = Math.round(referenceTotal * 100) === Math.round(enteredAmount * 100);
 
   return (
-    <div className="space-y-4 p-3 sm:p-4 lg:p-6">
+    <div className="space-y-3 p-2 sm:p-3 lg:p-4">
       <div className="bg-gradient-to-r from-cyan-500 to-cyan-900 text-white text-center py-2 rounded-xl text-lg font-semibold shadow">
         {id ? "Edit Receivable" : "Create Receivable"}
       </div>
