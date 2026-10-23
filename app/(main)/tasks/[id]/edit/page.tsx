@@ -754,6 +754,7 @@ export default function EditTaskPage() {
                                 selectedEmpIds={assignedToEmpIds}
                                 onChange={setAssignedToEmpIds}
                                 placeholder="Unassigned"
+                                showSelectedPreview
                               />
                               <p className="text-xs text-muted-foreground">Select multiple employees to assign this task to a team - the Tasks list will show &quot;Team&quot; for it.</p>
                             </div>

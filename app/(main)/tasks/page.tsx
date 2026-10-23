@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import PageHeader from "@/app/_components/PageHeader";
+import { PersonAvatar } from "@/app/_components/PersonAvatar";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import { Button } from "@/components/ui/button";
 import {
@@ -90,6 +91,52 @@ async function fetchMasterList(listName: string): Promise<string[]> {
   } catch {
     return [];
   }
+}
+
+// Assigned To cell: shows the name (or "Team (n)") and, on hover, the full list
+// of assigned employees with their photos.
+function AssigneesHover({ employees }: { employees: AssignedEmployee[] }) {
+  if (!employees.length) return <>-</>;
+  const label = employees.length === 1 ? employees[0].name : `Team (${employees.length})`;
+  return (
+    <HoverCard openDelay={150} closeDelay={80}>
+      <HoverCardTrigger asChild>
+        <span className="inline-flex cursor-pointer items-center gap-2">
+          <span className="flex shrink-0 -space-x-2">
+            {employees.slice(0, 3).map((employee) => (
+              <PersonAvatar
+                key={employee.empId}
+                name={employee.name}
+                photo={employee.photo}
+                size="xs"
+                className={employees.length > 1 ? "ring-2 ring-white" : ""}
+              />
+            ))}
+          </span>
+          <span>{label}</span>
+        </span>
+      </HoverCardTrigger>
+      <HoverCardContent
+        align="start"
+        collisionPadding={12}
+        style={{ maxHeight: "var(--radix-hover-card-content-available-height)" }}
+        className="w-72 max-w-[90vw] overflow-y-auto p-2"
+      >
+        <div className="mb-1 px-1 text-xs font-medium text-muted-foreground">
+          Assigned To ({employees.length})
+        </div>
+        <ul className="space-y-1">
+          {employees.map((employee) => (
+            <li key={employee.empId} className="flex items-center gap-2 rounded-md px-1 py-1">
+              <PersonAvatar name={employee.name} photo={employee.photo} size="sm" />
+              <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{employee.name}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{employee.empId}</span>
+            </li>
+          ))}
+        </ul>
+      </HoverCardContent>
+    </HoverCard>
+  );
 }
 
 function formatDate(value: string | undefined) {
@@ -407,12 +454,7 @@ export default function TasksPage() {
     {
       key: "assignedToNames",
       label: "Assigned To",
-      render: (_value, row) => {
-        const names = row.assignedToNames || [];
-        if (!names.length) return "-";
-        if (names.length === 1) return names[0].name;
-        return `Team (${names.length})`;
-      },
+      render: (_value, row) => <AssigneesHover employees={row.assignedToNames || []} />,
     },
     {
       key: "workOrderNo",
