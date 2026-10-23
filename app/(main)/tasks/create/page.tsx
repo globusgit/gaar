@@ -351,7 +351,7 @@ export default function CreateTaskPage() {
             >
               Cancel
             </Button>
-            <Button onClick={handleSubmit} disabled={loading} className="bg-cyan-900 hover:bg-cyan-700">
+            <Button variant="outline" onClick={handleSubmit} disabled={loading} className="bg-cyan-900 text-white hover:bg-cyan-700">
               {loading ? "Creating..." : "Create Task"}
             </Button>
           </div>

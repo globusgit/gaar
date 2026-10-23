@@ -791,7 +791,7 @@ export default function EditTaskPage() {
                     >
                       Cancel
                     </Button>
-                    <Button onClick={handleSubmit} disabled={saving} className="bg-cyan-900 hover:bg-cyan-700">
+                    <Button variant="outline" onClick={handleSubmit} disabled={saving} className="bg-cyan-900 text-white hover:bg-cyan-700">
                       {saving ? "Saving..." : "Save Changes"}
                     </Button>
                   </div>
