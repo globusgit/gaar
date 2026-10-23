@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import {
   Command,
   CommandEmpty,
@@ -46,6 +47,40 @@ const REFERENCE_CARD_TONES = {
   },
 };
 
+// Optional hover card that shows the full (wrapped) Work-Order / Tender number.
+// When `enabled` is false, or nothing is selected yet, children render unchanged.
+function HoverDetail({
+  enabled,
+  label,
+  value,
+  children,
+}: {
+  enabled: boolean;
+  label: string;
+  value: ReferenceValue;
+  children: ReactNode;
+}) {
+  if (!enabled || !value.number) return <>{children}</>;
+  return (
+    <HoverCard openDelay={100} closeDelay={50}>
+      <HoverCardTrigger asChild>
+        <div className="min-w-0 flex-1">{children}</div>
+      </HoverCardTrigger>
+      <HoverCardContent
+        align="start"
+        collisionPadding={12}
+        style={{ maxHeight: "var(--radix-hover-card-content-available-height)" }}
+        className="w-72 max-w-[90vw] overflow-y-auto text-sm [overflow-wrap:anywhere]"
+      >
+        <div>
+          <div className="text-xs font-medium text-muted-foreground">{label}</div>
+          <div className="font-semibold whitespace-pre-wrap">{value.number}</div>
+        </div>
+      </HoverCardContent>
+    </HoverCard>
+  );
+}
+
 function ReadOnlyField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="space-y-2">
@@ -63,11 +98,13 @@ function ReferenceNumberPicker({
   label,
   value,
   onChange,
+  hoverDetails = false,
 }: {
   tone: "workOrder" | "tender";
   label: string;
   value: ReferenceValue;
   onChange: (value: ReferenceValue) => void;
+  hoverDetails?: boolean;
 }) {
   const isWorkOrder = tone === "workOrder";
   const endpoint = isWorkOrder ? "/api/work-order/search" : "/api/tender/search";
@@ -122,13 +159,14 @@ function ReferenceNumberPicker({
 
   return (
     <div className="flex items-center gap-1">
+      <HoverDetail enabled={hoverDetails} label={label} value={value}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
             variant="outline"
             role="combobox"
-            className="h-9 min-w-0 flex-1 justify-between bg-white font-normal"
+            className="h-9 w-full min-w-0 flex-1 justify-between bg-white font-normal"
           >
             <span className="truncate">{value.number || `Search ${label}...`}</span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -164,6 +202,7 @@ function ReferenceNumberPicker({
           </Command>
         </PopoverContent>
       </Popover>
+      </HoverDetail>
       {value.number && (
         <Button
           type="button"
@@ -190,6 +229,8 @@ export default function ReferenceDetailCard({
   value,
   onChange,
   readOnly = false,
+  stacked = false,
+  hoverDetails = false,
 }: {
   title: string;
   numberLabel: string;
@@ -197,6 +238,10 @@ export default function ReferenceDetailCard({
   value: ReferenceValue;
   onChange?: (value: ReferenceValue) => void;
   readOnly?: boolean;
+  /** Show the number and status fields one below another instead of side by side. */
+  stacked?: boolean;
+  /** Show a hover card with the full wrapped Work-Order / Tender data. */
+  hoverDetails?: boolean;
 }) {
   const styles = REFERENCE_CARD_TONES[tone];
   const set =
@@ -208,10 +253,12 @@ export default function ReferenceDetailCard({
     <div className={`min-w-0 overflow-hidden rounded-lg border ${styles.card}`}>
       <div className={`px-4 py-2 text-sm font-semibold ${styles.header}`}>{title}</div>
       <div className="space-y-4 p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className={`grid grid-cols-1 gap-3 ${stacked ? "" : "sm:grid-cols-2"}`}>
           {readOnly ? (
             <>
-              <ReadOnlyField label={numberLabel} value={value.number} />
+              <HoverDetail enabled={hoverDetails} label={numberLabel} value={value}>
+                <ReadOnlyField label={numberLabel} value={value.number} />
+              </HoverDetail>
               <ReadOnlyField label="Status" value={value.status} />
             </>
           ) : (
@@ -222,6 +269,7 @@ export default function ReferenceDetailCard({
                   tone={tone}
                   label={numberLabel}
                   value={value}
+                  hoverDetails={hoverDetails}
                   onChange={(next) => onChange?.(next)}
                 />
               </div>

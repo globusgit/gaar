@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import PageHeader from "@/app/_components/PageHeader";
 import EmployeeMultiSelect from "@/app/_components/EmployeeMultiSelect";
 import SearchableSelect from "@/app/_components/SearchableSelect";
-import { PersonName } from "@/app/_components/PersonAvatar";
+import { PersonAvatar, PersonName } from "@/app/_components/PersonAvatar";
 import ReferenceDetailCard, { EMPTY_REFERENCE, ReferenceValue } from "@/app/_components/TaskReferenceDetailCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -507,13 +507,21 @@ export default function EditTaskPage() {
         title={canManage ? "Edit Task" : "View Task"}
         left={
           task ? (
-            <span className="truncate rounded-md bg-white/90 px-3 py-1 text-sm font-bold text-cyan-900 shadow-sm">
-              {[
-                task.taskId,
-                task.assignedByName || task.createdByName || task.createdByEmpId,
-              ]
-                .filter(Boolean)
-                .join(" - ")}
+            <span className="flex max-w-full items-center gap-1.5 rounded-md bg-white/90 px-3 py-1 text-sm font-bold text-cyan-900 shadow-sm">
+              <span className="shrink-0">{task.taskId}</span>
+              {(task.assignedByName || task.createdByName || task.createdByEmpId) && (
+                <>
+                  <span className="shrink-0">-</span>
+                  <PersonAvatar
+                    name={task.assignedByName || task.createdByName || task.createdByEmpId || ""}
+                    photo={task.assignedByName ? task.assignedByPhoto : task.createdByPhoto}
+                    size="xs"
+                  />
+                  <span className="truncate">
+                    {task.assignedByName || task.createdByName || task.createdByEmpId}
+                  </span>
+                </>
+              )}
             </span>
           ) : undefined
         }
@@ -602,9 +610,9 @@ export default function EditTaskPage() {
                     </div>
 
                     {/* Card 1: Sources */}
-                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-2xl shadow-cyan-700/40 ring-2 ring-cyan-700 transition-transform duration-200 hover:-translate-y-1">
-                      <CardHeader className="rounded-t-xl bg-linear-to-r from-cyan-900 to-cyan-600 py-3">
-                        <CardTitle className="text-base font-semibold tracking-wide text-white">Sources</CardTitle>
+                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-sm ring-1 ring-cyan-100 transition-transform duration-200 hover:-translate-y-1">
+                      <CardHeader className="rounded-t-xl bg-cyan-50 py-3">
+                        <CardTitle className="text-base font-semibold tracking-wide text-cyan-900">Sources</CardTitle>
                       </CardHeader>
                       <CardContent>
                         {canManage ? (
@@ -650,6 +658,8 @@ export default function EditTaskPage() {
                             {isProjectTask && (
                               <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-5 xl:grid-cols-2">
                                 <ReferenceDetailCard
+                                  stacked
+                                  hoverDetails
                                   title="Work-Order Details"
                                   numberLabel="Work-Order No"
                                   tone="workOrder"
@@ -657,6 +667,8 @@ export default function EditTaskPage() {
                                   onChange={setWorkOrderNo}
                                 />
                                 <ReferenceDetailCard
+                                  stacked
+                                  hoverDetails
                                   title="Tender Details"
                                   numberLabel="Tender No"
                                   tone="tender"
@@ -676,6 +688,8 @@ export default function EditTaskPage() {
                             {task.taskType === "Project" && (
                               <div className="grid grid-cols-1 gap-4 border-t border-gray-100 pt-5 xl:grid-cols-2">
                                 <ReferenceDetailCard
+                                  stacked
+                                  hoverDetails
                                   readOnly
                                   title="Work-Order Details"
                                   numberLabel="Work-Order No"
@@ -683,6 +697,8 @@ export default function EditTaskPage() {
                                   value={toReferenceValue(task.workOrderNo)}
                                 />
                                 <ReferenceDetailCard
+                                  stacked
+                                  hoverDetails
                                   readOnly
                                   title="Tender Details"
                                   numberLabel="Tender No"
@@ -700,9 +716,9 @@ export default function EditTaskPage() {
                   {/* Right column: Assigned, Time Lines */}
                   <div className="min-w-0 space-y-6">
                     {/* Card 2: Assigned */}
-                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-2xl shadow-indigo-700/40 ring-2 ring-indigo-700 transition-transform duration-200 hover:-translate-y-1">
-                      <CardHeader className="rounded-t-xl bg-linear-to-r from-indigo-900 to-indigo-600 py-3">
-                        <CardTitle className="text-base font-semibold tracking-wide text-white">Assigned</CardTitle>
+                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-sm ring-1 ring-indigo-100 transition-transform duration-200 hover:-translate-y-1">
+                      <CardHeader className="rounded-t-xl bg-indigo-50 py-3">
+                        <CardTitle className="text-base font-semibold tracking-wide text-indigo-900">Assigned</CardTitle>
                       </CardHeader>
                       <CardContent>
                         <div className="grid grid-cols-1 gap-5">
@@ -749,9 +765,9 @@ export default function EditTaskPage() {
                     </Card>
 
                     {/* Card 3: Time Lines (all read-only) */}
-                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-2xl shadow-teal-700/40 ring-2 ring-teal-700 transition-transform duration-200 hover:-translate-y-1">
-                      <CardHeader className="rounded-t-xl bg-linear-to-r from-teal-900 to-emerald-600 py-3">
-                        <CardTitle className="text-base font-semibold tracking-wide text-white">Time Lines</CardTitle>
+                    <Card className="min-w-0 overflow-visible bg-white pt-0 shadow-sm ring-1 ring-teal-100 transition-transform duration-200 hover:-translate-y-1">
+                      <CardHeader className="rounded-t-xl bg-teal-50 py-3">
+                        <CardTitle className="text-base font-semibold tracking-wide text-teal-900">Time Lines</CardTitle>
                       </CardHeader>
                       <CardContent>
                         <div className="grid grid-cols-1 gap-4">

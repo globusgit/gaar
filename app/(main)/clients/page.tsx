@@ -120,7 +120,7 @@ export default function ClientsPage() {
       render: (value, row) => (
         <HoverCard openDelay={200}>
           <HoverCardTrigger asChild>
-            <span className="cursor-pointer">{value || "—"}</span>
+            <span className="block max-w-[200px] cursor-pointer truncate">{value || "—"}</span>
           </HoverCardTrigger>
           <HoverCardContent side="right" align="start" className="w-[calc(100vw-2rem)] max-w-[500px] rounded-xl border bg-white shadow-2xl">
             <RecordHoverPreview
@@ -170,7 +170,7 @@ export default function ClientsPage() {
       label: "Address",
       width: "16%",
       render: (value) => (
-        <div className="min-w-48 whitespace-pre-wrap break-words">{value || ""}</div>
+        <span className="block max-w-[200px] cursor-default truncate">{value || ""}</span>
       ),
     },
     {

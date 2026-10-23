@@ -415,11 +415,6 @@ export default function TasksPage() {
       },
     },
     {
-      key: "projectNo",
-      label: "Project No",
-      render: (_value, row) => row.projectNo?.number || "",
-    },
-    {
       key: "workOrderNo",
       label: "Work-Order No",
       render: (_value, row) => row.workOrderNo?.number || "",
