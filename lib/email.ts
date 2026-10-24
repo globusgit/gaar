@@ -158,6 +158,9 @@ export async function emailDirectorsReport(orgId: string, subject: string, html:
 export async function sendSmtpTestEmail(orgId: string, recipient: string, appUrl: string) {
   try {
     return await send(
+      orgId,
+      [recipient],
+      "[GAAR] Email configuration test",
       `<p>Your GAAR email notification configuration is working correctly.</p>
        <p><strong>Environment:</strong> ${escapeHtml(appUrl)}</p>
        <p>No fund request was created by this test.</p>`,
