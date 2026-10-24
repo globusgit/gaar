@@ -220,7 +220,20 @@ export async function emailTaskAssigned({
   }
 }
 
-export async function emailTaskStatusUpdated({
+export async function sendPasswordResetEmail(orgId: string, recipient: string, resetUrl: string) {
+  try {
+    return await send(
+      orgId,
+      [recipient],
+      "[GAAR] Password reset",
+      `<p>Reset your password using this link: <a href="${escapeHtml(resetUrl)}">${escapeHtml(resetUrl)}</a></p>
+       <p>This link expires in 1 hour. If you did not request this, ignore this email.</p>`,
+    );
+  } catch (error) {
+    console.error("Password reset email failed:", error);
+    return { sent: false, reason: "notification-failed" };
+  }
+}
   orgId,
   task,
   updatedBy,
