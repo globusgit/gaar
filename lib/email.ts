@@ -136,7 +136,25 @@ export async function emailRequesterForFundRequestStatus(
   }
 }
 
-export async function sendSmtpTestEmail(orgId: string, recipient: string, appUrl: string) {
+export async function emailDirectorsReport(orgId: string, subject: string, html: string) {
+  try {
+    const directors = await Employee.find({
+      orgId,
+      designation: { $regex: /director/i },
+      status: "Active",
+      email: { $exists: true, $nin: [null, ""] },
+    }).select("email").lean();
+    return await send(
+      orgId,
+      directors.map((d) => d.email),
+      subject,
+      html,
+    );
+  } catch (error) {
+    console.error("Director report email failed:", error);
+    return { sent: false, reason: "notification-failed" };
+  }
+}
   try {
     return await send(
       orgId,
