@@ -21,7 +21,7 @@ export async function POST(req) {
     user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
     await user.save();
     const appUrl = process.env.NEXT_PUBLIC_API_BASE_URL || new URL(req.url).origin;
-    const resetUrl = `${appUrl}/reset-password?token=${token}`;
+    const resetUrl = `${appUrl}/?resetToken=${token}`;
     await sendPasswordResetEmail(user.orgId, email, resetUrl);
     return NextResponse.json({ message: "If account exists, reset email sent" });
   } catch (e) {

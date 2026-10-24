@@ -42,10 +42,15 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setPasswordChanged(params.get("passwordChanged") === "1");
     setIdleLogout(params.get("reason") === "idle");
+    setResetToken(params.get("resetToken"));
   }, []);
 
   useEffect(() => {
@@ -136,7 +141,26 @@ export default function SignIn() {
   }
 
   if (status === "loading") {
+  if (resetToken) {
+    const handleReset = async () => {
+      if (!newPassword || newPassword !== confirmPassword) { toast.error("Passwords must match"); return; }
+      const res = await fetch("/api/auth/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: resetToken, newPassword }) });
+      const data = await res.json();
+      if (res.ok) { toast.success(data.message); window.location.href = "/"; } else toast.error(data.message);
+    };
     return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="w-full max-w-sm space-y-4">
+          <h1 className="text-xl font-bold">Reset Password</h1>
+          <input type="password" placeholder="New password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="w-full border rounded p-2" />
+          <input type="password" placeholder="Confirm password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="w-full border rounded p-2" />
+          <button onClick={handleReset} className="w-full bg-cyan-700 text-white rounded p-2">Reset Password</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
       <div
         className="min-h-screen flex items-center justify-center bg-slate-50"
       >
