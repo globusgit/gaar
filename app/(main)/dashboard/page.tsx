@@ -1,3 +1,6 @@
+// FILE PATH: gaar-production-main/app/(main)/dashboard/page.tsx
+// (Replace/create this file with the full code below; remove this header line)
+
 "use client";
 
 import { useMemo, useEffect, useState, useRef } from "react";
@@ -22,6 +25,7 @@ import {
   FileText,
   X,
   Download,
+  ChevronDown,
 } from "lucide-react";
 import PageHeader from "@/app/_components/PageHeader";
 import { convertToWords } from "@/lib/convertToWords";
@@ -136,6 +140,15 @@ export default function DashboardPage() {
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [listData, setListData] = useState<ListItemData[]>([]);
   const [listLoading, setListLoading] = useState(false);
+
+  // Pending cards are hidden by default and expand like a dropdown on click
+  const [openPanels, setOpenPanels] = useState({
+    approval: false,
+    authorization: false,
+    receivables: false,
+  });
+  const togglePanel = (key: "approval" | "authorization" | "receivables") =>
+    setOpenPanels((prev) => ({ ...prev, [key]: !prev[key] }));
 
   useEffect(() => {
     if (status !== "authenticated" || !session?.user?.id) return;
@@ -904,16 +917,30 @@ export default function DashboardPage() {
             <>
               {/* Pending Approval */}
               <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="mb-5 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => togglePanel("approval")}
+                  aria-expanded={openPanels.approval}
+                  className={`flex w-full items-center gap-3 text-left ${openPanels.approval ? "mb-5" : ""}`}
+                >
                   <div className="rounded-2xl bg-amber-500 p-3">
                     <FileClock className="h-5 w-5 text-white" />
                   </div>
 
-                  <h2 className="text-lg font-semibold text-slate-800">
+                  <h2 className="flex-1 text-lg font-semibold text-slate-800">
                     Pending Approval FR&apos;s
                   </h2>
-                </div>
 
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-medium text-slate-600">
+                    {pendingApprovalFRs.length}
+                  </span>
+
+                  <ChevronDown
+                    className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${openPanels.approval ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {openPanels.approval && (
                 <div className="space-y-3">
                   {pendingApprovalFRs.length === 0 && (
                     <p className="text-sm text-slate-500">No pending approvals</p>
@@ -948,20 +975,35 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
 
               {/* Pending Authorization */}
               <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="mb-5 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => togglePanel("authorization")}
+                  aria-expanded={openPanels.authorization}
+                  className={`flex w-full items-center gap-3 text-left ${openPanels.authorization ? "mb-5" : ""}`}
+                >
                   <div className="rounded-2xl bg-rose-500 p-3">
                     <ShieldCheck className="h-5 w-5 text-white" />
                   </div>
 
-                  <h2 className="text-lg font-semibold text-slate-800">
+                  <h2 className="flex-1 text-lg font-semibold text-slate-800">
                     Pending Authorization FR&apos;s
                   </h2>
-                </div>
 
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-medium text-slate-600">
+                    {pendingAuthorizationFRs.length}
+                  </span>
+
+                  <ChevronDown
+                    className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${openPanels.authorization ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {openPanels.authorization && (
                 <div className="space-y-3">
                   {pendingAuthorizationFRs.length === 0 && (
                     <p className="text-sm text-slate-500">
@@ -996,6 +1038,7 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
             </>
           )}
@@ -1004,16 +1047,30 @@ export default function DashboardPage() {
         {/* Right Column */}
         {userModules.includes("receivables") && (
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-5 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => togglePanel("receivables")}
+              aria-expanded={openPanels.receivables}
+              className={`flex w-full items-center gap-3 text-left ${openPanels.receivables ? "mb-5" : ""}`}
+            >
               <div className="rounded-2xl bg-red-500 p-3">
                 <AlertTriangle className="h-5 w-5 text-white" />
               </div>
 
-              <h2 className="text-lg font-semibold text-slate-800">
+              <h2 className="flex-1 text-lg font-semibold text-slate-800">
                 Pending Receivables
               </h2>
-            </div>
 
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-medium text-slate-600">
+                {pendingReceivables.length}
+              </span>
+
+              <ChevronDown
+                className={`h-5 w-5 text-slate-500 transition-transform duration-200 ${openPanels.receivables ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {openPanels.receivables && (
             <div className="space-y-4">
               {pendingReceivables.length === 0 && (
                 <p className="text-sm text-slate-500">No pending receivables</p>
@@ -1055,6 +1112,7 @@ export default function DashboardPage() {
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
       </div>

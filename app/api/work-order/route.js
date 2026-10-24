@@ -1,3 +1,6 @@
+// FILE PATH: gaar-production-main/app/api/work-order/route.js
+// (Replace/create this file with the full code below; remove this header line)
+
 import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import WorkOrder from "@/models/WorkOrder";
@@ -82,7 +85,10 @@ export async function POST(req) {
       "success"
     );
 
-    return NextResponse.json({ message: "Success!" }, { status: 200 });
+    return NextResponse.json(
+      { message: "Success!", data: { _id: createdWorkOrder._id.toString() } },
+      { status: 200 },
+    );
     } catch (err) {
     console.error("Work order create error:", err);
     return NextResponse.json(

@@ -1,8 +1,12 @@
+// FILE PATH: gaar-production-main/app/(main)/work-orders/create/page.tsx
+// (Replace/create this file with the full code below; remove this header line)
+
 "use client";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { Upload, FileText, Image as ImageIcon } from "lucide-react";
 
 import PageHeader from "@/app/_components/PageHeader";
 
@@ -21,6 +25,8 @@ export default function CreateWorkOrderPage() {
   const orgId = session?.user?.orgId;
 
   const [loading, setLoading] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [subVerticals, setSubVerticals] = useState<any[]>([]);
   const [verticals, setVerticals] = useState<any[]>([]);
   const [woTypes, setWoTypes] = useState<any[]>([]);
@@ -182,6 +188,43 @@ export default function CreateWorkOrderPage() {
       throw new Error(data.message);
     }
 
+    const workOrderId = data?.data?._id;
+
+    if (workOrderId && files.length > 0) {
+      setUploading(true);
+
+      const failures: string[] = [];
+      for (const file of files) {
+        try {
+          const uploadForm = new FormData();
+          uploadForm.append("file", file);
+          uploadForm.append("workOrderId", workOrderId);
+
+          const upload = await fetch("/api/work-order/upload", {
+            method: "POST",
+            body: uploadForm,
+          });
+
+          if (!upload.ok) {
+            const uploadError = await upload.json().catch(() => ({}));
+            throw new Error(uploadError.message || "Upload failed");
+          }
+        } catch (uploadErr: any) {
+          failures.push(`${file.name}: ${uploadErr?.message || "Upload failed"}`);
+        }
+      }
+
+      setUploading(false);
+
+      if (failures.length) {
+        alert(
+          `Work order ${formData.woNo} was created, but these documents were not uploaded:\n${failures.join("\n")}\nYou can upload them again from the work order's Documents section.`,
+        );
+        router.push(`/work-orders/${workOrderId}`);
+        return;
+      }
+    }
+
     router.push("/work-orders");
   } catch (error: any) {
     // Fallback: clean up raw Mongoose messages if one slips through
@@ -193,6 +236,7 @@ export default function CreateWorkOrderPage() {
     alert(friendlyMessage);
   } finally {
     setLoading(false);
+    setUploading(false);
   }
 };
 
@@ -470,6 +514,57 @@ export default function CreateWorkOrderPage() {
               onChange={handleChange}
             />
           </div>
+
+          {/* DOCUMENTS */}
+          <div className="md:col-span-2">
+            <Label className="font-bold">Documents</Label>
+            <div className="mt-2 border rounded-lg p-4 bg-gray-50 space-y-3">
+              <div className="flex items-center gap-2 text-sm text-slate-600">
+                <Upload className="h-4 w-4 shrink-0" />
+                <span>
+                  All file types are compressed automatically when over 500 KB. Files that cannot be optimized directly are saved as ZIP; extract to open the original. Maximum saved size: 500 KB. Source limit: 20 MB.
+                </span>
+              </div>
+
+              <Input
+                type="file"
+                multiple
+                value=""
+                onChange={(e) => {
+                  const selected = Array.from(e.target.files || []);
+                  setFiles((prev) => [...prev, ...selected]);
+                }}
+              />
+
+              {files.length > 0 && (
+                <div className="space-y-2">
+                  {files.map((file, i) => (
+                    <div
+                      key={`${file.name}-${i}`}
+                      className="flex items-center gap-2 px-2 py-1 rounded-md bg-white border text-sm text-slate-700"
+                    >
+                      {file.type.startsWith("image/") ? (
+                        <ImageIcon className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <FileText className="h-4 w-4 shrink-0" />
+                      )}
+                      <span className="truncate flex-1">{file.name}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFiles((prev) => prev.filter((_, idx) => idx !== i))
+                        }
+                        className="text-slate-400 hover:text-red-500 shrink-0 text-lg leading-none"
+                        aria-label="Remove file"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="mt-8 flex justify-end gap-4">
@@ -478,7 +573,11 @@ export default function CreateWorkOrderPage() {
             disabled={loading}
             className="bg-cyan-900 hover:bg-cyan-600 hover:text-black"
           >
-            {loading ? "Saving..." : "Create Work Order"}
+            {uploading
+              ? "Compressing and uploading..."
+              : loading
+                ? "Saving..."
+                : "Create Work Order"}
           </Button>
           <Button className="bg-orange-700 hover:bg-orange-500 hover:text-black"
           onClick={() => router.push("/work-orders")}>
