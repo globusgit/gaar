@@ -141,6 +141,20 @@ export default function SignIn() {
   }
 
   if (status === "loading") {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center bg-slate-50"
+      >
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-cyan-700 border-t-transparent" />
+          <p className="text-sm text-slate-500 font-medium">
+            Authenticating...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (resetToken) {
     const handleReset = async () => {
       if (!newPassword || newPassword !== confirmPassword) { toast.error("Passwords must match"); return; }
@@ -155,20 +169,6 @@ export default function SignIn() {
           <input type="password" placeholder="New password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} className="w-full border rounded p-2" />
           <input type="password" placeholder="Confirm password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="w-full border rounded p-2" />
           <button onClick={handleReset} className="w-full bg-cyan-700 text-white rounded p-2">Reset Password</button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-      <div
-        className="min-h-screen flex items-center justify-center bg-slate-50"
-      >
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-cyan-700 border-t-transparent" />
-          <p className="text-sm text-slate-500 font-medium">
-            Authenticating...
-          </p>
         </div>
       </div>
     );
