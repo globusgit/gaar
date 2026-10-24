@@ -31,6 +31,7 @@ const MODULE_OPTIONS = [
   { value: "tasks", label: "Tasks" },
   { value: "task-dashboard", label: "Task Dashboard (Director only)" },
   { value: "tenders", label: "Tenders" },
+  { value: "reports", label: "Reports" },
   { value: "fund-request", label: "Fund Request" },
   { value: "payments", label: "Payments" },
   { value: "receivables", label: "Receivables" },

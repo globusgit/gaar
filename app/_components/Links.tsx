@@ -19,6 +19,7 @@ import {
   Shield,
   Sparkles,
   ChevronDown,
+  BarChart3,
 } from "lucide-react";
 import { isDirectorDesignation } from "@/lib/userModules";
 
@@ -35,6 +36,7 @@ export const menuItems = [
   
   { icon: ListChecks, label: "Task Dashboard", route: "/task-dashboard", module: "task-dashboard" },
   { icon: FileText, label: "Tenders", route: "/tenders", module: "tenders" },
+  { icon: BarChart3, label: "Reports", route: "/reports", module: "reports" },
   { icon: Building2, label: "Organizations", route: "/organizations", module: "organizations" },
   { icon: Users, label: "Users", route: "/users", module: "users" },
   { icon: Sparkles, label: "AI Assistant", route: "/ai", module: "ai" },

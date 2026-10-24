@@ -1,0 +1,396 @@
+import { NextResponse } from "next/server";
+import connectDB from "@/lib/mongoose";
+import TenderInfo from "@/models/TenderInfo";
+import WorkOrder from "@/models/WorkOrder";
+import PaymentInfo from "@/models/PaymentInfo";
+import ReceivableInfo from "@/models/ReceivableInfo";
+import FundRequest from "@/models/FundRequest";
+import Task from "@/models/Task";
+import Employee from "@/models/Employee";
+import { requireAuth } from "@/lib/apiGuard";
+
+/**
+ * Build a date filter for the given field, period, or custom range.
+ * period: "weekly" | "monthly" | "custom"
+ */
+function buildDateFilter(field, period, startDate, endDate) {
+  const now = new Date();
+  if (period === "weekly") {
+    const start = new Date(now);
+    start.setDate(now.getDate() - 6);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(now);
+    end.setHours(23, 59, 59, 999);
+    return { [field]: { $gte: start, $lte: end } };
+  }
+  if (period === "monthly") {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    return { [field]: { $gte: start, $lte: end } };
+  }
+  if (period === "yearly") {
+    const start = new Date(now.getFullYear(), 0, 1);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+    return { [field]: { $gte: start, $lte: end } };
+  }
+  if (period === "custom" && startDate && endDate) {
+    const start = new Date(startDate);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+    return { [field]: { $gte: start, $lte: end } };
+  }
+  return {};
+}
+
+export async function GET(req) {
+  const token = await requireAuth(req);
+  if (token instanceof Response) return token;
+
+  try {
+    await connectDB();
+
+    const { searchParams } = new URL(req.url);
+    const orgId = token.orgId;
+    const module = searchParams.get("module") || "tenders";
+    const period = searchParams.get("period") || "monthly"; // weekly | monthly | custom | all
+    const startDate = searchParams.get("startDate") || null;
+    const endDate = searchParams.get("endDate") || null;
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "50");
+    const skip = (page - 1) * limit;
+
+    // Extra filters
+    const statusFilter = searchParams.get("status") || "";
+    const woNoFilter = searchParams.get("woNo") || "";
+    const tenderNoFilter = searchParams.get("tenderNo") || "";
+    const verticalFilter = searchParams.get("vertical") || "";
+    const subVerticalFilter = searchParams.get("subVertical") || "";
+
+    const baseQuery = { orgId };
+
+    let data = [];
+    let total = 0;
+    let summary = {};
+
+    // ─── TENDERS ──────────────────────────────────────────────────────────────
+    if (module === "tenders") {
+      const dateFilter = period !== "all" ? buildDateFilter("tenderDate", period, startDate, endDate) : {};
+      const query = { ...baseQuery, ...dateFilter };
+      if (statusFilter) query.status = statusFilter;
+      if (verticalFilter) query.vertical = verticalFilter;
+      if (subVerticalFilter) query.subVertical = subVerticalFilter;
+
+      [data, total] = await Promise.all([
+        TenderInfo.find(query)
+          .sort({ tenderDate: -1, createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        TenderInfo.countDocuments(query),
+      ]);
+
+      const agg = await TenderInfo.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            totalValue: { $sum: { $ifNull: ["$tenderValue", 0] } },
+            totalEMD: { $sum: { $ifNull: ["$emdAmount", 0] } },
+            totalBG: { $sum: { $ifNull: ["$bgAmount", 0] } },
+            count: { $sum: 1 },
+            won: { $sum: { $cond: [{ $eq: ["$status", "Won"] }, 1, 0] } },
+            lost: { $sum: { $cond: [{ $eq: ["$status", "Lost"] }, 1, 0] } },
+            disqualified: { $sum: { $cond: [{ $eq: ["$status", "Disqualified"] }, 1, 0] } },
+            cancelled: { $sum: { $cond: [{ $eq: ["$status", "Cancelled"] }, 1, 0] } },
+            draft: { $sum: { $cond: [{ $eq: ["$status", "Draft"] }, 1, 0] } },
+          },
+        },
+      ]);
+      const s = agg[0] || {};
+      summary = {
+        total: s.count || 0,
+        totalValue: s.totalValue || 0,
+        totalEMD: s.totalEMD || 0,
+        totalBG: s.totalBG || 0,
+        won: s.won || 0,
+        lost: s.lost || 0,
+        disqualified: s.disqualified || 0,
+        cancelled: s.cancelled || 0,
+        draft: s.draft || 0,
+      };
+    }
+
+    // ─── WORK ORDERS ──────────────────────────────────────────────────────────
+    else if (module === "work-orders") {
+      const dateFilter = period !== "all" ? buildDateFilter("woDate", period, startDate, endDate) : {};
+      const query = { ...baseQuery, ...dateFilter };
+      if (statusFilter) query.status = statusFilter;
+      if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
+      if (verticalFilter) query.vertical = verticalFilter;
+      if (subVerticalFilter) query.subVertical = subVerticalFilter;
+
+      [data, total] = await Promise.all([
+        WorkOrder.find(query)
+          .sort({ woDate: -1, createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        WorkOrder.countDocuments(query),
+      ]);
+
+      const agg = await WorkOrder.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            totalValue: { $sum: { $ifNull: ["$woValue", 0] } },
+            totalBG: { $sum: { $ifNull: ["$bgAmount", 0] } },
+            count: { $sum: 1 },
+            active: { $sum: { $cond: [{ $eq: ["$status", "Active"] }, 1, 0] } },
+            completed: { $sum: { $cond: [{ $eq: ["$status", "Completed"] }, 1, 0] } },
+            onHold: { $sum: { $cond: [{ $eq: ["$status", "On Hold"] }, 1, 0] } },
+          },
+        },
+      ]);
+      const s = agg[0] || {};
+      summary = {
+        total: s.count || 0,
+        totalValue: s.totalValue || 0,
+        totalBG: s.totalBG || 0,
+        active: s.active || 0,
+        completed: s.completed || 0,
+        onHold: s.onHold || 0,
+      };
+    }
+
+    // ─── PAYMENTS ─────────────────────────────────────────────────────────────
+    else if (module === "payments") {
+      const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
+      const query = { ...baseQuery, ...dateFilter };
+      if (statusFilter) query.status = statusFilter;
+      if (woNoFilter) query.woNo = { $regex: woNoFilter, $options: "i" };
+      if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
+      if (verticalFilter) query.vertical = verticalFilter;
+      if (subVerticalFilter) query.subVertical = subVerticalFilter;
+
+      [data, total] = await Promise.all([
+        PaymentInfo.find(query)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        PaymentInfo.countDocuments(query),
+      ]);
+
+      const agg = await PaymentInfo.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            totalRequested: { $sum: { $ifNull: ["$requestAmount", 0] } },
+            totalPaid: { $sum: { $ifNull: ["$paidAmount", 0] } },
+            totalBalance: { $sum: { $ifNull: ["$balanceAmount", 0] } },
+            count: { $sum: 1 },
+            pending: { $sum: { $cond: [{ $eq: ["$status", "Pending"] }, 1, 0] } },
+            paid: { $sum: { $cond: [{ $eq: ["$status", "Paid"] }, 1, 0] } },
+            approved: { $sum: { $cond: ["$isApproved", 1, 0] } },
+            authorized: { $sum: { $cond: ["$isAuthorized", 1, 0] } },
+          },
+        },
+      ]);
+      const s = agg[0] || {};
+      summary = {
+        total: s.count || 0,
+        totalRequested: s.totalRequested || 0,
+        totalPaid: s.totalPaid || 0,
+        totalBalance: s.totalBalance || 0,
+        pending: s.pending || 0,
+        paid: s.paid || 0,
+        approved: s.approved || 0,
+        authorized: s.authorized || 0,
+      };
+    }
+
+    // ─── RECEIVABLES ──────────────────────────────────────────────────────────
+    else if (module === "receivables") {
+      const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
+      const query = { ...baseQuery, ...dateFilter };
+      if (statusFilter) query.status = statusFilter;
+      if (woNoFilter) query.woNo = { $regex: woNoFilter, $options: "i" };
+      if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
+      if (verticalFilter) query.vertical = verticalFilter;
+      if (subVerticalFilter) query.subVertical = subVerticalFilter;
+
+      [data, total] = await Promise.all([
+        ReceivableInfo.find(query)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        ReceivableInfo.countDocuments(query),
+      ]);
+
+      const agg = await ReceivableInfo.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            totalReceivable: { $sum: { $ifNull: ["$receivableAmount", 0] } },
+            totalReceived: { $sum: { $ifNull: ["$receivedAmount", 0] } },
+            totalBalance: { $sum: { $ifNull: ["$balanceReceivableAmount", 0] } },
+            count: { $sum: 1 },
+            pending: { $sum: { $cond: [{ $eq: ["$status", "Pending"] }, 1, 0] } },
+            received: { $sum: { $cond: [{ $eq: ["$status", "Received"] }, 1, 0] } },
+            partial: { $sum: { $cond: [{ $eq: ["$status", "Partial"] }, 1, 0] } },
+          },
+        },
+      ]);
+      const s = agg[0] || {};
+      summary = {
+        total: s.count || 0,
+        totalReceivable: s.totalReceivable || 0,
+        totalReceived: s.totalReceived || 0,
+        totalBalance: s.totalBalance || 0,
+        pending: s.pending || 0,
+        received: s.received || 0,
+        partial: s.partial || 0,
+      };
+    }
+
+    // ─── FUND REQUESTS ────────────────────────────────────────────────────────
+    else if (module === "fund-requests") {
+      const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
+      const query = { ...baseQuery, ...dateFilter };
+      if (statusFilter) query.status = statusFilter;
+      if (woNoFilter) query.woNo = { $regex: woNoFilter, $options: "i" };
+      if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
+      if (verticalFilter) query.vertical = verticalFilter;
+      if (subVerticalFilter) query.subVertical = subVerticalFilter;
+
+      [data, total] = await Promise.all([
+        FundRequest.find(query)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        FundRequest.countDocuments(query),
+      ]);
+
+      const agg = await FundRequest.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            totalAmount: { $sum: { $ifNull: ["$amount", 0] } },
+            count: { $sum: 1 },
+            pending: { $sum: { $cond: [{ $eq: ["$status", "Pending"] }, 1, 0] } },
+            approved: { $sum: { $cond: ["$isApproved", 1, 0] } },
+            authorized: { $sum: { $cond: ["$isAuthorized", 1, 0] } },
+          },
+        },
+      ]);
+      const s = agg[0] || {};
+      summary = {
+        total: s.count || 0,
+        totalAmount: s.totalAmount || 0,
+        pending: s.pending || 0,
+        approved: s.approved || 0,
+        authorized: s.authorized || 0,
+      };
+    }
+
+    // ─── TASKS ────────────────────────────────────────────────────────────────
+    else if (module === "tasks") {
+      const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
+      const query = { ...baseQuery, ...dateFilter };
+      if (statusFilter) query.status = statusFilter;
+      if (verticalFilter) query.taskVertical = verticalFilter;
+
+      [data, total] = await Promise.all([
+        Task.find(query)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Task.countDocuments(query),
+      ]);
+
+      const agg = await Task.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            count: { $sum: 1 },
+            newTasks: { $sum: { $cond: [{ $eq: ["$status", "New"] }, 1, 0] } },
+            assigned: { $sum: { $cond: [{ $eq: ["$status", "Assigned"] }, 1, 0] } },
+            inProgress: { $sum: { $cond: [{ $eq: ["$status", "In Progress"] }, 1, 0] } },
+            done: { $sum: { $cond: [{ $eq: ["$status", "Done"] }, 1, 0] } },
+            suspended: { $sum: { $cond: [{ $eq: ["$status", "Suspended"] }, 1, 0] } },
+            rejected: { $sum: { $cond: [{ $eq: ["$status", "Rejected"] }, 1, 0] } },
+          },
+        },
+      ]);
+      const s = agg[0] || {};
+      summary = {
+        total: s.count || 0,
+        newTasks: s.newTasks || 0,
+        assigned: s.assigned || 0,
+        inProgress: s.inProgress || 0,
+        done: s.done || 0,
+        suspended: s.suspended || 0,
+        rejected: s.rejected || 0,
+      };
+    }
+
+    // ─── EMPLOYEES ────────────────────────────────────────────────────────────
+    else if (module === "employees") {
+      const query = { ...baseQuery };
+      if (statusFilter) query.status = statusFilter;
+
+      [data, total] = await Promise.all([
+        Employee.find(query, { name: 1, empId: 1, designation: 1, status: 1, phone: 1, email: 1, isManager: 1, createdAt: 1 })
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Employee.countDocuments(query),
+      ]);
+
+      const agg = await Employee.aggregate([
+        { $match: query },
+        {
+          $group: {
+            _id: null,
+            count: { $sum: 1 },
+            active: { $sum: { $cond: [{ $eq: ["$status", "Active"] }, 1, 0] } },
+            inactive: { $sum: { $cond: [{ $ne: ["$status", "Active"] }, 1, 0] } },
+            managers: { $sum: { $cond: ["$isManager", 1, 0] } },
+          },
+        },
+      ]);
+      const s = agg[0] || {};
+      summary = {
+        total: s.count || 0,
+        active: s.active || 0,
+        inactive: s.inactive || 0,
+        managers: s.managers || 0,
+      };
+    }
+
+    return NextResponse.json({
+      data,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+      summary,
+      module,
+      period,
+    });
+  } catch (err) {
+    console.error("Reports API error:", err);
+    return NextResponse.json({ message: "Something went wrong!" }, { status: 500 });
+  }
+}

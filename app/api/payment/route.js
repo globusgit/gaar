@@ -69,6 +69,15 @@ export async function GET(req) {
     }
   }
 
+  const status = searchParams.get("status") || "";
+  if (status) {
+    if (status === "Partially Paid" || status === "Partial") {
+      query.status = { $in: ["Partially Paid", "Partial"] };
+    } else {
+      query.status = status;
+    }
+  }
+
   if (search && search.length >= 2) {
     query.$or = buildSearchOr(search, PAYMENT_SEARCH_FIELDS);
   }

@@ -63,6 +63,7 @@ export default function PaymentList() {
 
   const [data, setData] = useState<PaymentRow[]>([]);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [limit, setLimit] = useState(10);
@@ -79,8 +80,9 @@ export default function PaymentList() {
       const orgId = session?.user?.orgId;
       if (!orgId) return;
 
+      const statusParam = statusFilter ? `&status=${encodeURIComponent(statusFilter)}` : "";
       const res = await fetch(
-        `/api/payment?search=${search}&page=${page}&limit=${limit}&orgId=${orgId}&sortField=${sortField}&sortOrder=${sortOrder}`,
+        `/api/payment?search=${search}&page=${page}&limit=${limit}&orgId=${orgId}&sortField=${sortField}&sortOrder=${sortOrder}${statusParam}`,
       );
 
       if (!res.ok) throw new Error("Failed to fetch");
@@ -105,7 +107,7 @@ export default function PaymentList() {
     }, 400);
 
     return () => clearTimeout(delay);
-  }, [search, page, limit, sortField, sortOrder]);
+  }, [search, statusFilter, page, limit, sortField, sortOrder]);
 
   const handleSort = (field: string) => {
     if (sortField === field) {

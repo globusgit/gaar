@@ -16,6 +16,7 @@ const ALL_MODULES = [
   "clients",
   "work-orders",
   "tenders",
+  "reports",
   "fund-request",
   "payments",
   "receivables",
@@ -26,6 +27,7 @@ const ALL_MODULES = [
   "master-lists",
   "system-settings",
   "audit-logs",
+  "tasks",
 ];
 
 function getDefaultModules(role) {

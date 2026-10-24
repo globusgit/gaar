@@ -7,6 +7,7 @@ export const USER_MODULES = [
   "clients",
   "work-orders",
   "tenders",
+  "reports",
   "organizations",
   "users",
   "ai",
@@ -36,6 +37,7 @@ export const ADMIN_MODULES: UserModule[] = [
   "clients",
   "work-orders",
   "tenders",
+  "reports",
   "settings",
   "tasks",
 ];
@@ -53,6 +55,7 @@ export const ORG_USER_MODULES: UserModule[] = [
   "clients",
   "work-orders",
   "tenders",
+  "reports",
   "organizations",
   "users",
   "settings",

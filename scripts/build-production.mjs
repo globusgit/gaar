@@ -15,9 +15,11 @@ const nextBin = path.join(projectRoot, "node_modules", "next", "dist", "bin", "n
 
 writeFileSync(deploymentFile, `${deploymentId}\n`, { mode: 0o600 });
 
+const nodeOptions = process.env.NODE_OPTIONS || "--max-old-space-size=4096";
+
 const result = spawnSync(process.execPath, [nextBin, "build"], {
   cwd: projectRoot,
-  env: { ...process.env, NEXT_DEPLOYMENT_ID: deploymentId },
+  env: { ...process.env, NODE_OPTIONS: nodeOptions, NEXT_DEPLOYMENT_ID: deploymentId },
   stdio: "inherit",
 });
 
