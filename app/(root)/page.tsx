@@ -340,7 +340,12 @@ export default function SignIn() {
                     </Label>
                     <button
                       type="button"
-                      onClick={() => toast.info("Contact your organization administrator to reset your password.")}
+                      onClick={async () => {
+                        if (!form.username) { toast.error("Enter username first"); return; }
+                        const res = await fetch("/api/auth/forgot-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: form.username }) });
+                        const data = await res.json();
+                        toast.success(data.message || "Reset email sent");
+                      }}
                       className="text-xs font-semibold text-cyan-700 hover:text-cyan-800 transition-colors"
                     >
                       Forgot password?

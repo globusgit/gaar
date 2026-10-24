@@ -155,11 +155,9 @@ export async function emailDirectorsReport(orgId: string, subject: string, html:
     return { sent: false, reason: "notification-failed" };
   }
 }
+export async function sendSmtpTestEmail(orgId: string, recipient: string, appUrl: string) {
   try {
     return await send(
-      orgId,
-      [recipient],
-      "[GAAR] Email configuration test",
       `<p>Your GAAR email notification configuration is working correctly.</p>
        <p><strong>Environment:</strong> ${escapeHtml(appUrl)}</p>
        <p>No fund request was created by this test.</p>`,
@@ -234,6 +232,7 @@ export async function sendPasswordResetEmail(orgId: string, recipient: string, r
     return { sent: false, reason: "notification-failed" };
   }
 }
+export async function emailTaskStatusUpdated({
   orgId,
   task,
   updatedBy,
