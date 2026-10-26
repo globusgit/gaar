@@ -1,0 +1,114 @@
+library mobile.core.api.api_client;
+
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:mobile/core/api/exceptions.dart';
+import 'package:mobile/core/config/app_config.dart';
+import 'package:mobile/core/storage/token_storage.dart';
+
+class ApiClient {
+  ApiClient({http.Client? client, TokenStorage? storage})
+      : _client = client ?? http.Client(),
+        _storage = storage ?? TokenStorage();
+
+  final http.Client _client;
+  final TokenStorage _storage;
+
+  Future<Map<String, String>> _headers() async {
+    final token = await _storage.getToken();
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    return headers;
+  }
+
+  Future<http.Response> get(String path, {Map<String, String>? query}) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
+        .replace(queryParameters: query);
+    final response = await _client.get(uri, headers: await _headers());
+    return _handle(response);
+  }
+
+  Future<http.Response> post(String path,
+      {Map<String, dynamic>? body, Map<String, String>? query}) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
+        .replace(queryParameters: query);
+    final response = await _client.post(
+      uri,
+      headers: await _headers(),
+      body: body != null ? jsonEncode(body) : null,
+    );
+    return _handle(response);
+  }
+
+  Future<http.Response> put(String path,
+      {required Map<String, dynamic> body, Map<String, String>? query}) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
+        .replace(queryParameters: query);
+    final response = await _client.put(
+      uri,
+      headers: await _headers(),
+      body: jsonEncode(body),
+    );
+    return _handle(response);
+  }
+
+  Future<http.Response> patch(String path,
+      {required Map<String, dynamic> body, Map<String, String>? query}) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
+        .replace(queryParameters: query);
+    final response = await _client.patch(
+      uri,
+      headers: await _headers(),
+      body: jsonEncode(body),
+    );
+    return _handle(response);
+  }
+
+  Future<http.Response> delete(String path,
+      {Map<String, String>? query}) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
+        .replace(queryParameters: query);
+    final response = await _client.delete(uri, headers: await _headers());
+    return _handle(response);
+  }
+
+  http.Response _handle(http.Response response) {
+    switch (response.statusCode) {
+      case 200:
+      case 201:
+      case 204:
+        return response;
+      case 401:
+        throw UnauthorizedException(_extractMessage(response));
+      case 403:
+        throw ApiException(_extractMessage(response), 403);
+      case 404:
+        throw NotFoundException(_extractMessage(response));
+      case 500:
+        throw ServerException(_extractMessage(response));
+      default:
+        throw ApiException(_extractMessage(response), response.statusCode);
+    }
+  }
+
+  String _extractMessage(http.Response response) {
+    try {
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return body['message'] ?? body['error'] ?? response.body;
+    } catch (_) {
+      return response.body.isEmpty
+          ? 'Request failed with status ${response.statusCode}'
+          : response.body;
+    }
+  }
+
+  void dispose() {
+    _client.close();
+  }
+}

@@ -3,6 +3,16 @@ import connectDB from "@/lib/mongoose";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
 import { rateLimit, rateLimitKey } from "@/lib/rateLimit";
+import { createHmac } from "crypto";
+
+// Simple signed token for mobile API sessions (not a replacement for NextAuth web sessions)
+function createMobileToken(payload) {
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "gaar-mobile-secret";
+  const data = JSON.stringify(payload);
+  const sig = createHmac("sha256", secret).update(data).digest("hex");
+  const encoded = Buffer.from(data).toString("base64url");
+  return `${encoded}.${sig}`;
+}
 
 export async function POST(req) {
   try {
@@ -38,16 +48,35 @@ export async function POST(req) {
         { status: 401 },
       );
     }
+
+    const tokenPayload = {
+      id: user._id.toString(),
+      username: user.username,
+      role: user.role,
+      orgId: user.orgId || "",
+      iat: Date.now(),
+    };
+
+    const token = createMobileToken(tokenPayload);
+
     return NextResponse.json(
       {
         message: "Login Successful",
-        username: user.username,
-        orgId: user.orgId,
-        role: user.role,
+        token,
+        orgId: user.orgId || "",
+        user: {
+          _id: user._id.toString(),
+          username: user.username,
+          role: user.role,
+          orgId: user.orgId || "",
+          email: user.email || "",
+          phone: user.phone || "",
+        },
       },
       { status: 200 },
     );
   } catch (err) {
+    console.error("[signin]", err);
     return NextResponse.json(
       { message: "Something went wrong!" },
       { status: 500 },
