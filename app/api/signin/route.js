@@ -53,6 +53,7 @@ export async function POST(req) {
       id: user._id.toString(),
       username: user.username,
       role: user.role,
+      modules: user.modules || [],
       orgId: user.orgId || "",
       iat: Date.now(),
     };
@@ -71,6 +72,7 @@ export async function POST(req) {
           orgId: user.orgId || "",
           email: user.email || "",
           phone: user.phone || "",
+          modules: user.modules || [],
         },
       },
       { status: 200 },

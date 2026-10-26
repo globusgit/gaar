@@ -4,13 +4,18 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mobile/core/api/api_client.dart';
+import 'package:mobile/core/api/api_response.dart';
 import 'package:mobile/core/api/exceptions.dart';
+import 'package:mobile/core/storage/token_storage.dart';
 import 'package:mobile/features/dashboard/models/dashboard_models.dart';
 
 class DashboardProvider extends ChangeNotifier {
-  DashboardProvider({ApiClient? client}) : _client = client ?? ApiClient();
+  DashboardProvider({ApiClient? client, TokenStorage? storage})
+      : _client = client ?? ApiClient(),
+        _storage = storage ?? TokenStorage();
 
   final ApiClient _client;
+  final TokenStorage _storage;
 
   DashboardStats? _stats;
   List<RecentActivity> _activities = [];
@@ -22,12 +27,13 @@ class DashboardProvider extends ChangeNotifier {
   String? get error => _error;
   bool get loading => _loading;
 
+  /// Loads dashboard stats from /api/mobile/stats — works for all roles.
   Future<void> loadStats() async {
     _setLoading(true);
     _clearError();
     try {
-      final response = await _client.get('/api/dashboard/stats');
-      final data = _decodeMap(response.body);
+      final response = await _client.get('/api/mobile/stats');
+      final data = ApiResponse.decodeMap(response.body);
       _stats = DashboardStats.fromJson(data);
     } on ApiException catch (e) {
       _error = e.message;
@@ -38,30 +44,32 @@ class DashboardProvider extends ChangeNotifier {
     }
   }
 
+  /// Loads recent activity from /api/activity-log.
+  /// Returns empty list silently for non-admin users (API returns 403).
   Future<void> loadActivities() async {
-    _setLoading(true);
-    _clearError();
     try {
-      final response = await _client.get('/api/activity-log');
-      final data = _decodeMap(response.body);
-      final list = (data['data'] ?? data) as List;
-      _activities = list
-          .map((e) => RecentActivity.fromJson(e as Map<String, dynamic>))
+      final orgId = await _storage.getOrgId();
+      final response = await _client.get(
+        '/api/activity-log',
+        query: {
+          'orgId': orgId ?? '',
+          'page': '1',
+          'limit': '10',
+        },
+      );
+      _activities = ApiResponse.decodeList(response.body)
+          .map(RecentActivity.fromJson)
           .toList();
     } on ApiException catch (e) {
-      _error = e.message;
-    } catch (e) {
-      _error = e.toString();
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  Map<String, dynamic> _decodeMap(String body) {
-    try {
-      return jsonDecode(body) as Map<String, dynamic>;
+      // 403 = user doesn't have activity-log access — not an error to show
+      if (e.statusCode == 403 || e.statusCode == 401) {
+        _activities = [];
+      } else {
+        _error = e.message;
+      }
     } catch (_) {
-      return <String, dynamic>{};
+      // Silently ignore activity fetch errors — dashboard still works
+      _activities = [];
     }
   }
 

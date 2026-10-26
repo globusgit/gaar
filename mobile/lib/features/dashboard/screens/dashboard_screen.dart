@@ -28,6 +28,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
+  final Set<int> _visitedTabs = {0};
 
   @override
   void initState() {
@@ -46,10 +47,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
         index: _selectedIndex,
         children: [
           const _OverviewTab(),
-          const TenderListScreen(),
-          const PaymentListScreen(),
-          const EmployeeListScreen(),
-          const SettingsScreen(),
+          _visitedTabs.contains(1)
+              ? const TenderListScreen()
+              : const SizedBox.shrink(),
+          _visitedTabs.contains(2)
+              ? const PaymentListScreen()
+              : const SizedBox.shrink(),
+          _visitedTabs.contains(3)
+              ? const EmployeeListScreen()
+              : const SizedBox.shrink(),
+          _visitedTabs.contains(4)
+              ? const SettingsScreen()
+              : const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: Container(
@@ -59,7 +68,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         child: BottomNavigationBar(
           currentIndex: _selectedIndex,
-          onTap: (i) => setState(() => _selectedIndex = i),
+          onTap: (i) => setState(() {
+            _selectedIndex = i;
+            _visitedTabs.add(i);
+          }),
           backgroundColor: Colors.transparent,
           elevation: 0,
           items: const [

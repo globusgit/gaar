@@ -1,9 +1,8 @@
 library mobile.features.receivables.providers.receivable_provider;
 
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:mobile/core/api/api_client.dart';
+import 'package:mobile/core/api/api_response.dart';
 import 'package:mobile/core/api/exceptions.dart';
 import 'package:mobile/core/api/endpoints.dart';
 import 'package:mobile/core/storage/token_storage.dart';
@@ -39,8 +38,7 @@ class ReceivableProvider extends ChangeNotifier {
           'limit': '50',
         },
       );
-      final data = _decodeMap(response.body);
-      final list = (data['data'] ?? data) as List;
+      final list = ApiResponse.decodeList(response.body);
       _receivables = list
           .map((e) => Receivable.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -70,11 +68,4 @@ class ReceivableProvider extends ChangeNotifier {
     _error = null;
   }
 
-  Map<String, dynamic> _decodeMap(String body) {
-    try {
-      return jsonDecode(body) as Map<String, dynamic>;
-    } catch (_) {
-      return <String, dynamic>{};
-    }
-  }
 }

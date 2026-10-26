@@ -41,7 +41,7 @@ class DashboardStats {
 class RecentActivity {
   final String id;
   final String entity;
-  final String action;
+  final String action;       // mapped from 'activity' field in API
   final String description;
   final String date;
 
@@ -57,9 +57,10 @@ class RecentActivity {
     return RecentActivity(
       id: json['_id'] ?? json['id'] ?? '',
       entity: json['entity'] ?? '',
-      action: json['action'] ?? '',
+      // API stores the action string as 'activity', not 'action'
+      action: json['activity'] ?? json['action'] ?? '',
       description: json['description'] ?? '',
-      date: json['date'] ?? '',
+      date: json['date']?.toString() ?? json['createdAt']?.toString() ?? '',
     );
   }
 }

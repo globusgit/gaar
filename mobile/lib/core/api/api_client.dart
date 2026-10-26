@@ -30,7 +30,9 @@ class ApiClient {
   Future<http.Response> get(String path, {Map<String, String>? query}) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
-    final response = await _client.get(uri, headers: await _headers());
+    final response = await _client
+        .get(uri, headers: await _headers())
+        .timeout(AppConfig.requestTimeout);
     return _handle(response);
   }
 
@@ -38,11 +40,13 @@ class ApiClient {
       {Map<String, dynamic>? body, Map<String, String>? query}) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
-    final response = await _client.post(
-      uri,
-      headers: await _headers(),
-      body: body != null ? jsonEncode(body) : null,
-    );
+    final response = await _client
+        .post(
+          uri,
+          headers: await _headers(),
+          body: body != null ? jsonEncode(body) : null,
+        )
+        .timeout(AppConfig.requestTimeout);
     return _handle(response);
   }
 
@@ -50,11 +54,9 @@ class ApiClient {
       {required Map<String, dynamic> body, Map<String, String>? query}) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
-    final response = await _client.put(
-      uri,
-      headers: await _headers(),
-      body: jsonEncode(body),
-    );
+    final response = await _client
+        .put(uri, headers: await _headers(), body: jsonEncode(body))
+        .timeout(AppConfig.requestTimeout);
     return _handle(response);
   }
 
@@ -62,11 +64,9 @@ class ApiClient {
       {required Map<String, dynamic> body, Map<String, String>? query}) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
-    final response = await _client.patch(
-      uri,
-      headers: await _headers(),
-      body: jsonEncode(body),
-    );
+    final response = await _client
+        .patch(uri, headers: await _headers(), body: jsonEncode(body))
+        .timeout(AppConfig.requestTimeout);
     return _handle(response);
   }
 
@@ -74,7 +74,9 @@ class ApiClient {
       {Map<String, String>? query}) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
-    final response = await _client.delete(uri, headers: await _headers());
+    final response = await _client
+        .delete(uri, headers: await _headers())
+        .timeout(AppConfig.requestTimeout);
     return _handle(response);
   }
 
@@ -90,6 +92,10 @@ class ApiClient {
         throw ApiException(_extractMessage(response), 403);
       case 404:
         throw NotFoundException(_extractMessage(response));
+      case 422:
+        throw ApiException(_extractMessage(response), 422);
+      case 429:
+        throw ApiException(_extractMessage(response), 429);
       case 500:
         throw ServerException(_extractMessage(response));
       default:

@@ -42,6 +42,7 @@ class AuthUser {
   final String? orgId;
   final String? email;
   final String? phone;
+  final List<String> modules;
 
   AuthUser({
     required this.id,
@@ -50,6 +51,7 @@ class AuthUser {
     this.orgId,
     this.email,
     this.phone,
+    this.modules = const [],
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
@@ -60,6 +62,7 @@ class AuthUser {
       orgId: json['orgId'],
       email: json['email'],
       phone: json['phone'],
+      modules: (json['modules'] as List?)?.whereType<String>().toList() ?? const [],
     );
   }
 
@@ -70,5 +73,6 @@ class AuthUser {
         'orgId': orgId,
         'email': email,
         'phone': phone,
+        'modules': modules,
       };
 }

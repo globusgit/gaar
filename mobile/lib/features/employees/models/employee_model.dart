@@ -42,7 +42,7 @@ class Employee {
       photo: json['photo'],
       managerName: json['managerName'],
       isManager: json['isManager'] ?? false,
-      createdAt: json['createdAt'],
+      createdAt: json['createdAt']?.toString(),
     );
   }
 

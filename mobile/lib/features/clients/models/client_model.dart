@@ -28,15 +28,15 @@ class Client {
   factory Client.fromJson(Map<String, dynamic> json) {
     return Client(
       id: json['_id'] ?? json['id'] ?? '',
-      name: json['name'] ?? '',
+      name: json['client'] ?? json['name'] ?? '',
       clientId: json['clientId'] ?? '',
-      website: json['website'],
-      gst: json['gst'],
-      state: json['state'],
-      phone: json['phone'],
-      email: json['email'],
+      website: json['website']?.toString(),
+      gst: (json['gstNo'] ?? json['gst'])?.toString(),
+      state: json['state']?.toString(),
+      phone: json['phone']?.toString(),
+      email: (json['emailId'] ?? json['email'])?.toString(),
       orgId: json['orgId'] ?? '',
-      createdAt: json['createdAt'],
+      createdAt: json['createdAt']?.toString(),
     );
   }
 

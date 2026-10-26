@@ -42,17 +42,22 @@ class Tender {
       description: json['description'] ?? '',
       status: json['status'] ?? 'Draft',
       orgId: json['orgId'] ?? '',
-      tenderDate: json['tenderDate'],
-      closingDate: json['closingDate'],
-      emd: (json['emd'] ?? 0).toDouble(),
-      bg: (json['bg'] ?? 0).toDouble(),
-      documentFee: (json['documentFee'] ?? 0).toDouble(),
-      corpusFund: (json['corpusFund'] ?? 0).toDouble(),
-      transactionFee: (json['transactionFee'] ?? 0).toDouble(),
-      createdBy: json['createdBy'],
-      createdAt: json['createdAt'],
-      updatedAt: json['updatedAt'],
+      tenderDate: json['tenderDate']?.toString(),
+      closingDate: json['tenderSubmissionLastDate']?.toString() ?? json['closingDate']?.toString(),
+      emd: _toDouble(json['emdAmount'] ?? json['emd']),
+      bg: _toDouble(json['bgAmount'] ?? json['bg']),
+      documentFee: _toDouble(json['documentFee']),
+      corpusFund: _toDouble(json['corpusFund']),
+      transactionFee: _toDouble(json['transactionFee']),
+      createdBy: json['createdBy']?.toString(),
+      createdAt: json['createdAt']?.toString(),
+      updatedAt: json['updatedAt']?.toString(),
     );
+  }
+
+  static double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 
   Map<String, dynamic> toJson() => {
@@ -90,10 +95,10 @@ class PaginatedResponse<T> {
     T Function(Map<String, dynamic>) fromJson,
   ) {
     return PaginatedResponse(
-      data: (json['data'] as List?)
-              ?.map((e) => fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
+      data: (json['data'] is List ? json['data'] as List : const [])
+          .whereType<Map>()
+          .map((e) => fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
       page: json['page'] ?? 1,
       limit: json['limit'] ?? 20,
       total: json['total'] ?? 0,

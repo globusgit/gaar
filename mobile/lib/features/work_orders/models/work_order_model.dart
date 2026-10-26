@@ -29,15 +29,20 @@ class WorkOrder {
     return WorkOrder(
       id: json['_id'] ?? json['id'] ?? '',
       woNo: json['woNo'] ?? '',
-      title: json['title'] ?? '',
+      title: json['woTitle'] ?? json['title'] ?? '',
       status: json['status'] ?? 'Pending',
       orgId: json['orgId'] ?? '',
       tenderNo: json['tenderNo'],
-      value: (json['value'] ?? 0).toDouble(),
-      startDate: json['startDate'],
-      endDate: json['endDate'],
-      createdAt: json['createdAt'],
+      value: _toDouble(json['woValue'] ?? json['value']),
+      startDate: json['actualStartDate']?.toString() ?? json['startDate']?.toString(),
+      endDate: json['actualEndDate']?.toString() ?? json['projectCompletionDate']?.toString() ?? json['endDate']?.toString(),
+      createdAt: json['createdAt']?.toString(),
     );
+  }
+
+  static double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 
   Map<String, dynamic> toJson() => {

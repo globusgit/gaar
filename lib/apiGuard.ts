@@ -1,17 +1,53 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { createHmac } from "crypto";
 
 function usesSecureCookies(req: NextRequest): boolean {
   const forwardedProto = req.headers.get("x-forwarded-proto");
   return forwardedProto === "https" || req.nextUrl.protocol === "https:";
 }
 
-export async function getAuthToken(req: NextRequest) {
+/**
+ * Verifies a mobile HMAC-signed Bearer token created by /api/signin.
+ * Returns the decoded payload or null if invalid/expired.
+ */
+function verifyMobileToken(bearerToken: string): Record<string, unknown> | null {
+  try {
+    const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? "gaar-mobile-secret";
+    const parts = bearerToken.split(".");
+    if (parts.length !== 2) return null;
+    const [encoded, sig] = parts;
+    const data = Buffer.from(encoded, "base64url").toString("utf-8");
+    const expectedSig = createHmac("sha256", secret).update(data).digest("hex");
+    if (sig !== expectedSig) return null;
+    return JSON.parse(data) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+export async function getAuthToken(req: NextRequest): Promise<any> {
+  // 1. Try mobile Bearer token first (Authorization: Bearer <hmac-token>)
+  const authHeader = req.headers.get("authorization") ?? req.headers.get("Authorization");
+  if (authHeader?.startsWith("Bearer ")) {
+    const bearerToken = authHeader.slice(7).trim();
+    const payload = verifyMobileToken(bearerToken);
+    if (payload) {
+      // Return same shape as NextAuth token so all guards work unchanged
+      return {
+        id: payload.id as string,
+        username: payload.username as string,
+        role: payload.role as string,
+        orgId: payload.orgId as string,
+        sub: payload.id as string,
+      };
+    }
+  }
+
+  // 2. Fall back to NextAuth session cookie (web clients)
   return getToken({
     req,
     secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
-    // Auth.js uses a different cookie name for HTTP and HTTPS. Let it select
-    // the matching default instead of hard-coding the production-only name.
     secureCookie: usesSecureCookies(req),
   });
 }

@@ -30,14 +30,19 @@ class FundRequest {
       id: json['_id'] ?? json['id'] ?? '',
       frNo: json['frNo'] ?? '',
       description: json['description'] ?? '',
-      amount: (json['amount'] ?? 0).toDouble(),
+      amount: _toDouble(json['amount']),
       status: json['status'] ?? 'Pending',
       orgId: json['orgId'] ?? '',
-      requestedBy: json['requestedBy'],
-      requestedDate: json['requestedDate'],
+      requestedBy: json['requestedBy']?.toString(),
+      requestedDate: json['requestedDate']?.toString(),
       isApproved: json['isApproved'] ?? false,
       isAuthorized: json['isAuthorized'] ?? false,
     );
+  }
+
+  static double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 
   Map<String, dynamic> toJson() => {

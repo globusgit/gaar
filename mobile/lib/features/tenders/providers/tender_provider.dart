@@ -1,9 +1,8 @@
 library mobile.features.tenders.providers.tender_provider;
 
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:mobile/core/api/api_client.dart';
+import 'package:mobile/core/api/api_response.dart';
 import 'package:mobile/core/api/exceptions.dart';
 import 'package:mobile/core/api/endpoints.dart';
 import 'package:mobile/core/storage/token_storage.dart';
@@ -47,7 +46,7 @@ class TenderProvider extends ChangeNotifier {
           'limit': '20',
         },
       );
-      final data = _decodeMap(response.body);
+      final data = ApiResponse.decodeMap(response.body);
       final page = PaginatedResponse.fromJson(data, Tender.fromJson);
       _tenders.addAll(page.data);
       _hasMore = _tenders.length < page.total;
@@ -71,8 +70,11 @@ class TenderProvider extends ChangeNotifier {
       final orgId = await _storage.getOrgId();
       final payload = {...body, 'orgId': orgId};
       final response = await _client.post(Endpoints.tenders, body: payload);
-      final data = _decodeMap(response.body);
-      final tender = Tender.fromJson(data);
+      final data = ApiResponse.decodeMap(response.body);
+      final record = data['data'] is Map
+          ? Map<String, dynamic>.from(data['data'] as Map)
+          : data;
+      final tender = Tender.fromJson(record);
       _tenders.insert(0, tender);
       notifyListeners();
       return tender;
@@ -145,11 +147,4 @@ class TenderProvider extends ChangeNotifier {
     _error = null;
   }
 
-  Map<String, dynamic> _decodeMap(String body) {
-    try {
-      return jsonDecode(body) as Map<String, dynamic>;
-    } catch (_) {
-      return <String, dynamic>{};
-    }
-  }
 }
