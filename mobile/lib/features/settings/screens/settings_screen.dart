@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
+import 'package:mobile/core/config/app_config.dart';
+import 'package:mobile/features/settings/screens/profile_screen.dart';
+import 'package:mobile/features/settings/screens/change_password_screen.dart';
+import 'package:mobile/features/settings/screens/notifications_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -137,7 +141,7 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: AppTheme.primary,
                 title: 'Profile',
                 subtitle: 'View and edit your profile',
-                onTap: () {},
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
               ),
               _Divider(),
               _SettingsTile(
@@ -145,7 +149,7 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: AppTheme.info,
                 title: 'Change Password',
                 subtitle: 'Update your account password',
-                onTap: () {},
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
               ),
               _Divider(),
               _SettingsTile(
@@ -153,7 +157,7 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: AppTheme.warning,
                 title: 'Notifications',
                 subtitle: 'Manage notification preferences',
-                onTap: () {},
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
               ),
             ],
           ),
@@ -175,8 +179,8 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.info_outline_rounded,
                 iconColor: AppTheme.secondary,
                 title: 'About GAAR',
-                subtitle: 'Version 1.0.0',
-                onTap: () {},
+                subtitle: 'Version ${AppConfig.appVersion}',
+                onTap: () => showAboutDialog(context: context, applicationName: AppConfig.appName, applicationVersion: AppConfig.appVersion, applicationLegalese: 'GAAR management application'),
               ),
             ],
           ),
@@ -200,7 +204,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 32),
           Center(
             child: Text(
-              'GAAR Mobile v1.0.0',
+              'GAAR Mobile v${AppConfig.appVersion}',
               style: TextStyle(
                 color: AppTheme.textTertiary,
                 fontSize: 11,

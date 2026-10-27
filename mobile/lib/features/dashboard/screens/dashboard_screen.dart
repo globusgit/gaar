@@ -18,6 +18,9 @@ import 'package:mobile/features/fund_requests/screens/fund_request_list_screen.d
 import 'package:mobile/features/employees/screens/employee_list_screen.dart';
 import 'package:mobile/features/clients/screens/client_list_screen.dart';
 import 'package:mobile/features/settings/screens/settings_screen.dart';
+import 'package:mobile/features/tasks/screens/task_list_screen.dart';
+import 'package:mobile/features/tasks/screens/task_dashboard_screen.dart';
+import 'package:mobile/features/reports/screens/reports_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -116,6 +119,11 @@ class _OverviewTab extends StatelessWidget {
       backgroundColor: AppTheme.background,
       body: Consumer2<DashboardProvider, AuthProvider>(
         builder: (_, dashboard, auth, __) {
+          final moduleNames = auth.user?.modules.map((m) => m.toLowerCase().replaceAll('_', '-')).toSet() ?? <String>{};
+          final isSystemAdmin = auth.user?.role == 'SYS_ADMIN';
+          final canTasks = isSystemAdmin || moduleNames.contains('tasks') || moduleNames.contains('task');
+          final canTaskDashboard = auth.user?.role == 'DIRECTOR' || auth.user?.role == 'SYS_ADMIN' || moduleNames.contains('task-dashboard');
+          final canReports = isSystemAdmin || moduleNames.contains('reports');
           return NestedScrollView(
             headerSliverBuilder: (ctx, _) => [
               _buildAppBar(ctx, auth, dashboard),
@@ -147,7 +155,7 @@ class _OverviewTab extends StatelessWidget {
                               action: null,
                             ),
                             const SizedBox(height: 8),
-                            const _ModuleGrid(),
+                            _ModuleGrid(canTasks: canTasks, canTaskDashboard: canTaskDashboard, canReports: canReports),
                             const SizedBox(height: 24),
                             _SectionLabel(label: 'Recent Activity', action: null),
                             const SizedBox(height: 8),
@@ -296,7 +304,10 @@ class _StatItem {
 
 // ── Module Grid ─────────────────────────────────────────────────────────────
 class _ModuleGrid extends StatelessWidget {
-  const _ModuleGrid();
+  final bool canTasks;
+  final bool canTaskDashboard;
+  final bool canReports;
+  const _ModuleGrid({required this.canTasks, required this.canTaskDashboard, required this.canReports});
 
   @override
   Widget build(BuildContext context) {
@@ -315,6 +326,12 @@ class _ModuleGrid extends StatelessWidget {
           AppTheme.employeeColor, const EmployeeListScreen()),
       _ModuleItem('Clients', Icons.business_center_rounded,
           AppTheme.clientColor, const ClientListScreen()),
+      if (canTasks) _ModuleItem('Tasks', Icons.task_alt_rounded,
+          AppTheme.primary, const TaskListScreen()),
+      if (canTaskDashboard) _ModuleItem('Task Dashboard', Icons.assignment_ind_rounded,
+          AppTheme.info, const TaskDashboardScreen()),
+      if (canReports) _ModuleItem('Reports', Icons.bar_chart_rounded,
+          AppTheme.secondary, const ReportsScreen()),
     ];
 
     return GridView.count(
