@@ -38,6 +38,7 @@ export async function getAuthToken(req: NextRequest): Promise<any> {
         id: payload.id as string,
         username: payload.username as string,
         role: payload.role as string,
+        modules: Array.isArray(payload.modules) ? payload.modules as string[] : [],
         orgId: payload.orgId as string,
         sub: payload.id as string,
       };

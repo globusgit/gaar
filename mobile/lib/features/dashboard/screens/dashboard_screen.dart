@@ -29,6 +29,14 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
   final Set<int> _visitedTabs = {0};
+  Widget? _modulePage;
+
+  void _openModule(Widget page) {
+    setState(() {
+      _modulePage = page;
+      _selectedIndex = 5;
+    });
+  }
 
   @override
   void initState() {
@@ -43,34 +51,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.background,
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: [
-          const _OverviewTab(),
-          _visitedTabs.contains(1)
+      body: _selectedIndex == 0
+          ? const _OverviewTab()
+          : _selectedIndex == 1
               ? const TenderListScreen()
-              : const SizedBox.shrink(),
-          _visitedTabs.contains(2)
-              ? const PaymentListScreen()
-              : const SizedBox.shrink(),
-          _visitedTabs.contains(3)
-              ? const EmployeeListScreen()
-              : const SizedBox.shrink(),
-          _visitedTabs.contains(4)
-              ? const SettingsScreen()
-              : const SizedBox.shrink(),
-        ],
-      ),
+              : _selectedIndex == 2
+                  ? const PaymentListScreen()
+                  : _selectedIndex == 3
+                      ? const EmployeeListScreen()
+                      : _selectedIndex == 4
+                          ? const SettingsScreen()
+                          : _modulePage ?? const _OverviewTab(),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: AppTheme.surface,
           border: Border(top: BorderSide(color: AppTheme.divider, width: 1)),
         ),
         child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
+          currentIndex: _selectedIndex > 4 ? 0 : _selectedIndex,
           onTap: (i) => setState(() {
             _selectedIndex = i;
             _visitedTabs.add(i);
+            _modulePage = null;
           }),
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -275,10 +277,9 @@ class _StatsGrid extends StatelessWidget {
                 value: item.value,
                 icon: item.icon,
                 color: item.color,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => item.page),
-                ),
+                onTap: () => context
+                    .findAncestorStateOfType<_DashboardScreenState>()
+                    ?._openModule(item.page),
               ))
           .toList(),
     );
@@ -342,10 +343,14 @@ class _ModuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => item.page),
-      ),
+      onTap: () {
+        final dashboardState = context.findAncestorStateOfType<_DashboardScreenState>();
+        if (dashboardState != null) {
+          dashboardState._openModule(item.page);
+        } else {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => item.page));
+        }
+      },
       child: Container(
         margin: const EdgeInsets.all(4),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
