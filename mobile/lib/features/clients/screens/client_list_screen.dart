@@ -7,6 +7,7 @@ import 'package:mobile/core/widgets/app_error.dart';
 import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/features/clients/providers/client_provider.dart';
+import 'package:mobile/core/widgets/record_actions.dart';
 
 class ClientListScreen extends StatefulWidget {
   const ClientListScreen({super.key});
@@ -18,6 +19,66 @@ class ClientListScreen extends StatefulWidget {
 class _ClientListScreenState extends State<ClientListScreen> {
   final _searchCtrl = TextEditingController();
   String _search = '';
+
+  Future<void> _createClient() async {
+    final saved = await showRecordForm(
+      context,
+      title: 'New Client',
+      endpoint: '/api/client',
+      fields: const [
+        RecordField('client', 'Client name', required: true),
+        RecordField('website', 'Website'),
+        RecordField('emailId', 'Email'),
+        RecordField('phone', 'Phone'),
+        RecordField('gstNo', 'GST number'),
+        RecordField('state', 'State'),
+        RecordField('address', 'Address', multiline: true),
+      ],
+    );
+    if (saved && mounted)
+      await context.read<ClientProvider>().loadClients(refresh: true);
+  }
+
+  Future<void> _openClient(dynamic client) async {
+    final values = {
+      'client': client.name,
+      'website': client.website,
+      'emailId': client.email,
+      'phone': client.phone,
+      'gstNo': client.gst,
+      'state': client.state,
+    };
+    await showRecordDetails(
+      context,
+      client.name,
+      client.toJson(),
+      onEdit: () async {
+        final saved = await showRecordForm(
+          context,
+          title: 'Edit Client',
+          endpoint: '/api/client',
+          recordId: client.id,
+          initialValues: values,
+          fields: const [
+            RecordField('client', 'Client name', required: true),
+            RecordField('website', 'Website'),
+            RecordField('emailId', 'Email'),
+            RecordField('phone', 'Phone'),
+            RecordField('gstNo', 'GST number'),
+            RecordField('state', 'State'),
+            RecordField('address', 'Address', multiline: true),
+          ],
+        );
+        if (saved && mounted)
+          await context.read<ClientProvider>().loadClients(refresh: true);
+      },
+      onDelete: () async {
+        if (await deleteRecord(context, 'client', '/api/client', client.id) &&
+            mounted)
+          await context.read<ClientProvider>().loadClients(refresh: true);
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -41,6 +102,19 @@ class _ClientListScreenState extends State<ClientListScreen> {
         title: const Text('Clients'),
         backgroundColor: AppTheme.clientColor,
         elevation: 0,
+        actions: [
+          IconButton(
+            onPressed: () =>
+                context.read<ClientProvider>().loadClients(refresh: true),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createClient,
+        icon: const Icon(Icons.add),
+        label: const Text('New client'),
+        backgroundColor: AppTheme.clientColor,
       ),
       body: Column(
         children: [
@@ -53,8 +127,10 @@ class _ClientListScreenState extends State<ClientListScreen> {
               decoration: InputDecoration(
                 hintText: 'Search clients...',
                 hintStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
-                prefixIcon:
-                    Icon(Icons.search, color: Colors.white.withOpacity(0.7)),
+                prefixIcon: Icon(
+                  Icons.search,
+                  color: Colors.white.withOpacity(0.7),
+                ),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.15),
                 border: OutlineInputBorder(
@@ -64,8 +140,10 @@ class _ClientListScreenState extends State<ClientListScreen> {
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 suffixIcon: _search.isNotEmpty
                     ? IconButton(
-                        icon: Icon(Icons.clear,
-                            color: Colors.white.withOpacity(0.7)),
+                        icon: Icon(
+                          Icons.clear,
+                          color: Colors.white.withOpacity(0.7),
+                        ),
                         onPressed: () {
                           _searchCtrl.clear();
                           setState(() => _search = '');
@@ -87,10 +165,16 @@ class _ClientListScreenState extends State<ClientListScreen> {
                   );
                 }
                 final filtered = c.clients
-                    .where((cl) =>
-                        _search.isEmpty ||
-                        cl.name.toLowerCase().contains(_search.toLowerCase()) ||
-                        cl.clientId.toLowerCase().contains(_search.toLowerCase()))
+                    .where(
+                      (cl) =>
+                          _search.isEmpty ||
+                          cl.name.toLowerCase().contains(
+                            _search.toLowerCase(),
+                          ) ||
+                          cl.clientId.toLowerCase().contains(
+                            _search.toLowerCase(),
+                          ),
+                    )
                     .toList();
                 if (filtered.isEmpty) {
                   return const EmptyState(
@@ -106,8 +190,9 @@ class _ClientListScreenState extends State<ClientListScreen> {
                     itemCount: filtered.length,
                     itemBuilder: (_, i) {
                       final cl = filtered[i];
-                      final initials =
-                          cl.name.isNotEmpty ? cl.name[0].toUpperCase() : '?';
+                      final initials = cl.name.isNotEmpty
+                          ? cl.name[0].toUpperCase()
+                          : '?';
                       return Container(
                         margin: const EdgeInsets.only(bottom: 10),
                         decoration: BoxDecoration(
@@ -124,15 +209,15 @@ class _ClientListScreenState extends State<ClientListScreen> {
                         ),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
-                          onTap: () {},
+                          onTap: () => _openClient(cl),
                           child: Padding(
                             padding: const EdgeInsets.all(14),
                             child: Row(
                               children: [
                                 CircleAvatar(
                                   radius: 24,
-                                  backgroundColor:
-                                      AppTheme.clientColor.withOpacity(0.15),
+                                  backgroundColor: AppTheme.clientColor
+                                      .withOpacity(0.15),
                                   child: Text(
                                     initials,
                                     style: const TextStyle(
@@ -175,8 +260,11 @@ class _ClientListScreenState extends State<ClientListScreen> {
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.chevron_right_rounded,
-                                    color: AppTheme.textTertiary, size: 20),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppTheme.textTertiary,
+                                  size: 20,
+                                ),
                               ],
                             ),
                           ),

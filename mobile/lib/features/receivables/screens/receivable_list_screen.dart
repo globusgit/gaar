@@ -8,6 +8,7 @@ import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/features/receivables/providers/receivable_provider.dart';
+import 'package:mobile/core/widgets/record_actions.dart';
 
 class ReceivableListScreen extends StatefulWidget {
   const ReceivableListScreen({super.key});
@@ -17,6 +18,89 @@ class ReceivableListScreen extends StatefulWidget {
 }
 
 class _ReceivableListScreenState extends State<ReceivableListScreen> {
+  Future<void> _createReceivable() async {
+    final saved = await showRecordForm(
+      context,
+      title: 'New Receivable',
+      endpoint: '/api/receivable',
+      fields: const [
+        RecordField('paymentFrom', 'Payment from', required: true),
+        RecordField('baseAmount', 'Base amount', required: true, numeric: true),
+        RecordField('gstAmount', 'GST amount', numeric: true),
+        RecordField('gstDeduction', 'GST deduction', numeric: true),
+        RecordField('tdsDeduction', 'TDS deduction', numeric: true),
+        RecordField('penaltyDeduction', 'Penalty deduction', numeric: true),
+        RecordField('otherDeduction', 'Other deduction', numeric: true),
+        RecordField('description', 'Description', multiline: true),
+        RecordField('woNo', 'Work order number'),
+        RecordField('woTitle', 'Work order title'),
+        RecordField('tenderNo', 'Tender number'),
+        RecordField('invoiceNo', 'Invoice number'),
+        RecordField('invoiceDate', 'Invoice date (YYYY-MM-DD)'),
+        RecordField('dueDate', 'Due date (YYYY-MM-DD)'),
+        RecordField('vertical', 'Vertical'),
+        RecordField('subVertical', 'Sub-vertical'),
+        RecordField('state', 'State'),
+      ],
+    );
+    if (saved && mounted)
+      await context.read<ReceivableProvider>().loadReceivables(refresh: true);
+  }
+
+  Future<void> _openReceivable(dynamic receivable) async {
+    await showRecordDetails(
+      context,
+      receivable.paymentFrom,
+      receivable.toJson(),
+      onEdit: () async {
+        final saved = await showRecordForm(
+          context,
+          title: 'Edit Receivable',
+          endpoint: '/api/receivable',
+          recordId: receivable.id,
+          initialValues: {
+            'paymentFrom': receivable.paymentFrom,
+            'receivableAmount': receivable.amount,
+            'description': receivable.description,
+            'dueDate': receivable.dueDate,
+            'status': receivable.status,
+          },
+          fields: const [
+            RecordField('paymentFrom', 'Payment from', required: true),
+            RecordField(
+              'receivableAmount',
+              'Amount',
+              required: true,
+              numeric: true,
+            ),
+            RecordField('description', 'Description', multiline: true),
+            RecordField('woNo', 'Work order number'),
+            RecordField('tenderNo', 'Tender number'),
+            RecordField('invoiceNo', 'Invoice number'),
+            RecordField('dueDate', 'Due date'),
+            RecordField('status', 'Status'),
+          ],
+        );
+        if (saved && mounted)
+          await context.read<ReceivableProvider>().loadReceivables(
+            refresh: true,
+          );
+      },
+      onDelete: () async {
+        if (await deleteRecord(
+              context,
+              'receivable',
+              '/api/receivable',
+              receivable.id,
+            ) &&
+            mounted)
+          await context.read<ReceivableProvider>().loadReceivables(
+            refresh: true,
+          );
+      },
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -33,6 +117,19 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
         title: const Text('Receivables'),
         backgroundColor: AppTheme.receivableColor,
         elevation: 0,
+        actions: [
+          IconButton(
+            onPressed: () => context.read<ReceivableProvider>().loadReceivables(
+              refresh: true,
+            ),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createReceivable,
+        icon: const Icon(Icons.add),
+        label: const Text('New receivable'),
       ),
       body: Consumer<ReceivableProvider>(
         builder: (_, r, __) {
@@ -83,23 +180,28 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                               width: 44,
                               height: 44,
                               decoration: BoxDecoration(
-                                color:
-                                    AppTheme.receivableColor.withOpacity(0.12),
+                                color: AppTheme.receivableColor.withOpacity(
+                                  0.12,
+                                ),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: const Icon(
-                                  Icons.account_balance_wallet_rounded,
-                                  color: AppTheme.receivableColor,
-                                  size: 22),
+                                Icons.account_balance_wallet_rounded,
+                                color: AppTheme.receivableColor,
+                                size: 22,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
-                                rec.paymentFrom,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: AppTheme.textPrimary,
+                              child: GestureDetector(
+                                onTap: () => _openReceivable(rec),
+                                child: Text(
+                                  rec.paymentFrom,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                    color: AppTheme.textPrimary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -118,7 +220,9 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: statusColor.withOpacity(0.12),
                                 borderRadius: BorderRadius.circular(8),
@@ -134,8 +238,11 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                             ),
                             const Spacer(),
                             if (rec.dueDate != null) ...[
-                              const Icon(Icons.calendar_today_rounded,
-                                  size: 12, color: AppTheme.textTertiary),
+                              const Icon(
+                                Icons.calendar_today_rounded,
+                                size: 12,
+                                color: AppTheme.textTertiary,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 'Due: ${DateFormatUtils.formatDate(rec.dueDate)}',

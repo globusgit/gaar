@@ -8,6 +8,7 @@ import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/features/payments/providers/payment_provider.dart';
+import 'package:mobile/core/widgets/record_actions.dart';
 
 class PaymentListScreen extends StatefulWidget {
   const PaymentListScreen({super.key});
@@ -19,6 +20,90 @@ class PaymentListScreen extends StatefulWidget {
 class _PaymentListScreenState extends State<PaymentListScreen> {
   final _searchCtrl = TextEditingController();
   String _search = '';
+
+  Future<void> _createPayment() async {
+    final saved = await showRecordForm(
+      context,
+      title: 'New Payment',
+      endpoint: '/api/payment',
+      fields: const [
+        RecordField('paymentType', 'Payment type', required: true),
+        RecordField('requestAmount', 'Amount', required: true, numeric: true),
+        RecordField('paymentTo', 'Payee'),
+        RecordField(
+          'description',
+          'Description',
+          required: true,
+          multiline: true,
+        ),
+        RecordField('woNo', 'Work order number'),
+        RecordField('woTitle', 'Work order title'),
+        RecordField('tenderNo', 'Tender number'),
+        RecordField('vertical', 'Vertical'),
+        RecordField('subVertical', 'Sub-vertical'),
+        RecordField('paymentPriority', 'Priority'),
+        RecordField('dueDate', 'Due date (YYYY-MM-DD)'),
+        RecordField('state', 'State'),
+      ],
+    );
+    if (saved && mounted)
+      await context.read<PaymentProvider>().loadPayments(refresh: true);
+  }
+
+  Future<void> _openPayment(dynamic payment) async {
+    final initial = {
+      'paymentType': payment.type,
+      'requestAmount': payment.amount,
+      'paidAmount': payment.paidAmount,
+      'paymentTo': payment.paidTo,
+      'description': payment.description,
+      'woNo': payment.woNo,
+      'tenderNo': payment.tenderNo,
+      'status': payment.status,
+    };
+    await showRecordDetails(
+      context,
+      payment.type,
+      payment.toJson(),
+      onEdit: () async {
+        final saved = await showRecordForm(
+          context,
+          title: 'Edit Payment',
+          endpoint: '/api/payment',
+          recordId: payment.id,
+          initialValues: initial,
+          fields: const [
+            RecordField('paymentType', 'Payment type', required: true),
+            RecordField(
+              'requestAmount',
+              'Requested amount',
+              required: true,
+              numeric: true,
+            ),
+            RecordField('paidAmount', 'Paid amount', numeric: true),
+            RecordField('paymentTo', 'Payee'),
+            RecordField('description', 'Description', multiline: true),
+            RecordField('woNo', 'Work order number'),
+            RecordField('tenderNo', 'Tender number'),
+            RecordField('status', 'Status'),
+          ],
+        );
+        if (saved && mounted)
+          await context.read<PaymentProvider>().loadPayments(refresh: true);
+      },
+      onDelete: () async {
+        if (await deleteRecord(
+              context,
+              'payment',
+              '/api/payment',
+              payment.id,
+              collectionId: true,
+            ) &&
+            mounted)
+          await context.read<PaymentProvider>().loadPayments(refresh: true);
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -42,6 +127,18 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
         title: const Text('Payments'),
         backgroundColor: AppTheme.primary,
         elevation: 0,
+        actions: [
+          IconButton(
+            onPressed: () =>
+                context.read<PaymentProvider>().loadPayments(refresh: true),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createPayment,
+        icon: const Icon(Icons.add),
+        label: const Text('New payment'),
       ),
       body: Column(
         children: [
@@ -55,8 +152,10 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
               decoration: InputDecoration(
                 hintText: 'Search payments...',
                 hintStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
-                prefixIcon:
-                    Icon(Icons.search, color: Colors.white.withOpacity(0.7)),
+                prefixIcon: Icon(
+                  Icons.search,
+                  color: Colors.white.withOpacity(0.7),
+                ),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.15),
                 border: OutlineInputBorder(
@@ -66,8 +165,10 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 suffixIcon: _search.isNotEmpty
                     ? IconButton(
-                        icon: Icon(Icons.clear,
-                            color: Colors.white.withOpacity(0.7)),
+                        icon: Icon(
+                          Icons.clear,
+                          color: Colors.white.withOpacity(0.7),
+                        ),
                         onPressed: () {
                           _searchCtrl.clear();
                           setState(() => _search = '');
@@ -89,14 +190,16 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
                   );
                 }
                 final filtered = p.payments
-                    .where((pay) =>
-                        _search.isEmpty ||
-                        (pay.type
-                            .toLowerCase()
-                            .contains(_search.toLowerCase())) ||
-                        (pay.paidTo ?? '')
-                            .toLowerCase()
-                            .contains(_search.toLowerCase()))
+                    .where(
+                      (pay) =>
+                          _search.isEmpty ||
+                          (pay.type.toLowerCase().contains(
+                            _search.toLowerCase(),
+                          )) ||
+                          (pay.paidTo ?? '').toLowerCase().contains(
+                            _search.toLowerCase(),
+                          ),
+                    )
                     .toList();
                 if (filtered.isEmpty) {
                   return const EmptyState(
@@ -143,76 +246,88 @@ class _PaymentCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppTheme.paymentColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => context
+            .findAncestorStateOfType<_PaymentListScreenState>()
+            ?._openPayment(payment),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.paymentColor.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.payments_rounded,
+                      color: AppTheme.paymentColor,
+                      size: 22,
+                    ),
                   ),
-                  child: const Icon(Icons.payments_rounded,
-                      color: AppTheme.paymentColor, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        payment.type,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      if ((payment.paidTo ?? '').isNotEmpty)
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          payment.paidTo!,
+                          payment.type,
                           style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            color: AppTheme.textPrimary,
                           ),
                         ),
-                    ],
+                        if ((payment.paidTo ?? '').isNotEmpty)
+                          Text(
+                            payment.paidTo!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  '₹${payment.amount.toStringAsFixed(0)}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textPrimary,
+                  Text(
+                    '₹${payment.amount.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.textPrimary,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _StatusChip(label: payment.status, color: statusColor),
-                const Spacer(),
-                Icon(Icons.calendar_today_rounded,
-                    size: 12, color: AppTheme.textTertiary),
-                const SizedBox(width: 4),
-                Text(
-                  DateFormatUtils.formatDate(payment.createdAt),
-                  style: const TextStyle(
-                    fontSize: 11,
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _StatusChip(label: payment.status, color: statusColor),
+                  const Spacer(),
+                  Icon(
+                    Icons.calendar_today_rounded,
+                    size: 12,
                     color: AppTheme.textTertiary,
-                    fontWeight: FontWeight.w500,
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 4),
+                  Text(
+                    DateFormatUtils.formatDate(payment.createdAt),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppTheme.textTertiary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

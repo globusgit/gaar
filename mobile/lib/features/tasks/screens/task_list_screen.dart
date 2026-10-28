@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
+import 'package:mobile/core/widgets/record_actions.dart';
 import 'package:provider/provider.dart';
 
 class TaskListScreen extends StatefulWidget {
@@ -36,18 +37,30 @@ class _TaskListScreenState extends State<TaskListScreen> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final response = await context.read<ApiClient>().get('/api/tasks', query: {
-        'page': '1', 'limit': '100',
-        if (_status.isNotEmpty) 'status': _status,
-        if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
-      });
+      final response = await context.read<ApiClient>().get(
+        '/api/tasks',
+        query: {
+          'page': '1',
+          'limit': '100',
+          if (_status.isNotEmpty) 'status': _status,
+          if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
+        },
+      );
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final raw = body['tasks'];
       if (!mounted) return;
       setState(() {
-        _tasks = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+        _tasks = raw is List
+            ? raw
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList()
+            : [];
         _canManage = body['canManage'] == true;
       });
     } catch (e) {
@@ -70,132 +83,562 @@ class _TaskListScreenState extends State<TaskListScreen> {
     List<Map<String, dynamic>> employees = [];
     if (_canManage) {
       try {
-        final response = await context.read<ApiClient>().get('/api/employee/search', query: {'page': '1', 'limit': '100'});
+        final response = await context.read<ApiClient>().get(
+          '/api/employee/search',
+          query: {'page': '1', 'limit': '100'},
+        );
         final payload = jsonDecode(response.body) as Map<String, dynamic>;
-        employees = (payload['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).where((e) => e['empId'] != null).toList();
+        employees = (payload['data'] as List? ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where((e) => e['empId'] != null)
+            .toList();
       } catch (_) {}
     }
-    final result = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(
-      builder: (context, refresh) => AlertDialog(
-        title: const Text('Create Task'),
-        content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: description, maxLines: 4, decoration: const InputDecoration(labelText: 'Description *')),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(value: taskType, decoration: const InputDecoration(labelText: 'Task type'),
-            items: const [DropdownMenuItem(value: 'Internal', child: Text('Internal')), DropdownMenuItem(value: 'Project', child: Text('Project'))],
-            onChanged: (value) => refresh(() => taskType = value ?? 'Internal')),
-          const SizedBox(height: 12),
-          TextField(controller: vertical, decoration: const InputDecoration(labelText: 'Vertical')),
-          TextField(controller: subType, decoration: const InputDecoration(labelText: 'Sub-vertical')),
-          if (_canManage && employees.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(value: selectedEmployee.isEmpty ? null : selectedEmployee, decoration: const InputDecoration(labelText: 'Assign to'),
-              items: employees.map((e) => DropdownMenuItem(value: e['empId'].toString(), child: Text('${e['name'] ?? e['empId']} (${e['empId']})', overflow: TextOverflow.ellipsis))).toList(),
-              onChanged: (value) => refresh(() { selectedEmployee = value ?? ''; if (selectedEmployee.isNotEmpty) selectedEmployees.add(selectedEmployee); })),
-            if (selectedEmployees.isNotEmpty) Wrap(spacing: 4, children: selectedEmployees.map((id) => InputChip(label: Text(id), onDeleted: () => refresh(() => selectedEmployees.remove(id)))).toList()),
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Create Task'),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: description,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Description *',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: taskType,
+                    decoration: const InputDecoration(labelText: 'Task type'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'Internal',
+                        child: Text('Internal'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Project',
+                        child: Text('Project'),
+                      ),
+                    ],
+                    onChanged: (value) =>
+                        refresh(() => taskType = value ?? 'Internal'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: vertical,
+                    decoration: const InputDecoration(labelText: 'Vertical'),
+                  ),
+                  TextField(
+                    controller: subType,
+                    decoration: const InputDecoration(
+                      labelText: 'Sub-vertical',
+                    ),
+                  ),
+                  if (_canManage && employees.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedEmployee.isEmpty ? null : selectedEmployee,
+                      decoration: const InputDecoration(labelText: 'Assign to'),
+                      items: employees
+                          .map(
+                            (e) => DropdownMenuItem(
+                              value: e['empId'].toString(),
+                              child: Text(
+                                '${e['name'] ?? e['empId']} (${e['empId']})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => refresh(() {
+                        selectedEmployee = value ?? '';
+                        if (selectedEmployee.isNotEmpty)
+                          selectedEmployees.add(selectedEmployee);
+                      }),
+                    ),
+                    if (selectedEmployees.isNotEmpty)
+                      Wrap(
+                        spacing: 4,
+                        children: selectedEmployees
+                            .map(
+                              (id) => InputChip(
+                                label: Text(id),
+                                onDeleted: () =>
+                                    refresh(() => selectedEmployees.remove(id)),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                  ],
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: projectNo,
+                    decoration: const InputDecoration(
+                      labelText: 'Project number (optional)',
+                    ),
+                  ),
+                  TextField(
+                    controller: workOrderNo,
+                    decoration: const InputDecoration(
+                      labelText: 'Work order number (optional)',
+                    ),
+                  ),
+                  TextField(
+                    controller: tenderNo,
+                    decoration: const InputDecoration(
+                      labelText: 'Tender number (optional)',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Create'),
+            ),
           ],
-          const SizedBox(height: 8),
-          TextField(controller: projectNo, decoration: const InputDecoration(labelText: 'Project number (optional)')),
-          TextField(controller: workOrderNo, decoration: const InputDecoration(labelText: 'Work order number (optional)')),
-          TextField(controller: tenderNo, decoration: const InputDecoration(labelText: 'Tender number (optional)')),
-        ]))),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Create'))],
+        ),
       ),
-    ));
+    );
     if (result != true || description.text.trim().isEmpty || !mounted) return;
     try {
-      await context.read<ApiClient>().post('/api/tasks', body: {
-        'description': description.text.trim(), 'taskType': taskType,
-        'taskVertical': vertical.text.trim(),
-        'subTaskType': subType.text.trim(),
-        'projectNo': projectNo.text.trim(), 'workOrderNo': workOrderNo.text.trim(), 'tenderNo': tenderNo.text.trim(),
-        if (_canManage) 'assignedToEmpIds': selectedEmployees.toList(),
-      });
+      await context.read<ApiClient>().post(
+        '/api/tasks',
+        body: {
+          'description': description.text.trim(),
+          'taskType': taskType,
+          'taskVertical': vertical.text.trim(),
+          'subTaskType': subType.text.trim(),
+          'projectNo': projectNo.text.trim(),
+          'workOrderNo': workOrderNo.text.trim(),
+          'tenderNo': tenderNo.text.trim(),
+          if (_canManage) 'assignedToEmpIds': selectedEmployees.toList(),
+        },
+      );
       await _load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Task created')));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Task created')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-    } finally { description.dispose(); vertical.dispose(); subType.dispose(); projectNo.dispose(); workOrderNo.dispose(); tenderNo.dispose(); }
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      description.dispose();
+      vertical.dispose();
+      subType.dispose();
+      projectNo.dispose();
+      workOrderNo.dispose();
+      tenderNo.dispose();
+    }
   }
 
-  Future<void> _setTaskAction(Map<String, dynamic> task, String action, {String? status}) async {
+  Future<void> _setTaskAction(
+    Map<String, dynamic> task,
+    String action, {
+    String? status,
+  }) async {
     try {
-      await context.read<ApiClient>().put('/api/tasks/${task['_id']}', body: {
-        'action': action, if (status != null) 'status': status,
-      });
+      await context.read<ApiClient>().put(
+        '/api/tasks/${task['_id']}',
+        body: {'action': action, if (status != null) 'status': status},
+      );
       await _load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
   Future<void> _assignTask(Map<String, dynamic> task) async {
     try {
-      final response = await context.read<ApiClient>().get('/api/employee/search', query: {'page': '1', 'limit': '100'});
+      final response = await context.read<ApiClient>().get(
+        '/api/employee/search',
+        query: {'page': '1', 'limit': '100'},
+      );
       final payload = jsonDecode(response.body) as Map<String, dynamic>;
-      final employees = (payload['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).where((e) => e['empId'] != null).toList();
+      final employees = (payload['data'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((e) => e['empId'] != null)
+          .toList();
       if (employees.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No employees available to assign.')));
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No employees available to assign.')),
+          );
         return;
       }
       var selected = employees.first['empId'].toString();
-      final chosen = await showDialog<String>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) => AlertDialog(
-        title: Text('Assign ${task['taskId'] ?? 'task'}'),
-        content: DropdownButtonFormField<String>(initialValue: selected, items: employees.map((e) => DropdownMenuItem(value: e['empId'].toString(), child: Text('${e['name'] ?? e['empId']} (${e['empId']})', overflow: TextOverflow.ellipsis))).toList(), onChanged: (value) => refresh(() => selected = value ?? selected)),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, selected), child: const Text('Assign'))],
-      )));
+      final chosen = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: Text('Assign ${task['taskId'] ?? 'task'}'),
+            content: DropdownButtonFormField<String>(
+              initialValue: selected,
+              items: employees
+                  .map(
+                    (e) => DropdownMenuItem(
+                      value: e['empId'].toString(),
+                      child: Text(
+                        '${e['name'] ?? e['empId']} (${e['empId']})',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => refresh(() => selected = value ?? selected),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, selected),
+                child: const Text('Assign'),
+              ),
+            ],
+          ),
+        ),
+      );
       if (chosen == null || !mounted) return;
-      await context.read<ApiClient>().put('/api/tasks/${task['_id']}', body: {'action': 'assign', 'assignedToEmpId': chosen});
+      await context.read<ApiClient>().put(
+        '/api/tasks/${task['_id']}',
+        body: {'action': 'assign', 'assignedToEmpId': chosen},
+      );
       await _load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Task assigned')));
-    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); }
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Task assigned')));
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _editTask(Map<String, dynamic> task) async {
+    final saved = await showRecordForm(
+      context,
+      title: 'Edit ${task['taskId'] ?? 'Task'}',
+      endpoint: '/api/tasks',
+      recordId: task['_id']?.toString(),
+      initialValues: {
+        'description': task['description'],
+        'taskType': task['taskType'] ?? task['taskSource'],
+        'taskVertical': task['taskVertical'],
+        'subTaskType': task['subTaskType'],
+        'projectNo': task['projectNo'] is Map
+            ? task['projectNo']['number']
+            : task['projectNo'],
+        'workOrderNo': task['workOrderNo'] is Map
+            ? task['workOrderNo']['number']
+            : task['workOrderNo'],
+        'tenderNo': task['tenderNo'] is Map
+            ? task['tenderNo']['number']
+            : task['tenderNo'],
+        'endDate': task['endDate']?.toString().split('T').first,
+        'assignedToEmpIds': (task['assignedToEmpIds'] as List? ?? const [])
+            .join(', '),
+      },
+      fields: const [
+        RecordField(
+          'description',
+          'Description',
+          required: true,
+          multiline: true,
+        ),
+        RecordField('taskType', 'Type'),
+        RecordField('taskVertical', 'Vertical'),
+        RecordField('subTaskType', 'Sub-vertical'),
+        RecordField('projectNo', 'Project number'),
+        RecordField('workOrderNo', 'Work order number'),
+        RecordField('tenderNo', 'Tender number'),
+        RecordField('endDate', 'End date (YYYY-MM-DD)'),
+        RecordField('endTime', 'End time'),
+        RecordField(
+          'assignedToEmpIds',
+          'Assigned employee IDs, comma separated',
+          commaSeparated: true,
+        ),
+      ],
+    );
+    if (saved && mounted) await _load();
   }
 
   void _showDetails(Map<String, dynamic> task) {
     final auth = context.read<AuthProvider>();
-    final assignees = (task['assignedToNames'] as List? ?? const []).whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e)).map((e) => e['name']?.toString() ?? e['empId']?.toString() ?? '').where((e) => e.isNotEmpty).join(', ');
-    final assignedToMe = (task['assignedToEmpIds'] as List? ?? const []).contains(auth.user?.username);
-    showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (sheetContext) => SafeArea(
-      child: Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 28), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Expanded(child: Text(task['taskId']?.toString() ?? 'Task', style: Theme.of(context).textTheme.titleLarge)), Chip(label: Text(task['status']?.toString() ?? 'New'))]),
-        const SizedBox(height: 12), Text(task['description']?.toString() ?? ''),
-        const SizedBox(height: 16),
-        _detail('Type', task['taskType']?.toString() ?? task['taskSource']?.toString()),
-        _detail('Vertical', task['taskVertical']?.toString()),
-        _detail('Sub-type', task['subTaskType']?.toString()),
-        _detail('Assigned to', assignees.isEmpty ? (task['assignedToEmpIds'] as List? ?? const []).join(', ') : assignees),
-        _detail('End date', task['endDate']?.toString()),
-        if (assignedToMe && task['status'] == 'Assigned') FilledButton.icon(onPressed: () { Navigator.pop(sheetContext); _setTaskAction(task, 'start_working'); }, icon: const Icon(Icons.play_arrow), label: const Text('Start work')),
-        if (assignedToMe && ['In Progress', 'Suspended'].contains(task['status'])) Wrap(spacing: 8, children: [
-          for (final status in ['In Progress', 'Done', 'Suspended', 'Rejected']) OutlinedButton(onPressed: () { Navigator.pop(sheetContext); _setTaskAction(task, 'update_status', status: status); }, child: Text(status)),
-        ]),
-      ])),
-    ));
+    final assignees = (task['assignedToNames'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .map((e) => e['name']?.toString() ?? e['empId']?.toString() ?? '')
+        .where((e) => e.isNotEmpty)
+        .join(', ');
+    final assignedToMe = (task['assignedToEmpIds'] as List? ?? const [])
+        .contains(auth.user?.username);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      task['taskId']?.toString() ?? 'Task',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  Chip(label: Text(task['status']?.toString() ?? 'New')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(task['description']?.toString() ?? ''),
+              const SizedBox(height: 16),
+              _detail(
+                'Type',
+                task['taskType']?.toString() ?? task['taskSource']?.toString(),
+              ),
+              _detail('Vertical', task['taskVertical']?.toString()),
+              _detail('Sub-type', task['subTaskType']?.toString()),
+              _detail(
+                'Assigned to',
+                assignees.isEmpty
+                    ? (task['assignedToEmpIds'] as List? ?? const []).join(', ')
+                    : assignees,
+              ),
+              _detail('End date', task['endDate']?.toString()),
+              if (context.read<AuthProvider>().user?.role != null &&
+                  [
+                    'ADMIN',
+                    'DIRECTOR',
+                    'MANAGER',
+                    'HR',
+                    'SYS_ADMIN',
+                  ].contains(context.read<AuthProvider>().user!.role))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _editTask(task);
+                    },
+                    icon: const Icon(Icons.edit),
+                    label: const Text('Edit task'),
+                  ),
+                ),
+              if (assignedToMe && task['status'] == 'Assigned')
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    _setTaskAction(task, 'start_working');
+                  },
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Start work'),
+                ),
+              if (assignedToMe &&
+                  ['In Progress', 'Suspended'].contains(task['status']))
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final status in [
+                      'In Progress',
+                      'Done',
+                      'Suspended',
+                      'Rejected',
+                    ])
+                      OutlinedButton(
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          _setTaskAction(task, 'update_status', status: status);
+                        },
+                        child: Text(status),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
-  Widget _detail(String label, String? value) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 95, child: Text(label, style: const TextStyle(color: AppTheme.textSecondary))), Expanded(child: Text((value == null || value.isEmpty) ? '—' : value))]));
+  Widget _detail(String label, String? value) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 95,
+          child: Text(
+            label,
+            style: const TextStyle(color: AppTheme.textSecondary),
+          ),
+        ),
+        Expanded(child: Text((value == null || value.isEmpty) ? '—' : value)),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final items = _tasks.where((task) {
       final q = _search.text.trim().toLowerCase();
-      return q.isEmpty || (task['taskId']?.toString().toLowerCase().contains(q) ?? false) || (task['description']?.toString().toLowerCase().contains(q) ?? false);
+      return q.isEmpty ||
+          (task['taskId']?.toString().toLowerCase().contains(q) ?? false) ||
+          (task['description']?.toString().toLowerCase().contains(q) ?? false);
     }).toList();
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(title: const Text('Tasks'), backgroundColor: AppTheme.primary, actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
-      floatingActionButton: _canManage || context.read<AuthProvider>().user?.role == 'USER'
-          ? FloatingActionButton(onPressed: _createTask, child: const Icon(Icons.add)) : null,
-      body: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: TextField(controller: _search, onSubmitted: (_) => _load(), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Search tasks', suffixIcon: IconButton(onPressed: _load, icon: const Icon(Icons.search))))),
-        SizedBox(height: 48, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: ['All', 'New', 'Assigned', 'In Progress', 'Suspended', 'Done', 'Rejected'].map((label) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(label), selected: _status == (label == 'All' ? '' : label), onSelected: (_) { setState(() => _status = label == 'All' ? '' : label); _load(); }))).toList())),
-        Expanded(child: _loading && _tasks.isEmpty ? const Center(child: CircularProgressIndicator()) : _error != null && _tasks.isEmpty ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Retry'))]))) : items.isEmpty ? const Center(child: Text('No tasks found')) : RefreshIndicator(onRefresh: _load, child: ListView.builder(padding: const EdgeInsets.all(12), itemCount: items.length, itemBuilder: (context, index) {
-          final task = items[index];
-          return Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(onTap: () => _showDetails(task), title: Text(task['taskId']?.toString() ?? 'Task'), subtitle: Text(task['description']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis), trailing: _canManage && task['status'] == 'New' ? TextButton(onPressed: () => _assignTask(task), child: const Text('Assign')) : Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(task['status']?.toString() ?? 'New', style: const TextStyle(fontWeight: FontWeight.w600)), const Icon(Icons.chevron_right)])));
-        }))),
-      ]),
+      appBar: AppBar(
+        title: const Text('Tasks'),
+        backgroundColor: AppTheme.primary,
+        actions: [
+          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      floatingActionButton:
+          _canManage || context.read<AuthProvider>().user?.role == 'USER'
+          ? FloatingActionButton(
+              onPressed: _createTask,
+              child: const Icon(Icons.add),
+            )
+          : null,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _search,
+              onSubmitted: (_) => _load(),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: 'Search tasks',
+                suffixIcon: IconButton(
+                  onPressed: _load,
+                  icon: const Icon(Icons.search),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children:
+                  [
+                        'All',
+                        'New',
+                        'Assigned',
+                        'In Progress',
+                        'Suspended',
+                        'Done',
+                        'Rejected',
+                      ]
+                      .map(
+                        (label) => Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: ChoiceChip(
+                            label: Text(label),
+                            selected: _status == (label == 'All' ? '' : label),
+                            onSelected: (_) {
+                              setState(
+                                () => _status = label == 'All' ? '' : label,
+                              );
+                              _load();
+                            },
+                          ),
+                        ),
+                      )
+                      .toList(),
+            ),
+          ),
+          Expanded(
+            child: _loading && _tasks.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null && _tasks.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: _load,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : items.isEmpty
+                ? const Center(child: Text('No tasks found'))
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) {
+                        final task = items[index];
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            onTap: () => _showDetails(task),
+                            title: Text(task['taskId']?.toString() ?? 'Task'),
+                            subtitle: Text(
+                              task['description']?.toString() ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: _canManage && task['status'] == 'New'
+                                ? TextButton(
+                                    onPressed: () => _assignTask(task),
+                                    child: const Text('Assign'),
+                                  )
+                                : Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        task['status']?.toString() ?? 'New',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const Icon(Icons.chevron_right),
+                                    ],
+                                  ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

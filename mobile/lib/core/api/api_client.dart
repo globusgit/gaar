@@ -9,8 +9,8 @@ import 'package:mobile/core/storage/token_storage.dart';
 
 class ApiClient {
   ApiClient({http.Client? client, TokenStorage? storage})
-      : _client = client ?? http.Client(),
-        _storage = storage ?? TokenStorage();
+    : _client = client ?? http.Client(),
+      _storage = storage ?? TokenStorage();
 
   final http.Client _client;
   final TokenStorage _storage;
@@ -36,8 +36,11 @@ class ApiClient {
     return _handle(response);
   }
 
-  Future<http.Response> post(String path,
-      {Map<String, dynamic>? body, Map<String, String>? query}) async {
+  Future<http.Response> post(
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+  }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
     final response = await _client
@@ -50,8 +53,33 @@ class ApiClient {
     return _handle(response);
   }
 
-  Future<http.Response> put(String path,
-      {required Map<String, dynamic> body, Map<String, String>? query}) async {
+  Future<http.Response> postMultipart(
+    String path, {
+    required Map<String, String> fields,
+    Map<String, List<String>> repeatedFields = const {},
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll(await _headers());
+    request.headers.remove('Content-Type');
+    request.fields.addAll(fields);
+    for (final entry in repeatedFields.entries) {
+      for (final value in entry.value) {
+        request.files.add(http.MultipartFile.fromString(entry.key, value));
+      }
+    }
+    final streamed = await _client
+        .send(request)
+        .timeout(AppConfig.requestTimeout);
+    final response = await http.Response.fromStream(streamed);
+    return _handle(response);
+  }
+
+  Future<http.Response> put(
+    String path, {
+    required Map<String, dynamic> body,
+    Map<String, String>? query,
+  }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
     final response = await _client
@@ -60,8 +88,11 @@ class ApiClient {
     return _handle(response);
   }
 
-  Future<http.Response> patch(String path,
-      {required Map<String, dynamic> body, Map<String, String>? query}) async {
+  Future<http.Response> patch(
+    String path, {
+    required Map<String, dynamic> body,
+    Map<String, String>? query,
+  }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
     final response = await _client
@@ -70,8 +101,10 @@ class ApiClient {
     return _handle(response);
   }
 
-  Future<http.Response> delete(String path,
-      {Map<String, String>? query}) async {
+  Future<http.Response> delete(
+    String path, {
+    Map<String, String>? query,
+  }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
         .replace(queryParameters: query);
     final response = await _client

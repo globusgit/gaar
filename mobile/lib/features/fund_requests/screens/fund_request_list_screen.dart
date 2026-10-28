@@ -7,6 +7,7 @@ import 'package:mobile/core/widgets/app_error.dart';
 import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/features/fund_requests/providers/fund_request_provider.dart';
+import 'package:mobile/core/widgets/record_actions.dart';
 
 class FundRequestListScreen extends StatefulWidget {
   const FundRequestListScreen({super.key});
@@ -16,6 +17,85 @@ class FundRequestListScreen extends StatefulWidget {
 }
 
 class _FundRequestListScreenState extends State<FundRequestListScreen> {
+  Future<void> _createFundRequest() async {
+    final saved = await showRecordForm(
+      context,
+      title: 'New Fund Request',
+      endpoint: '/api/fund-request',
+      fields: const [
+        RecordField('frType', 'Request type', required: true),
+        RecordField('paymentType', 'Payment type'),
+        RecordField('amount', 'Amount', required: true, numeric: true),
+        RecordField('paymentTo', 'Pay to', required: true),
+        RecordField('paymentToType', 'Payee type'),
+        RecordField(
+          'description',
+          'Description',
+          required: true,
+          multiline: true,
+        ),
+        RecordField('woNo', 'Work order number'),
+        RecordField('woTitle', 'Work order title'),
+        RecordField('tenderNo', 'Tender number'),
+        RecordField('vertical', 'Vertical'),
+        RecordField('subVertical', 'Sub-vertical'),
+        RecordField('dueDate', 'Due date (YYYY-MM-DD)'),
+        RecordField('invoiceNo', 'Invoice number'),
+        RecordField('state', 'State'),
+      ],
+    );
+    if (saved && mounted)
+      await context.read<FundRequestProvider>().loadFundRequests(refresh: true);
+  }
+
+  Future<void> _openFundRequest(dynamic request) async {
+    await showRecordDetails(
+      context,
+      request.frNo,
+      request.toJson(),
+      onEdit: () async {
+        final saved = await showRecordForm(
+          context,
+          title: 'Edit Fund Request',
+          endpoint: '/api/fund-request',
+          recordId: request.id,
+          initialValues: {
+            'amount': request.amount,
+            'description': request.description,
+            'status': request.status,
+          },
+          fields: const [
+            RecordField('frType', 'Request type'),
+            RecordField('paymentType', 'Payment type'),
+            RecordField('amount', 'Amount', required: true, numeric: true),
+            RecordField('paymentTo', 'Pay to'),
+            RecordField('description', 'Description', multiline: true),
+            RecordField('woNo', 'Work order number'),
+            RecordField('tenderNo', 'Tender number'),
+            RecordField('dueDate', 'Due date'),
+            RecordField('status', 'Status'),
+          ],
+        );
+        if (saved && mounted)
+          await context.read<FundRequestProvider>().loadFundRequests(
+            refresh: true,
+          );
+      },
+      onDelete: () async {
+        if (await deleteRecord(
+              context,
+              'fund request',
+              '/api/fund-request',
+              request.id,
+            ) &&
+            mounted)
+          await context.read<FundRequestProvider>().loadFundRequests(
+            refresh: true,
+          );
+      },
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -32,6 +112,19 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
         title: const Text('Fund Requests'),
         backgroundColor: AppTheme.fundReqColor,
         elevation: 0,
+        actions: [
+          IconButton(
+            onPressed: () => context
+                .read<FundRequestProvider>()
+                .loadFundRequests(refresh: true),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createFundRequest,
+        icon: const Icon(Icons.add),
+        label: const Text('New request'),
       ),
       body: Consumer<FundRequestProvider>(
         builder: (_, fr, __) {
@@ -85,20 +178,26 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                                 color: AppTheme.fundReqColor.withOpacity(0.12),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Icon(Icons.request_quote_rounded,
-                                  color: AppTheme.fundReqColor, size: 22),
+                              child: const Icon(
+                                Icons.request_quote_rounded,
+                                color: AppTheme.fundReqColor,
+                                size: 22,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    f.frNo,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
-                                      color: AppTheme.textPrimary,
+                                  GestureDetector(
+                                    onTap: () => _openFundRequest(f),
+                                    child: Text(
+                                      f.frNo,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                        color: AppTheme.textPrimary,
+                                      ),
                                     ),
                                   ),
                                   Text(
@@ -128,7 +227,9 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: statusColor.withOpacity(0.12),
                                 borderRadius: BorderRadius.circular(8),

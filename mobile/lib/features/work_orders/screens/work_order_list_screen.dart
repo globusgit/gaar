@@ -7,6 +7,7 @@ import 'package:mobile/core/widgets/app_error.dart';
 import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/features/work_orders/providers/work_order_provider.dart';
+import 'package:mobile/core/widgets/record_actions.dart';
 
 class WorkOrderListScreen extends StatefulWidget {
   const WorkOrderListScreen({super.key});
@@ -18,6 +19,80 @@ class WorkOrderListScreen extends StatefulWidget {
 class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
   final _searchCtrl = TextEditingController();
   String _search = '';
+
+  Future<void> _createWorkOrder() async {
+    final saved = await showRecordForm(
+      context,
+      title: 'New Work Order',
+      endpoint: '/api/work-order',
+      fields: const [
+        RecordField('woNo', 'Work order number', required: true),
+        RecordField('woTitle', 'Title', required: true),
+        RecordField('tenderNo', 'Tender number'),
+        RecordField('woDate', 'Work order date (YYYY-MM-DD)'),
+        RecordField('woType', 'Work order type'),
+        RecordField('vertical', 'Vertical'),
+        RecordField('subVertical', 'Sub-vertical'),
+        RecordField('client', 'Client'),
+        RecordField('woValue', 'Value', numeric: true),
+        RecordField('bgAmount', 'BG amount', numeric: true),
+        RecordField('projectCompletionDate', 'Completion date (YYYY-MM-DD)'),
+        RecordField('state', 'State'),
+        RecordField('country', 'Country'),
+      ],
+    );
+    if (saved && mounted)
+      await context.read<WorkOrderProvider>().loadWorkOrders(refresh: true);
+  }
+
+  Future<void> _openWorkOrder(dynamic order) async {
+    await showRecordDetails(
+      context,
+      order.woNo,
+      order.toJson(),
+      onEdit: () async {
+        final saved = await showRecordForm(
+          context,
+          title: 'Edit Work Order',
+          endpoint: '/api/work-order',
+          recordId: order.id,
+          initialValues: {
+            'woNo': order.woNo,
+            'woTitle': order.title,
+            'tenderNo': order.tenderNo,
+            'woValue': order.value,
+            'actualStartDate': order.startDate,
+            'projectCompletionDate': order.endDate,
+            'status': order.status,
+          },
+          fields: const [
+            RecordField('woNo', 'Work order number', required: true),
+            RecordField('woTitle', 'Title', required: true),
+            RecordField('tenderNo', 'Tender number'),
+            RecordField('woValue', 'Value', numeric: true),
+            RecordField('vertical', 'Vertical'),
+            RecordField('subVertical', 'Sub-vertical'),
+            RecordField('client', 'Client'),
+            RecordField('actualStartDate', 'Start date'),
+            RecordField('projectCompletionDate', 'Completion date'),
+            RecordField('status', 'Status'),
+          ],
+        );
+        if (saved && mounted)
+          await context.read<WorkOrderProvider>().loadWorkOrders(refresh: true);
+      },
+      onDelete: () async {
+        if (await deleteRecord(
+              context,
+              'work order',
+              '/api/work-order',
+              order.id,
+            ) &&
+            mounted)
+          await context.read<WorkOrderProvider>().loadWorkOrders(refresh: true);
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -41,6 +116,19 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
         title: const Text('Work Orders'),
         backgroundColor: AppTheme.workOrderColor,
         elevation: 0,
+        actions: [
+          IconButton(
+            onPressed: () =>
+                context.read<WorkOrderProvider>().loadWorkOrders(refresh: true),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createWorkOrder,
+        icon: const Icon(Icons.add),
+        label: const Text('New work order'),
+        backgroundColor: AppTheme.workOrderColor,
       ),
       body: Column(
         children: [
@@ -53,8 +141,10 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
               decoration: InputDecoration(
                 hintText: 'Search work orders...',
                 hintStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
-                prefixIcon:
-                    Icon(Icons.search, color: Colors.white.withOpacity(0.7)),
+                prefixIcon: Icon(
+                  Icons.search,
+                  color: Colors.white.withOpacity(0.7),
+                ),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.15),
                 border: OutlineInputBorder(
@@ -64,8 +154,10 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 suffixIcon: _search.isNotEmpty
                     ? IconButton(
-                        icon: Icon(Icons.clear,
-                            color: Colors.white.withOpacity(0.7)),
+                        icon: Icon(
+                          Icons.clear,
+                          color: Colors.white.withOpacity(0.7),
+                        ),
                         onPressed: () {
                           _searchCtrl.clear();
                           setState(() => _search = '');
@@ -79,7 +171,8 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
           Expanded(
             child: Consumer<WorkOrderProvider>(
               builder: (_, wo, __) {
-                if (wo.loading && wo.workOrders.isEmpty) return const PageLoading();
+                if (wo.loading && wo.workOrders.isEmpty)
+                  return const PageLoading();
                 if (wo.error != null && wo.workOrders.isEmpty) {
                   return AppError(
                     message: wo.error!,
@@ -87,10 +180,14 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                   );
                 }
                 final filtered = wo.workOrders
-                    .where((w) =>
-                        _search.isEmpty ||
-                        w.woNo.toLowerCase().contains(_search.toLowerCase()) ||
-                        w.title.toLowerCase().contains(_search.toLowerCase()))
+                    .where(
+                      (w) =>
+                          _search.isEmpty ||
+                          w.woNo.toLowerCase().contains(
+                            _search.toLowerCase(),
+                          ) ||
+                          w.title.toLowerCase().contains(_search.toLowerCase()),
+                    )
                     .toList();
                 if (filtered.isEmpty) {
                   return const EmptyState(
@@ -123,7 +220,7 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                         ),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
-                          onTap: () {},
+                          onTap: () => _openWorkOrder(w),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Column(
@@ -140,9 +237,10 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: const Icon(
-                                          Icons.work_outline_rounded,
-                                          color: AppTheme.workOrderColor,
-                                          size: 22),
+                                        Icons.work_outline_rounded,
+                                        color: AppTheme.workOrderColor,
+                                        size: 22,
+                                      ),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -183,7 +281,9 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                                 const SizedBox(height: 12),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: statusColor.withOpacity(0.12),
                                     borderRadius: BorderRadius.circular(8),

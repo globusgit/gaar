@@ -8,6 +8,7 @@ import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/features/tenders/providers/tender_provider.dart';
+import 'package:mobile/core/widgets/record_actions.dart';
 
 class TenderListScreen extends StatefulWidget {
   const TenderListScreen({super.key});
@@ -19,6 +20,92 @@ class TenderListScreen extends StatefulWidget {
 class _TenderListScreenState extends State<TenderListScreen> {
   final _searchController = TextEditingController();
   String _search = '';
+
+  Future<void> _createTender() async {
+    final saved = await showRecordForm(
+      context,
+      title: 'New Tender',
+      endpoint: '/api/tender',
+      fields: const [
+        RecordField('tenderNo', 'Tender number', required: true),
+        RecordField(
+          'description',
+          'Description',
+          required: true,
+          multiline: true,
+        ),
+        RecordField('tenderDate', 'Tender date (YYYY-MM-DD)'),
+        RecordField(
+          'tenderSubmissionLastDate',
+          'Submission deadline (YYYY-MM-DD)',
+        ),
+        RecordField('client', 'Client'),
+        RecordField('tenderingDepartment', 'Department'),
+        RecordField('vertical', 'Vertical'),
+        RecordField('subVertical', 'Sub-vertical'),
+        RecordField('state', 'State'),
+        RecordField('country', 'Country'),
+        RecordField('tenderValue', 'Tender value', numeric: true),
+        RecordField('emdAmount', 'EMD amount', numeric: true),
+        RecordField('bgAmount', 'BG amount', numeric: true),
+        RecordField('documentFee', 'Document fee', numeric: true),
+        RecordField('transactionFee', 'Transaction fee', numeric: true),
+        RecordField('corpusFund', 'Corpus fund', numeric: true),
+      ],
+    );
+    if (saved && mounted)
+      await context.read<TenderProvider>().loadTenders(refresh: true);
+  }
+
+  Future<void> _openTender(dynamic tender) async {
+    await showRecordDetails(
+      context,
+      tender.tenderNo,
+      tender.toJson(),
+      onEdit: () async {
+        final saved = await showRecordForm(
+          context,
+          title: 'Edit Tender',
+          endpoint: '/api/tender',
+          recordId: tender.id,
+          initialValues: {
+            'tenderNo': tender.tenderNo,
+            'description': tender.description,
+            'tenderDate': tender.tenderDate,
+            'tenderSubmissionLastDate': tender.closingDate,
+            'emdAmount': tender.emd,
+            'bgAmount': tender.bg,
+            'documentFee': tender.documentFee,
+            'corpusFund': tender.corpusFund,
+            'transactionFee': tender.transactionFee,
+          },
+          fields: const [
+            RecordField('tenderNo', 'Tender number', required: true),
+            RecordField(
+              'description',
+              'Description',
+              required: true,
+              multiline: true,
+            ),
+            RecordField('tenderDate', 'Tender date'),
+            RecordField('tenderSubmissionLastDate', 'Submission deadline'),
+            RecordField('emdAmount', 'EMD', numeric: true),
+            RecordField('bgAmount', 'BG', numeric: true),
+            RecordField('documentFee', 'Document fee', numeric: true),
+            RecordField('transactionFee', 'Transaction fee', numeric: true),
+            RecordField('corpusFund', 'Corpus fund', numeric: true),
+          ],
+        );
+        if (saved && mounted)
+          await context.read<TenderProvider>().loadTenders(refresh: true);
+      },
+      onDelete: () async {
+        if (await deleteRecord(context, 'tender', '/api/tender', tender.id) &&
+            mounted)
+          await context.read<TenderProvider>().loadTenders(refresh: true);
+      },
+    );
+  }
 
   @override
   void initState() {
@@ -55,8 +142,10 @@ class _TenderListScreenState extends State<TenderListScreen> {
               decoration: InputDecoration(
                 hintText: 'Search tenders...',
                 hintStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
-                prefixIcon:
-                    Icon(Icons.search, color: Colors.white.withOpacity(0.7)),
+                prefixIcon: Icon(
+                  Icons.search,
+                  color: Colors.white.withOpacity(0.7),
+                ),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.15),
                 border: OutlineInputBorder(
@@ -66,8 +155,10 @@ class _TenderListScreenState extends State<TenderListScreen> {
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 suffixIcon: _search.isNotEmpty
                     ? IconButton(
-                        icon: Icon(Icons.clear,
-                            color: Colors.white.withOpacity(0.7)),
+                        icon: Icon(
+                          Icons.clear,
+                          color: Colors.white.withOpacity(0.7),
+                        ),
                         onPressed: () {
                           _searchController.clear();
                           setState(() => _search = '');
@@ -91,14 +182,16 @@ class _TenderListScreenState extends State<TenderListScreen> {
                   );
                 }
                 final filtered = tender.tenders
-                    .where((t) =>
-                        _search.isEmpty ||
-                        t.tenderNo
-                            .toLowerCase()
-                            .contains(_search.toLowerCase()) ||
-                        t.description
-                            .toLowerCase()
-                            .contains(_search.toLowerCase()))
+                    .where(
+                      (t) =>
+                          _search.isEmpty ||
+                          t.tenderNo.toLowerCase().contains(
+                            _search.toLowerCase(),
+                          ) ||
+                          t.description.toLowerCase().contains(
+                            _search.toLowerCase(),
+                          ),
+                    )
                     .toList();
                 if (filtered.isEmpty) {
                   return const EmptyState(
@@ -112,7 +205,10 @@ class _TenderListScreenState extends State<TenderListScreen> {
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                     itemCount: filtered.length,
-                    itemBuilder: (_, i) => _TenderCard(tender: filtered[i]),
+                    itemBuilder: (_, i) => _TenderCard(
+                      tender: filtered[i],
+                      onTap: () => _openTender(filtered[i]),
+                    ),
                   ),
                 );
               },
@@ -121,7 +217,7 @@ class _TenderListScreenState extends State<TenderListScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {},
+        onPressed: _createTender,
         backgroundColor: AppTheme.primary,
         elevation: 4,
         child: const Icon(Icons.add, color: Colors.white),
@@ -132,7 +228,8 @@ class _TenderListScreenState extends State<TenderListScreen> {
 
 class _TenderCard extends StatelessWidget {
   final dynamic tender;
-  const _TenderCard({required this.tender});
+  final VoidCallback onTap;
+  const _TenderCard({required this.tender, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +250,7 @@ class _TenderCard extends StatelessWidget {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () {},
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -168,8 +265,11 @@ class _TenderCard extends StatelessWidget {
                       color: AppTheme.tenderColor.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.description_rounded,
-                        color: AppTheme.tenderColor, size: 22),
+                    child: const Icon(
+                      Icons.description_rounded,
+                      color: AppTheme.tenderColor,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -196,8 +296,11 @@ class _TenderCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded,
-                      color: AppTheme.textTertiary, size: 20),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppTheme.textTertiary,
+                    size: 20,
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -205,8 +308,11 @@ class _TenderCard extends StatelessWidget {
                 children: [
                   _StatusChip(label: tender.status, color: statusColor),
                   const Spacer(),
-                  Icon(Icons.calendar_today_rounded,
-                      size: 12, color: AppTheme.textTertiary),
+                  Icon(
+                    Icons.calendar_today_rounded,
+                    size: 12,
+                    color: AppTheme.textTertiary,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     DateFormatUtils.formatDate(tender.createdAt),

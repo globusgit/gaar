@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:mobile/core/utils/validators.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
+import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/features/dashboard/screens/dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -24,6 +25,58 @@ class _LoginScreenState extends State<LoginScreen>
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
 
+  Future<void> _forgotPassword() async {
+    final username = TextEditingController(
+      text: _usernameController.text.trim(),
+    );
+    final submit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset password'),
+        content: TextField(
+          controller: username,
+          decoration: const InputDecoration(
+            labelText: 'Username or employee ID',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Send reset link'),
+          ),
+        ],
+      ),
+    );
+    if (submit != true || username.text.trim().isEmpty || !mounted) {
+      username.dispose();
+      return;
+    }
+    try {
+      await context.read<ApiClient>().post(
+        '/api/auth/forgot-password',
+        body: {'username': username.text.trim()},
+      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'If this account exists, password reset instructions have been sent.',
+            ),
+          ),
+        );
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      username.dispose();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -32,8 +85,10 @@ class _LoginScreenState extends State<LoginScreen>
       duration: const Duration(milliseconds: 800),
     );
     _fadeAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
-    _slideAnim = Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutCubic));
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.3),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutCubic));
     _animCtrl.forward();
   }
 
@@ -58,9 +113,8 @@ class _LoginScreenState extends State<LoginScreen>
         PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) =>
               const DashboardScreen(),
-          transitionsBuilder:
-              (context, animation, secondaryAnimation, child) =>
-                  FadeTransition(opacity: animation, child: child),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
           transitionDuration: const Duration(milliseconds: 400),
         ),
       );
@@ -71,14 +125,14 @@ class _LoginScreenState extends State<LoginScreen>
             children: [
               const Icon(Icons.error_outline, color: Colors.white, size: 18),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(auth.error ?? 'Login failed'),
-              ),
+              Expanded(child: Text(auth.error ?? 'Login failed')),
             ],
           ),
           backgroundColor: AppTheme.danger,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -205,12 +259,16 @@ class _LoginScreenState extends State<LoginScreen>
                                     controller: _usernameController,
                                     keyboardType: TextInputType.text,
                                     textInputAction: TextInputAction.next,
-                                    validator: (v) =>
-                                        Validators.required(v, field: 'Username'),
+                                    validator: (v) => Validators.required(
+                                      v,
+                                      field: 'Username',
+                                    ),
                                     decoration: const InputDecoration(
                                       labelText: 'Username',
                                       hintText: 'Enter your username',
-                                      prefixIcon: Icon(Icons.person_outline_rounded),
+                                      prefixIcon: Icon(
+                                        Icons.person_outline_rounded,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(height: 16),
@@ -224,8 +282,9 @@ class _LoginScreenState extends State<LoginScreen>
                                     decoration: InputDecoration(
                                       labelText: 'Password',
                                       hintText: 'Enter your password',
-                                      prefixIcon:
-                                          const Icon(Icons.lock_outline_rounded),
+                                      prefixIcon: const Icon(
+                                        Icons.lock_outline_rounded,
+                                      ),
                                       suffixIcon: IconButton(
                                         icon: Icon(
                                           _obscure
@@ -233,8 +292,9 @@ class _LoginScreenState extends State<LoginScreen>
                                               : Icons.visibility_outlined,
                                           color: AppTheme.textSecondary,
                                         ),
-                                        onPressed: () =>
-                                            setState(() => _obscure = !_obscure),
+                                        onPressed: () => setState(
+                                          () => _obscure = !_obscure,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -242,7 +302,7 @@ class _LoginScreenState extends State<LoginScreen>
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
-                                      onPressed: () {},
+                                      onPressed: _forgotPassword,
                                       child: const Text('Forgot password?'),
                                     ),
                                   ),
@@ -252,13 +312,15 @@ class _LoginScreenState extends State<LoginScreen>
                                     builder: (_, auth, __) => SizedBox(
                                       height: 52,
                                       child: ElevatedButton(
-                                        onPressed:
-                                            auth.loading ? null : _handleLogin,
+                                        onPressed: auth.loading
+                                            ? null
+                                            : _handleLogin,
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: AppTheme.primary,
                                           shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(14),
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
                                           ),
                                           elevation: 0,
                                         ),
@@ -268,9 +330,9 @@ class _LoginScreenState extends State<LoginScreen>
                                                 height: 22,
                                                 child:
                                                     CircularProgressIndicator(
-                                                  strokeWidth: 2.5,
-                                                  color: Colors.white,
-                                                ),
+                                                      strokeWidth: 2.5,
+                                                      color: Colors.white,
+                                                    ),
                                               )
                                             : const Text(
                                                 'Sign In',

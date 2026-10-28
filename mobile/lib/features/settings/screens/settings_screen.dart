@@ -30,7 +30,8 @@ class SettingsScreen extends StatelessWidget {
               backgroundColor: AppTheme.danger,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: const Text('Sign Out'),
           ),
@@ -141,7 +142,10 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: AppTheme.primary,
                 title: 'Profile',
                 subtitle: 'View and edit your profile',
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                ),
               ),
               _Divider(),
               _SettingsTile(
@@ -149,7 +153,12 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: AppTheme.info,
                 title: 'Change Password',
                 subtitle: 'Update your account password',
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ChangePasswordScreen(),
+                  ),
+                ),
               ),
               _Divider(),
               _SettingsTile(
@@ -157,7 +166,12 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: AppTheme.warning,
                 title: 'Notifications',
                 subtitle: 'Manage notification preferences',
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const NotificationsScreen(),
+                  ),
+                ),
               ),
             ],
           ),
@@ -172,7 +186,13 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: AppTheme.teal,
                 title: 'Language',
                 subtitle: 'English',
-                onTap: () {},
+                onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'English is currently the available app language.',
+                    ),
+                  ),
+                ),
               ),
               _Divider(),
               _SettingsTile(
@@ -180,7 +200,12 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: AppTheme.secondary,
                 title: 'About GAAR',
                 subtitle: 'Version ${AppConfig.appVersion}',
-                onTap: () => showAboutDialog(context: context, applicationName: AppConfig.appName, applicationVersion: AppConfig.appVersion, applicationLegalese: 'GAAR management application'),
+                onTap: () => showAboutDialog(
+                  context: context,
+                  applicationName: AppConfig.appName,
+                  applicationVersion: AppConfig.appVersion,
+                  applicationLegalese: 'GAAR management application',
+                ),
               ),
             ],
           ),
@@ -205,10 +230,7 @@ class SettingsScreen extends StatelessWidget {
           Center(
             child: Text(
               'GAAR Mobile v${AppConfig.appVersion}',
-              style: TextStyle(
-                color: AppTheme.textTertiary,
-                fontSize: 11,
-              ),
+              style: TextStyle(color: AppTheme.textTertiary, fontSize: 11),
             ),
           ),
         ],
@@ -313,8 +335,11 @@ class _SettingsTile extends StatelessWidget {
               ),
             ),
             if (showChevron)
-              const Icon(Icons.chevron_right_rounded,
-                  color: AppTheme.textTertiary, size: 20),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppTheme.textTertiary,
+                size: 20,
+              ),
           ],
         ),
       ),
