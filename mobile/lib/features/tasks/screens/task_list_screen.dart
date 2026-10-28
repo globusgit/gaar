@@ -3,6 +3,7 @@ library mobile.features.tasks.screens.task_list_screen;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
@@ -88,7 +89,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
           query: {'page': '1', 'limit': '100'},
         );
         final payload = jsonDecode(response.body) as Map<String, dynamic>;
-        employees = (payload['data'] as List? ?? const [])
+        employees = (payload['data'] is List ? payload['data'] as List : const [])
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .where((e) => e['empId'] != null)
@@ -99,6 +100,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
+          backgroundColor: AppTheme.surface,
           title: const Text('Create Task'),
           content: SizedBox(
             width: 480,
@@ -108,6 +110,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 children: [
                   TextField(
                     controller: description,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    cursorColor: AppTheme.primary,
                     maxLines: 4,
                     decoration: const InputDecoration(
                       labelText: 'Description *',
@@ -133,10 +137,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: vertical,
+                    style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(labelText: 'Vertical'),
                   ),
                   TextField(
                     controller: subType,
+                    style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Sub-vertical',
                     ),
@@ -180,18 +186,21 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: projectNo,
+                    style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Project number (optional)',
                     ),
                   ),
                   TextField(
                     controller: workOrderNo,
+                    style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Work order number (optional)',
                     ),
                   ),
                   TextField(
                     controller: tenderNo,
+                    style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Tender number (optional)',
                     ),
@@ -271,7 +280,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
         query: {'page': '1', 'limit': '100'},
       );
       final payload = jsonDecode(response.body) as Map<String, dynamic>;
-      final employees = (payload['data'] as List? ?? const [])
+      final employees = (payload['data'] is List ? payload['data'] as List : const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .where((e) => e['empId'] != null)
@@ -354,7 +363,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
             ? task['tenderNo']['number']
             : task['tenderNo'],
         'endDate': task['endDate']?.toString().split('T').first,
-        'assignedToEmpIds': (task['assignedToEmpIds'] as List? ?? const [])
+        'assignedToEmpIds': (task['assignedToEmpIds'] is List ? task['assignedToEmpIds'] as List : const [])
             .join(', '),
       },
       fields: const [
@@ -384,13 +393,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   void _showDetails(Map<String, dynamic> task) {
     final auth = context.read<AuthProvider>();
-    final assignees = (task['assignedToNames'] as List? ?? const [])
+    final assignees = (task['assignedToNames'] is List ? task['assignedToNames'] as List : const [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .map((e) => e['name']?.toString() ?? e['empId']?.toString() ?? '')
         .where((e) => e.isNotEmpty)
         .join(', ');
-    final assignedToMe = (task['assignedToEmpIds'] as List? ?? const [])
+    final assignedToMe = (task['assignedToEmpIds'] is List ? task['assignedToEmpIds'] as List : const [])
         .contains(auth.user?.username);
     showModalBottomSheet<void>(
       context: context,
@@ -425,7 +434,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
               _detail(
                 'Assigned to',
                 assignees.isEmpty
-                    ? (task['assignedToEmpIds'] as List? ?? const []).join(', ')
+                    ? (task['assignedToEmpIds'] is List ? task['assignedToEmpIds'] as List : const []).join(', ')
                     : assignees,
               ),
               _detail('End date', task['endDate']?.toString()),
@@ -512,6 +521,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Tasks'),
         backgroundColor: AppTheme.primary,
         actions: [

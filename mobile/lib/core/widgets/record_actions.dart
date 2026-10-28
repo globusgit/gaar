@@ -56,6 +56,8 @@ Future<bool> showRecordForm(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: TextFormField(
                         controller: controllers[field.key],
+                        style: const TextStyle(color: AppTheme.textPrimary),
+                        cursorColor: AppTheme.primary,
                         maxLines: field.multiline ? 3 : 1,
                         keyboardType: field.numeric
                             ? const TextInputType.numberWithOptions(
@@ -63,6 +65,8 @@ Future<bool> showRecordForm(
                               )
                             : TextInputType.text,
                         decoration: InputDecoration(
+                          filled: true,
+                          fillColor: AppTheme.surface,
                           labelText: field.required
                               ? '${field.label} *'
                               : field.label,
@@ -207,18 +211,6 @@ Future<void> showRecordDetails(
                         onEdit();
                       },
                       icon: const Icon(Icons.edit_outlined),
-                    ),
-                  if (onDelete != null)
-                    IconButton(
-                      tooltip: 'Delete',
-                      onPressed: () {
-                        Navigator.pop(context);
-                        onDelete();
-                      },
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: AppTheme.danger,
-                      ),
                     ),
                 ],
               ),

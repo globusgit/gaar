@@ -3,6 +3,7 @@ library mobile.features.payments.models.payment_model;
 /// Maps to the PaymentInfo document returned by /api/payment.
 /// Field names match the backend schema exactly.
 class Payment {
+  final Map<String, dynamic> raw;
   final String id;
   final String type;       // paymentType
   final double amount;     // requestAmount
@@ -17,6 +18,7 @@ class Payment {
   final String? createdAt;
 
   Payment({
+    this.raw = const {},
     required this.id,
     required this.type,
     required this.amount,
@@ -32,7 +34,7 @@ class Payment {
   });
 
   factory Payment.fromJson(Map<String, dynamic> json) {
-    return Payment(
+    return Payment(raw: Map<String, dynamic>.from(json),
       id: json['_id'] ?? json['id'] ?? '',
       // API uses paymentType, fall back to type for safety
       type: json['paymentType'] ?? json['type'] ?? 'Payment',
@@ -58,7 +60,7 @@ class Payment {
     return double.tryParse(v.toString()) ?? 0.0;
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => {...raw,
         'paymentType': type,
         'requestAmount': amount,
         'status': status,

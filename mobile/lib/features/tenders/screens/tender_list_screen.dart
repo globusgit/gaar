@@ -1,6 +1,7 @@
 library mobile.features.tenders.screens.tender_list_screen;
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -126,6 +127,7 @@ class _TenderListScreenState extends State<TenderListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Tenders'),
         backgroundColor: AppTheme.primary,
         elevation: 0,

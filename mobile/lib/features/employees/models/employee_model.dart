@@ -1,6 +1,7 @@
 library mobile.features.employees.models.employee_model;
 
 class Employee {
+  final Map<String, dynamic> raw;
   final String id;
   final String name;
   final String empId;
@@ -15,6 +16,7 @@ class Employee {
   final String? createdAt;
 
   Employee({
+    this.raw = const {},
     required this.id,
     required this.name,
     required this.empId,
@@ -30,7 +32,7 @@ class Employee {
   });
 
   factory Employee.fromJson(Map<String, dynamic> json) {
-    return Employee(
+    return Employee(raw: Map<String, dynamic>.from(json),
       id: json['_id'] ?? json['id'] ?? '',
       name: json['name'] ?? '',
       empId: json['empId'] ?? '',
@@ -46,7 +48,7 @@ class Employee {
     );
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => {...raw,
         'name': name,
         'empId': empId,
         'email': email,

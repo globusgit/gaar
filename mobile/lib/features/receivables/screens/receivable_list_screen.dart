@@ -1,6 +1,7 @@
 library mobile.features.receivables.screens.receivable_list_screen;
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -114,6 +115,7 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Receivables'),
         backgroundColor: AppTheme.receivableColor,
         elevation: 0,
@@ -126,10 +128,9 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: _createReceivable,
-        icon: const Icon(Icons.add),
-        label: const Text('New receivable'),
+        child: const Icon(Icons.add),
       ),
       body: Consumer<ReceivableProvider>(
         builder: (_, r, __) {
@@ -169,7 +170,10 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                       ),
                     ],
                   ),
-                  child: Padding(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => _openReceivable(rec),
+                    child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,16 +197,13 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: GestureDetector(
-                                onTap: () => _openReceivable(rec),
-                                child: Text(
+                              child: Text(
                                   rec.paymentFrom,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 14,
                                     color: AppTheme.textPrimary,
                                   ),
-                                ),
                               ),
                             ),
                             Text(
@@ -256,6 +257,7 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                           ],
                         ),
                       ],
+                    ),
                     ),
                   ),
                 );

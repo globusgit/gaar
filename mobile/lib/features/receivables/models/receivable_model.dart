@@ -2,6 +2,7 @@ library mobile.features.receivables.models.receivable_model;
 
 /// Maps to the ReceivableInfo document returned by /api/receivable.
 class Receivable {
+  final Map<String, dynamic> raw;
   final String id;
   final String paymentFrom;
   final double amount;          // receivableAmount
@@ -14,6 +15,7 @@ class Receivable {
   final String? createdAt;
 
   Receivable({
+    this.raw = const {},
     required this.id,
     required this.paymentFrom,
     required this.amount,
@@ -27,7 +29,7 @@ class Receivable {
   });
 
   factory Receivable.fromJson(Map<String, dynamic> json) {
-    return Receivable(
+    return Receivable(raw: Map<String, dynamic>.from(json),
       id: json['_id'] ?? json['id'] ?? '',
       paymentFrom: json['paymentFrom']?.toString() ?? '',
       amount: _toDouble(json['receivableAmount'] ?? json['amount']),
@@ -48,7 +50,7 @@ class Receivable {
     return double.tryParse(v.toString()) ?? 0.0;
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => {...raw,
         'paymentFrom': paymentFrom,
         'receivableAmount': amount,
         'status': status,

@@ -1,6 +1,7 @@
 library mobile.features.work_orders.models.work_order_model;
 
 class WorkOrder {
+  final Map<String, dynamic> raw;
   final String id;
   final String woNo;
   final String title;
@@ -13,6 +14,7 @@ class WorkOrder {
   final String? createdAt;
 
   WorkOrder({
+    this.raw = const {},
     required this.id,
     required this.woNo,
     required this.title,
@@ -26,7 +28,7 @@ class WorkOrder {
   });
 
   factory WorkOrder.fromJson(Map<String, dynamic> json) {
-    return WorkOrder(
+    return WorkOrder(raw: Map<String, dynamic>.from(json),
       id: json['_id'] ?? json['id'] ?? '',
       woNo: json['woNo'] ?? '',
       title: json['woTitle'] ?? json['title'] ?? '',
@@ -45,7 +47,7 @@ class WorkOrder {
     return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => {...raw,
         'woNo': woNo,
         'title': title,
         'status': status,

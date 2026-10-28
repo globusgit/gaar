@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
@@ -207,6 +208,7 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: Text(widget.title),
         backgroundColor: AppTheme.primary,
         actions: [
@@ -214,10 +216,9 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
         ],
       ),
       floatingActionButton: (_isUsers || _isOrganizations)
-          ? FloatingActionButton.extended(
+          ? FloatingActionButton(
               onPressed: _createRecord,
-              icon: const Icon(Icons.add),
-              label: Text(_isUsers ? 'New user' : 'New organization'),
+              child: const Icon(Icons.add),
             )
           : null,
       body: Column(

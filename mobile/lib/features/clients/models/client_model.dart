@@ -1,6 +1,7 @@
 library mobile.features.clients.models.client_model;
 
 class Client {
+  final Map<String, dynamic> raw;
   final String id;
   final String name;
   final String clientId;
@@ -13,6 +14,7 @@ class Client {
   final String? createdAt;
 
   Client({
+    this.raw = const {},
     required this.id,
     required this.name,
     required this.clientId,
@@ -26,7 +28,7 @@ class Client {
   });
 
   factory Client.fromJson(Map<String, dynamic> json) {
-    return Client(
+    return Client(raw: Map<String, dynamic>.from(json),
       id: json['_id'] ?? json['id'] ?? '',
       name: json['client'] ?? json['name'] ?? '',
       clientId: json['clientId'] ?? '',
@@ -40,7 +42,7 @@ class Client {
     );
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => {...raw,
         'name': name,
         'clientId': clientId,
         'website': website,

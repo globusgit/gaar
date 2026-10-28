@@ -2,8 +2,10 @@ library mobile.features.settings.screens.notifications_screen;
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
+import 'package:mobile/core/api/api_response.dart';
 import 'package:provider/provider.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -25,7 +27,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final response = await context.read<ApiClient>().get('/api/notification', query: {'limit': '100'});
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (!mounted) return;
-      setState(() => _items = (body['data'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList());
+      setState(() => _items = ApiResponse.decodeList(response.body));
     } catch (e) { if (mounted) setState(() => _error = e.toString()); }
     finally { if (mounted) setState(() => _loading = false); }
   }

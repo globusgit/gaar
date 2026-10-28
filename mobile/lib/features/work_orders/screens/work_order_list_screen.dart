@@ -1,6 +1,7 @@
 library mobile.features.work_orders.screens.work_order_list_screen;
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -113,6 +114,7 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Work Orders'),
         backgroundColor: AppTheme.workOrderColor,
         elevation: 0,
@@ -124,10 +126,9 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: _createWorkOrder,
-        icon: const Icon(Icons.add),
-        label: const Text('New work order'),
+        child: const Icon(Icons.add),
         backgroundColor: AppTheme.workOrderColor,
       ),
       body: Column(

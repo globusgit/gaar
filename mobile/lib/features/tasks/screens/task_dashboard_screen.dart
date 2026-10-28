@@ -3,6 +3,7 @@ library mobile.features.tasks.screens.task_dashboard_screen;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
@@ -56,13 +57,13 @@ class _TaskDashboardScreenState extends State<TaskDashboardScreen> {
   Map<String, dynamic> _stats(String key) => Map<String, dynamic>.from(
     (_data['stats'] as Map?)?[key] as Map? ?? const {},
   );
-  List<Map<String, dynamic>> _rows() => (_data['rows'] as List? ?? const [])
+  List<Map<String, dynamic>> _rows() => (_data['rows'] is List ? _data['rows'] as List : const [])
       .whereType<Map>()
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
 
   void _showBucket(Map<String, dynamic> row, String field, String title) {
-    final tasks = (row[field] as List? ?? const [])
+    final tasks = (row[field] is List ? row[field] as List : const [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
@@ -111,6 +112,7 @@ class _TaskDashboardScreenState extends State<TaskDashboardScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Task Dashboard'),
         backgroundColor: AppTheme.primary,
         actions: [

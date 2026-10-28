@@ -1,6 +1,7 @@
 library mobile.features.tenders.models.tender_model;
 
 class Tender {
+  final Map<String, dynamic> raw;
   final String id;
   final String tenderNo;
   final String description;
@@ -18,6 +19,7 @@ class Tender {
   final String? updatedAt;
 
   Tender({
+    this.raw = const {},
     required this.id,
     required this.tenderNo,
     required this.description,
@@ -36,7 +38,7 @@ class Tender {
   });
 
   factory Tender.fromJson(Map<String, dynamic> json) {
-    return Tender(
+    return Tender(raw: Map<String, dynamic>.from(json),
       id: json['_id'] ?? json['id'] ?? '',
       tenderNo: json['tenderNo'] ?? '',
       description: json['description'] ?? '',
@@ -60,7 +62,7 @@ class Tender {
     return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => {...raw,
         'tenderNo': tenderNo,
         'description': description,
         'status': status,

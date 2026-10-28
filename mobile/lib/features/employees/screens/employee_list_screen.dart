@@ -1,6 +1,7 @@
 library mobile.features.employees.screens.employee_list_screen;
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -239,6 +240,7 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Employees'),
         backgroundColor: AppTheme.employeeColor,
         elevation: 0,
@@ -250,10 +252,9 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: _createEmployee,
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('New employee'),
+        child: const Icon(Icons.add),
       ),
       body: Column(
         children: [

@@ -1,11 +1,13 @@
 library mobile.features.dashboard.screens.dashboard_screen;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
 import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/features/dashboard/providers/dashboard_provider.dart';
@@ -41,6 +43,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
+  void _handleBack() {
+    if (_selectedIndex != 0 || _modulePage != null) {
+      setState(() { _selectedIndex = 0; _modulePage = null; });
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Exit GAAR?'),
+        content: const Text('Would you like to close the app?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Stay')),
+          FilledButton(onPressed: () { Navigator.pop(dialogContext); SystemNavigator.pop(); }, child: const Text('Exit')),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -69,7 +89,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const _BottomNavEntry(3, Icons.people_outline_rounded, 'Employees'),
       const _BottomNavEntry(4, Icons.settings_outlined, 'Settings'),
     ];
-    return Scaffold(
+    return DashboardNavigationScope(
+      onBack: _handleBack,
+      child: PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) { if (!didPop) _handleBack(); },
+      child: Scaffold(
       backgroundColor: AppTheme.background,
       body: _selectedIndex == 0
           ? const _OverviewTab()
@@ -108,7 +133,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               .toList(),
         ),
       ),
-    );
+    )));
   }
 }
 
@@ -193,7 +218,7 @@ class _OverviewTab extends StatelessWidget {
                           allowedModules: allowed,
                         ),
                         const SizedBox(height: 24),
-                        _SectionLabel(label: 'Modules', action: null),
+                        _SectionLabel(label: 'Workspace', action: null),
                         const SizedBox(height: 8),
                         _ModuleGrid(
                           canTasks: canTasks,
@@ -371,70 +396,39 @@ class _StatsGrid extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.divider),
       ),
-      child: Column(
-        children: [
-          for (var index = 0; index < items.length; index++)
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => context
-                  .findAncestorStateOfType<_DashboardScreenState>()
-                  ?._openModule(items[index].page),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          items[index].icon,
-                          color: items[index].color,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            items[index].title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textPrimary,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          items[index].value,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.chevron_right,
-                          size: 18,
-                          color: AppTheme.textTertiary,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: maxValue == 0 ? 0 : values[index] / maxValue,
-                        minHeight: 7,
-                        color: items[index].color,
-                        backgroundColor: items[index].color.withOpacity(.12),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+      child: Column(children: [
+        SizedBox(height: 190, child: Row(children: [
+          Expanded(child: CustomPaint(painter: _StatsDonutPainter(values, items.map((e) => e.color).toList()), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('${values.fold<int>(0, (a, b) => a + b)}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)), const Text('Records', style: TextStyle(color: AppTheme.textSecondary))])))),
+          const SizedBox(width: 12),
+          Expanded(child: ListView(shrinkWrap: true, children: [for (var i = 0; i < items.length; i++) InkWell(onTap: () => context.findAncestorStateOfType<_DashboardScreenState>()?._openModule(items[i].page), child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [Container(width: 10, height: 10, decoration: BoxDecoration(color: items[i].color, shape: BoxShape.circle)), const SizedBox(width: 7), Expanded(child: Text(items[i].title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary))), Text(items[i].value, style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary))])))])),
+        ])),
+      ]),
     );
   }
+}
+
+class _StatsDonutPainter extends CustomPainter {
+  _StatsDonutPainter(this.values, this.colors);
+  final List<int> values;
+  final List<Color> colors;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = values.fold<int>(0, (a, b) => a + b);
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide * .38);
+    if (total == 0) {
+      canvas.drawArc(rect, 0, 6.2832, false, Paint()..color = AppTheme.divider..style = PaintingStyle.stroke..strokeWidth = 18);
+      return;
+    }
+    var start = -1.5708;
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] == 0) continue;
+      final sweep = 6.2832 * values[i] / total;
+      canvas.drawArc(rect, start, sweep, false, Paint()..color = colors[i]..style = PaintingStyle.stroke..strokeWidth = 18..strokeCap = StrokeCap.butt);
+      start += sweep;
+    }
+  }
+  @override
+  bool shouldRepaint(_StatsDonutPainter old) => old.values != values || old.colors != colors;
 }
 
 class _StatItem {

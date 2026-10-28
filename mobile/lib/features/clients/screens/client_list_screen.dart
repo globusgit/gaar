@@ -1,6 +1,7 @@
 library mobile.features.clients.screens.client_list_screen;
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -99,6 +100,7 @@ class _ClientListScreenState extends State<ClientListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Clients'),
         backgroundColor: AppTheme.clientColor,
         elevation: 0,
@@ -110,10 +112,9 @@ class _ClientListScreenState extends State<ClientListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: _createClient,
-        icon: const Icon(Icons.add),
-        label: const Text('New client'),
+        child: const Icon(Icons.add),
         backgroundColor: AppTheme.clientColor,
       ),
       body: Column(

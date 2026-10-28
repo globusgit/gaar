@@ -1,6 +1,7 @@
 library mobile.features.fund_requests.screens.fund_request_list_screen;
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -109,6 +110,7 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Fund Requests'),
         backgroundColor: AppTheme.fundReqColor,
         elevation: 0,
@@ -121,10 +123,9 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: _createFundRequest,
-        icon: const Icon(Icons.add),
-        label: const Text('New request'),
+        child: const Icon(Icons.add),
       ),
       body: Consumer<FundRequestProvider>(
         builder: (_, fr, __) {

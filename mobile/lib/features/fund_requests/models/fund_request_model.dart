@@ -1,6 +1,7 @@
 library mobile.features.fund_requests.models.fund_request_model;
 
 class FundRequest {
+  final Map<String, dynamic> raw;
   final String id;
   final String frNo;
   final String description;
@@ -13,6 +14,7 @@ class FundRequest {
   final bool isAuthorized;
 
   FundRequest({
+    this.raw = const {},
     required this.id,
     required this.frNo,
     required this.description,
@@ -26,7 +28,7 @@ class FundRequest {
   });
 
   factory FundRequest.fromJson(Map<String, dynamic> json) {
-    return FundRequest(
+    return FundRequest(raw: Map<String, dynamic>.from(json),
       id: json['_id'] ?? json['id'] ?? '',
       frNo: json['frNo'] ?? '',
       description: json['description'] ?? '',
@@ -45,7 +47,7 @@ class FundRequest {
     return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => {...raw,
         'frNo': frNo,
         'description': description,
         'amount': amount,

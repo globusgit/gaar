@@ -3,6 +3,7 @@ library mobile.features.reports.screens.reports_screen;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
@@ -83,7 +84,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final json = jsonDecode(response.body) as Map<String, dynamic>;
       if (!mounted) return;
       setState(() {
-        _data = (json['data'] as List? ?? const [])
+        _data = (json['data'] is List ? json['data'] as List : const [])
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
@@ -162,6 +163,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Reports'),
         backgroundColor: AppTheme.primary,
         actions: [

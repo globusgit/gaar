@@ -1,6 +1,7 @@
 library mobile.features.payments.screens.payment_list_screen;
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -20,35 +21,6 @@ class PaymentListScreen extends StatefulWidget {
 class _PaymentListScreenState extends State<PaymentListScreen> {
   final _searchCtrl = TextEditingController();
   String _search = '';
-
-  Future<void> _createPayment() async {
-    final saved = await showRecordForm(
-      context,
-      title: 'New Payment',
-      endpoint: '/api/payment',
-      fields: const [
-        RecordField('paymentType', 'Payment type', required: true),
-        RecordField('requestAmount', 'Amount', required: true, numeric: true),
-        RecordField('paymentTo', 'Payee'),
-        RecordField(
-          'description',
-          'Description',
-          required: true,
-          multiline: true,
-        ),
-        RecordField('woNo', 'Work order number'),
-        RecordField('woTitle', 'Work order title'),
-        RecordField('tenderNo', 'Tender number'),
-        RecordField('vertical', 'Vertical'),
-        RecordField('subVertical', 'Sub-vertical'),
-        RecordField('paymentPriority', 'Priority'),
-        RecordField('dueDate', 'Due date (YYYY-MM-DD)'),
-        RecordField('state', 'State'),
-      ],
-    );
-    if (saved && mounted)
-      await context.read<PaymentProvider>().loadPayments(refresh: true);
-  }
 
   Future<void> _openPayment(dynamic payment) async {
     final initial = {
@@ -124,6 +96,7 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
         title: const Text('Payments'),
         backgroundColor: AppTheme.primary,
         elevation: 0,
@@ -134,11 +107,6 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
             icon: const Icon(Icons.refresh),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _createPayment,
-        icon: const Icon(Icons.add),
-        label: const Text('New payment'),
       ),
       body: Column(
         children: [
