@@ -164,113 +164,18 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
             );
           }
           if (fr.fundRequests.isEmpty) {
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Column(
-                    children: [
-                      TextField(
-                        controller: _search,
-                        onChanged: _onSearchChanged,
-                        style: const TextStyle(color: AppTheme.textPrimary),
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
-                          hintText: 'Search fund requests...',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: _scope,
-                              decoration: const InputDecoration(
-                                labelText: 'Scope',
-                                isDense: true,
-                              ),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'all',
-                                  child: Text('All'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'mine',
-                                  child: Text('Mine'),
-                                ),
-                              ],
-                              onChanged: (value) {
-                                setState(() => _scope = value ?? 'mine');
-                                final provider = context.read<FundRequestProvider>();
-                                provider.scope = _scope;
-                                provider.loadFundRequests(refresh: true);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const Expanded(
-                  child: EmptyState(
-                    icon: Icons.request_quote_outlined,
-                    title: 'No fund requests',
-                    subtitle: 'Fund requests will appear here.',
-                  ),
-                ),
-              ],
+            return const EmptyState(
+              icon: Icons.request_quote_outlined,
+              title: 'No fund requests',
+              subtitle: 'Fund requests will appear here.',
             );
           }
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _search,
-                      onChanged: _onSearchChanged,
-                      style: const TextStyle(color: AppTheme.textPrimary),
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search),
-                        hintText: 'Search fund requests...',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: _scope,
-                            decoration: const InputDecoration(
-                              labelText: 'Scope',
-                              isDense: true,
-                            ),
-                            items: const [
-                              DropdownMenuItem(value: 'all', child: Text('All')),
-                              DropdownMenuItem(value: 'mine', child: Text('Mine')),
-                            ],
-                            onChanged: (value) {
-                              setState(() => _scope = value ?? 'mine');
-                              final provider = context.read<FundRequestProvider>();
-                              provider.scope = _scope;
-                              provider.loadFundRequests(refresh: true);
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: () => fr.loadFundRequests(refresh: true),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    itemCount: fr.fundRequests.length,
-                    itemBuilder: (_, i) {
+          return RefreshIndicator(
+            onRefresh: () => fr.loadFundRequests(refresh: true),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              itemCount: fr.fundRequests.length,
+              itemBuilder: (_, i) {
                 final f = fr.fundRequests[i];
                 final statusColor = _statusColor(f.status);
                 return Container(

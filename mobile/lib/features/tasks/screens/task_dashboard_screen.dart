@@ -280,13 +280,13 @@ class _TaskDashboardScreenState extends State<TaskDashboardScreen> {
                     stats: _stats('overall'),
                     color: AppTheme.accent,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
                   _StatsCard(
                     title: 'Tasks Assigned By Me',
                     stats: _stats('my'),
                     color: AppTheme.purple,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
                   _StatsCard(
                     title: 'Tasks Assigned To Me',
                     stats: _stats('assignedToMe'),
@@ -410,77 +410,32 @@ class _StatsCard extends StatelessWidget {
       color: AppTheme.surface,
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: AppTheme.divider),
+      boxShadow: const [BoxShadow(color: Color(0x0A0F172A), blurRadius: 8, offset: Offset(0, 2))],
     ),
-    child: Row(
+    child: Column(
       children: [
-        Container(
-          width: 4,
-          height: 104,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: const BorderRadius.horizontal(
-              left: Radius.circular(14),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${stats['total'] ?? 0}',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        color: color,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Text(
-                      'Total',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 12),
-                Row(
-                  children: [
-                    _SummaryMetric(
-                      label: 'Pending',
-                      value: stats['pending'],
-                      color: const Color(0xFFB45309),
-                    ),
-                    _SummaryMetric(
-                      label: 'Completed',
-                      value: stats['completed'],
-                      color: const Color(0xFF047857),
-                    ),
-                    _SummaryMetric(
-                      label: 'Suspended',
-                      value: stats['suspended'],
-                      color: const Color(0xFFDC2626),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        Container(height: 4, decoration: BoxDecoration(color: color, borderRadius: const BorderRadius.vertical(top: Radius.circular(14)))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            children: [
+              Row(children: [
+                Expanded(child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF334155)))),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('${stats['total'] ?? 0}', style: const TextStyle(fontSize: 28, height: 1, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                  const SizedBox(height: 4),
+                  const Text('Total', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                ]),
+              ]),
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              Row(children: [
+                _SummaryMetric(label: 'Pending', value: stats['pending'], color: const Color(0xFFD97706)),
+                _SummaryMetric(label: 'Completed', value: stats['completed'], color: const Color(0xFF059669)),
+                _SummaryMetric(label: 'Suspended', value: stats['suspended'], color: const Color(0xFFDC2626)),
+              ]),
+            ],
           ),
         ),
       ],
@@ -580,14 +535,14 @@ class _EmployeeRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-        Expanded(
-          flex: 3,
+      Expanded(
+        flex: 3,
           child: Row(
             children: [
               EmployeeAvatar(
                 name: row['name']?.toString() ?? '',
                 photo: row['photo']?.toString(),
-                radius: 16,
+                radius: 18,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -598,7 +553,7 @@ class _EmployeeRow extends StatelessWidget {
                     Text(
                       row['empId']?.toString() ?? '—',
                       style: const TextStyle(
-                        fontSize: 9,
+                    fontSize: 10,
                         color: AppTheme.textSecondary,
                       ),
                     ),
@@ -608,7 +563,7 @@ class _EmployeeRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11,
+                      fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppTheme.textPrimary,
                       ),

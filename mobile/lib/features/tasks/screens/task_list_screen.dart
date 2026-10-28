@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
+import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +21,11 @@ class TaskListScreen extends StatefulWidget {
 
 class _TaskListScreenState extends State<TaskListScreen> {
   final _search = TextEditingController();
+  final _projectNo = TextEditingController();
+  final _workOrderNo = TextEditingController();
+  final _tenderNo = TextEditingController();
   Timer? _searchDebounce;
+  Timer? _referenceDebounce;
   List<Map<String, dynamic>> _tasks = [];
   List<String> _verticalOptions = [];
   List<String> _subVerticalOptions = [];
@@ -43,7 +48,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _referenceDebounce?.cancel();
     _search.dispose();
+    _projectNo.dispose();
+    _workOrderNo.dispose();
+    _tenderNo.dispose();
     super.dispose();
   }
 
@@ -61,6 +70,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
           if (_taskType.isNotEmpty) 'taskType': _taskType,
           if (_vertical.isNotEmpty) 'taskVertical': _vertical,
           if (_subVertical.isNotEmpty) 'subTaskType': _subVertical,
+          if (_projectNo.text.trim().isNotEmpty)
+            'projectNo': _projectNo.text.trim(),
+          if (_workOrderNo.text.trim().isNotEmpty)
+            'workOrderNo': _workOrderNo.text.trim(),
+          if (_tenderNo.text.trim().isNotEmpty)
+            'tenderNo': _tenderNo.text.trim(),
           if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
         },
       );
@@ -107,6 +122,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
   void _onSearchChanged(String _) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), _load);
+  }
+
+  void _onReferenceChanged(String _) {
+    _referenceDebounce?.cancel();
+    _referenceDebounce = Timer(const Duration(milliseconds: 350), _load);
   }
 
   Future<void> _setVertical(String? value) async {
@@ -541,8 +561,21 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 'Type',
                 task['taskType']?.toString() ?? task['taskSource']?.toString(),
               ),
+              if (task['taskSource'] != null &&
+                  task['taskSource'] != task['taskType'])
+                _detail('Task source', task['taskSource']?.toString()),
               _detail('Vertical', task['taskVertical']?.toString()),
               _detail('Sub-type', task['subTaskType']?.toString()),
+              _detail(
+                'Created by',
+                task['createdByName']?.toString() ??
+                    task['createdByEmpId']?.toString(),
+              ),
+              _detail(
+                'Created on',
+                DateFormatUtils.formatDateTime(task['createdAt']),
+              ),
+              _detail('Assigned by', task['assignedByName']?.toString()),
               _detail(
                 'Assigned to',
                 assignees.isEmpty
@@ -553,6 +586,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     : assignees,
               ),
               _detail('End date', task['endDate']?.toString()),
+              _detail('End time', task['endTime']?.toString()),
+              if (task['status'] == 'Done')
+                _detail(
+                  'Completed on',
+                  DateFormatUtils.formatDateTime(task['completedDate']),
+                ),
+              _detail('Project no', _referenceLabel(task['projectNo'])),
+              _detail('Work-order no', _referenceLabel(task['workOrderNo'])),
+              _detail('Tender no', _referenceLabel(task['tenderNo'])),
               if (context.read<AuthProvider>().user?.role != null &&
                   [
                     'ADMIN',
@@ -624,6 +666,14 @@ class _TaskListScreenState extends State<TaskListScreen> {
       ],
     ),
   );
+
+  String? _referenceLabel(dynamic value) => value is Map
+      ? [
+          value['number']?.toString(),
+          value['status']?.toString(),
+          value['description']?.toString(),
+        ].where((part) => part != null && part.isNotEmpty).join(' · ')
+      : value?.toString();
 
   @override
   Widget build(BuildContext context) {
@@ -706,9 +756,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     _load();
                   },
                 ),
+                _referenceFilter('Project No', _projectNo),
+                _referenceFilter('Work-Order No', _workOrderNo),
+                _referenceFilter('Tender No', _tenderNo),
                 if (_taskType.isNotEmpty ||
                     _vertical.isNotEmpty ||
-                    _subVertical.isNotEmpty)
+                    _subVertical.isNotEmpty ||
+                    _projectNo.text.isNotEmpty ||
+                    _workOrderNo.text.isNotEmpty ||
+                    _tenderNo.text.isNotEmpty)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -718,6 +774,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
                           _vertical = '';
                           _subVertical = '';
                           _subVerticalOptions = [];
+                          _projectNo.clear();
+                          _workOrderNo.clear();
+                          _tenderNo.clear();
                         });
                         _load();
                       },
@@ -794,4 +853,24 @@ class _TaskListScreenState extends State<TaskListScreen> {
       ),
     );
   }
+
+  Widget _referenceFilter(String label, TextEditingController controller) =>
+      SizedBox(
+        width: (MediaQuery.sizeOf(context).width - 48) / 2,
+        child: TextField(
+          controller: controller,
+          onChanged: _onReferenceChanged,
+          style: const TextStyle(color: AppTheme.textPrimary, fontSize: 14),
+          decoration: InputDecoration(
+            labelText: label,
+            isDense: true,
+            filled: true,
+            fillColor: AppTheme.surface,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 14,
+            ),
+          ),
+        ),
+      );
 }
