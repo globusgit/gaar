@@ -2,6 +2,7 @@ library mobile.features.tasks.screens.task_dashboard_screen;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:mobile/core/api/api_client.dart';
@@ -9,7 +10,9 @@ import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 class TaskDashboardScreen extends StatefulWidget {
   const TaskDashboardScreen({super.key});
@@ -68,6 +71,43 @@ class _TaskDashboardScreenState extends State<TaskDashboardScreen> {
   void _searchChanged(String _) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), _load);
+  }
+
+  Future<void> _exportCsv() async {
+    final rows = _rows();
+    if (rows.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No data to export')),
+        );
+      }
+      return;
+    }
+
+    final buffer = StringBuffer();
+    buffer.writeln('Emp ID,Name,Assigned,Pending,Completed,Suspended');
+    for (final row in rows) {
+      final empId = (row['empId']?.toString() ?? '').replaceAll('"', '""');
+      final name = (row['name']?.toString() ?? '').replaceAll('"', '""');
+      final assigned = row['assignedCount'] ?? 0;
+      final pending = row['pendingCount'] ?? 0;
+      final completed = row['completedCount'] ?? 0;
+      final suspended = row['suspendedCount'] ?? 0;
+      buffer.writeln('"$empId","$name",$assigned,$pending,$completed,$suspended');
+    }
+
+    try {
+      final directory = await getTemporaryDirectory();
+      final file = File('${directory.path}/task-dashboard.csv');
+      await file.writeAsString(buffer.toString());
+      await Share.shareXFiles([XFile(file.path)], text: 'Task Dashboard');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to export: $e')),
+        );
+      }
+    }
   }
 
   Map<String, dynamic> _stats(String key) {
@@ -194,6 +234,11 @@ class _TaskDashboardScreenState extends State<TaskDashboardScreen> {
         title: const Text('Task Dashboard'),
         backgroundColor: AppTheme.primary,
         actions: [
+          IconButton(
+            onPressed: _exportCsv,
+            tooltip: 'Export CSV',
+            icon: const Icon(Icons.download),
+          ),
           IconButton(
             onPressed: _load,
             tooltip: 'Refresh',

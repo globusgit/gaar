@@ -19,10 +19,22 @@ class FundRequestProvider extends ChangeNotifier {
   List<FundRequest> _fundRequests = [];
   String? _error;
   bool _loading = false;
+  String _search = '';
+  String _scope = 'mine';
 
   List<FundRequest> get fundRequests => _fundRequests;
   String? get error => _error;
   bool get loading => _loading;
+  String get search => _search;
+  String get scope => _scope;
+
+  set search(String value) {
+    _search = value;
+  }
+
+  set scope(String value) {
+    _scope = value;
+  }
 
   Future<List<FundRequest>> loadFundRequests({bool refresh = false}) async {
     if (refresh) _fundRequests = [];
@@ -36,6 +48,8 @@ class FundRequestProvider extends ChangeNotifier {
           'orgId': orgId ?? '',
           'page': '1',
           'limit': '50',
+          if (_search.trim().isNotEmpty) 'search': _search.trim(),
+          'scope': _scope,
         },
       );
       final list = ApiResponse.decodeList(response.body);
