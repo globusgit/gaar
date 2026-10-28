@@ -30,12 +30,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
   String _vertical = '';
   String _subVertical = '';
   bool _canManage = false;
-  final _projectNoSearch = TextEditingController();
-  final _workOrderNoSearch = TextEditingController();
-  final _tenderNoSearch = TextEditingController();
-  Timer? _projectNoDebounce;
-  Timer? _workOrderNoDebounce;
-  Timer? _tenderNoDebounce;
 
   @override
   void initState() {
@@ -49,13 +43,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
-    _projectNoDebounce?.cancel();
-    _workOrderNoDebounce?.cancel();
-    _tenderNoDebounce?.cancel();
     _search.dispose();
-    _projectNoSearch.dispose();
-    _workOrderNoSearch.dispose();
-    _tenderNoSearch.dispose();
     super.dispose();
   }
 
@@ -74,12 +62,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
           if (_vertical.isNotEmpty) 'taskVertical': _vertical,
           if (_subVertical.isNotEmpty) 'subTaskType': _subVertical,
           if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
-          if (_projectNoSearch.text.trim().isNotEmpty)
-            'projectNo': _projectNoSearch.text.trim(),
-          if (_workOrderNoSearch.text.trim().isNotEmpty)
-            'workOrderNo': _workOrderNoSearch.text.trim(),
-          if (_tenderNoSearch.text.trim().isNotEmpty)
-            'tenderNo': _tenderNoSearch.text.trim(),
         },
       );
       final body = jsonDecode(response.body) as Map<String, dynamic>;
@@ -125,21 +107,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
   void _onSearchChanged(String _) {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), _load);
-  }
-
-  void _onProjectNoChanged(String _) {
-    _projectNoDebounce?.cancel();
-    _projectNoDebounce = Timer(const Duration(milliseconds: 350), _load);
-  }
-
-  void _onWorkOrderNoChanged(String _) {
-    _workOrderNoDebounce?.cancel();
-    _workOrderNoDebounce = Timer(const Duration(milliseconds: 350), _load);
-  }
-
-  void _onTenderNoChanged(String _) {
-    _tenderNoDebounce?.cancel();
-    _tenderNoDebounce = Timer(const Duration(milliseconds: 350), _load);
   }
 
   Future<void> _setVertical(String? value) async {
@@ -207,23 +174,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   Future<void> _createTask() async {
     final description = TextEditingController();
-    String vertical = '';
-    String subType = '';
+    final vertical = TextEditingController();
+    final subType = TextEditingController();
     final projectNo = TextEditingController();
     final workOrderNo = TextEditingController();
     final tenderNo = TextEditingController();
-    final endDate = TextEditingController();
-    final endTime = TextEditingController();
     var taskType = 'Internal';
     var selectedEmployee = '';
     final selectedEmployees = <String>{};
     List<Map<String, dynamic>> employees = [];
-    List<String> createVerticalOptions = [];
-    List<String> createSubVerticalOptions = [];
-
-    try {
-      createVerticalOptions = await _loadMasterList('VERTICAL');
-    } catch (_) {}
     if (_canManage) {
       try {
         final response = await context.read<ApiClient>().get(
@@ -278,49 +237,17 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         refresh(() => taskType = value ?? 'Internal'),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: vertical.isEmpty ? null : vertical,
-                    decoration: const InputDecoration(labelText: 'Vertical'),
-                    isExpanded: true,
-                    items: createVerticalOptions
-                        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                        .toList(),
-                    onChanged: (value) async {
-                      refresh(() {
-                        vertical = value ?? '';
-                        subType = '';
-                        createSubVerticalOptions = [];
-                      });
-                      if (vertical.isNotEmpty) {
-                        final options = await _loadMasterList(vertical);
-                        refresh(() {
-                          createSubVerticalOptions = options;
-                        });
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: subType.isEmpty ? null : subType,
-                    decoration: const InputDecoration(labelText: 'Sub-vertical'),
-                    isExpanded: true,
-                    items: createSubVerticalOptions
-                        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                        .toList(),
-                    onChanged: (value) => refresh(() => subType = value ?? ''),
-                  ),
-                  const SizedBox(height: 12),
                   TextField(
-                    controller: endDate,
+                    controller: vertical,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(labelText: 'Vertical'),
+                  ),
+                  TextField(
+                    controller: subType,
                     style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
-                      labelText: 'End date (YYYY-MM-DD)',
+                      labelText: 'Sub-vertical',
                     ),
-                  ),
-                  TextField(
-                    controller: endTime,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(labelText: 'End time'),
                   ),
                   if (_canManage && employees.isNotEmpty) ...[
                     const SizedBox(height: 12),
@@ -358,28 +285,28 @@ class _TaskListScreenState extends State<TaskListScreen> {
                             .toList(),
                       ),
                   ],
-              const SizedBox(height: 12),
-              TextField(
-                controller: projectNo,
-                style: const TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(
-                  labelText: 'Project number (optional)',
-                ),
-              ),
-              TextField(
-                controller: workOrderNo,
-                style: const TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(
-                  labelText: 'Work order number (optional)',
-                ),
-              ),
-              TextField(
-                controller: tenderNo,
-                style: const TextStyle(color: AppTheme.textPrimary),
-                decoration: const InputDecoration(
-                  labelText: 'Tender number (optional)',
-                ),
-              ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: projectNo,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Project number (optional)',
+                    ),
+                  ),
+                  TextField(
+                    controller: workOrderNo,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Work order number (optional)',
+                    ),
+                  ),
+                  TextField(
+                    controller: tenderNo,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'Tender number (optional)',
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -404,13 +331,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
         body: {
           'description': description.text.trim(),
           'taskType': taskType,
-          'taskVertical': vertical.trim(),
-          'subTaskType': subType.trim(),
+          'taskVertical': vertical.text.trim(),
+          'subTaskType': subType.text.trim(),
           'projectNo': projectNo.text.trim(),
           'workOrderNo': workOrderNo.text.trim(),
           'tenderNo': tenderNo.text.trim(),
-          if (endDate.text.trim().isNotEmpty) 'endDate': endDate.text.trim(),
-          if (endTime.text.trim().isNotEmpty) 'endTime': endTime.text.trim(),
           if (_canManage) 'assignedToEmpIds': selectedEmployees.toList(),
         },
       );
@@ -424,11 +349,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
             .showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       description.dispose();
+      vertical.dispose();
+      subType.dispose();
       projectNo.dispose();
       workOrderNo.dispose();
       tenderNo.dispose();
-      endDate.dispose();
-      endTime.dispose();
     }
   }
 
@@ -781,48 +706,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     _load();
                   },
                 ),
-                SizedBox(
-                  width: (MediaQuery.sizeOf(context).width - 48) / 2,
-                  child: TextField(
-                    controller: _projectNoSearch,
-                    onChanged: _onProjectNoChanged,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'Project No',
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: (MediaQuery.sizeOf(context).width - 48) / 2,
-                  child: TextField(
-                    controller: _workOrderNoSearch,
-                    onChanged: _onWorkOrderNoChanged,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'Work-Order No',
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: (MediaQuery.sizeOf(context).width - 48) / 2,
-                  child: TextField(
-                    controller: _tenderNoSearch,
-                    onChanged: _onTenderNoChanged,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'Tender No',
-                      isDense: true,
-                    ),
-                  ),
-                ),
                 if (_taskType.isNotEmpty ||
                     _vertical.isNotEmpty ||
-                    _subVertical.isNotEmpty ||
-                    _projectNoSearch.text.isNotEmpty ||
-                    _workOrderNoSearch.text.isNotEmpty ||
-                    _tenderNoSearch.text.isNotEmpty)
+                    _subVertical.isNotEmpty)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -832,9 +718,6 @@ class _TaskListScreenState extends State<TaskListScreen> {
                           _vertical = '';
                           _subVertical = '';
                           _subVerticalOptions = [];
-                          _projectNoSearch.clear();
-                          _workOrderNoSearch.clear();
-                          _tenderNoSearch.clear();
                         });
                         _load();
                       },
