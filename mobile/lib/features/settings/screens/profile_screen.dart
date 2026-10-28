@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -81,7 +82,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final editable = role == 'ADMIN' || role == 'SYS_ADMIN';
     return Scaffold(backgroundColor: AppTheme.background, appBar: AppBar(title: const Text('Profile'), backgroundColor: AppTheme.primary, actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
       body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Retry'))]))) : ListView(padding: const EdgeInsets.all(20), children: [
-        CircleAvatar(radius: 38, backgroundColor: AppTheme.primary.withOpacity(.12), child: const Icon(Icons.person, size: 42, color: AppTheme.primary)),
+        Center(
+          child: EmployeeAvatar(
+            name: _profile['name']?.toString() ?? _profile['employeeName']?.toString() ?? '',
+            photo: _profile['photo']?.toString(),
+            radius: 44,
+          ),
+        ),
         const SizedBox(height: 20),
         _field('Employee ID', TextEditingController(text: _profile['empId']?.toString() ?? context.read<AuthProvider>().user?.username ?? '')),
         _field('Name', _name, editable: editable),

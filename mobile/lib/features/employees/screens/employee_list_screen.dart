@@ -2,6 +2,7 @@ library mobile.features.employees.screens.employee_list_screen;
 
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -335,9 +336,6 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                     itemBuilder: (_, i) {
                       final emp = filtered[i];
                       final statusColor = _statusColor(emp.status);
-                      final initials = emp.name.isNotEmpty
-                          ? emp.name[0].toUpperCase()
-                          : '?';
                       return Container(
                         margin: const EdgeInsets.only(bottom: 10),
                         decoration: BoxDecoration(
@@ -359,18 +357,10 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                             padding: const EdgeInsets.all(14),
                             child: Row(
                               children: [
-                                CircleAvatar(
+                                EmployeeAvatar(
+                                  name: emp.name,
+                                  photo: emp.photo,
                                   radius: 24,
-                                  backgroundColor: AppTheme.employeeColor
-                                      .withOpacity(0.15),
-                                  child: Text(
-                                    initials,
-                                    style: const TextStyle(
-                                      color: AppTheme.employeeColor,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(

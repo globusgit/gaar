@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
+import 'package:mobile/core/utils/date_utils.dart';
 import 'package:provider/provider.dart';
 
 class RecordField {
@@ -175,12 +176,12 @@ Future<void> showRecordDetails(
   final visible = values.entries
       .where(
         (entry) =>
-            entry.value != null &&
-            entry.value.toString().trim().isNotEmpty &&
             entry.key != '_id' &&
             entry.key != 'id' &&
             entry.key != 'orgId' &&
-            entry.key != '__v',
+            entry.key != '__v' &&
+            entry.key != 'createdById' &&
+            entry.key != 'updatedById',
       )
       .toList();
   await showModalBottomSheet<void>(
@@ -217,47 +218,52 @@ Future<void> showRecordDetails(
             ),
             const Divider(height: 1),
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: visible.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (_, index) {
-                  final entry = visible[index];
-                  final label = entry.key
-                      .replaceAllMapped(
-                        RegExp(r'([A-Z])'),
-                        (match) => ' ${match[1]}',
-                      )
-                      .replaceAll('_', ' ');
-                  final value = entry.value is Map || entry.value is List
-                      ? entry.value.toString()
-                      : entry.value.toString();
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 120,
-                          child: Text(
-                            label,
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontWeight: FontWeight.w500,
-                            ),
+              child: visible.isEmpty
+                  ? const Center(child: Text('No details available.'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: visible.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, index) {
+                        final entry = visible[index];
+                        final label = entry.key
+                            .replaceAllMapped(
+                              RegExp(r'([A-Z])'),
+                              (match) => ' ${match[1]}',
+                            )
+                            .replaceAll('_', ' ');
+                        final value = _formatRecordValue(
+                          entry.key,
+                          entry.value,
+                        );
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 112,
+                                child: Text(
+                                  label,
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: SelectableText(
+                                  value,
+                                  style: const TextStyle(
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            value,
-                            style: const TextStyle(color: AppTheme.textPrimary),
-                          ),
-                        ),
-                      ],
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -265,6 +271,49 @@ Future<void> showRecordDetails(
     ),
   );
 }
+
+String _formatRecordValue(String key, dynamic value) {
+  if (value == null || value.toString().trim().isEmpty) return '—';
+  if (value is bool) return value ? 'Yes' : 'No';
+  if (value is Map) {
+    final fields = value.entries
+        .where((entry) => !['_id', 'id', '__v'].contains(entry.key))
+        .map(
+          (entry) =>
+              '${_formatRecordLabel(entry.key)}: ${_formatRecordValue(entry.key, entry.value)}',
+        )
+        .toList();
+    return fields.isEmpty ? '—' : fields.join('\n');
+  }
+  if (value is List) {
+    if (value.isEmpty) return '—';
+    return value
+        .map(
+          (item) => item is Map
+              ? item.entries
+                    .where((entry) => !['_id', 'id', '__v'].contains(entry.key))
+                    .map(
+                      (entry) =>
+                          '${_formatRecordLabel(entry.key)}: ${_formatRecordValue(entry.key, entry.value)}',
+                    )
+                    .join(' · ')
+              : _formatRecordValue(key, item),
+        )
+        .join('\n');
+  }
+  if ((key.toLowerCase().contains('date') ||
+          key.toLowerCase().endsWith('at')) &&
+      value is String) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) return DateFormatUtils.formatDateTime(parsed);
+  }
+  return value.toString();
+}
+
+String _formatRecordLabel(String key) => key
+    .replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match[1]}')
+    .replaceAll('_', ' ')
+    .replaceFirstMapped(RegExp(r'^.'), (match) => match[0]!.toUpperCase());
 
 Future<bool> deleteRecord(
   BuildContext context,

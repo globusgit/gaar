@@ -1,6 +1,7 @@
 library mobile.features.tasks.screens.task_list_screen;
 
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
@@ -19,20 +20,29 @@ class TaskListScreen extends StatefulWidget {
 
 class _TaskListScreenState extends State<TaskListScreen> {
   final _search = TextEditingController();
+  Timer? _searchDebounce;
   List<Map<String, dynamic>> _tasks = [];
+  List<String> _verticalOptions = [];
+  List<String> _subVerticalOptions = [];
   bool _loading = true;
   String? _error;
-  String _status = '';
+  String _taskType = '';
+  String _vertical = '';
+  String _subVertical = '';
   bool _canManage = false;
 
   @override
   void initState() {
     super.initState();
+    _loadMasterList('VERTICAL').then((items) {
+      if (mounted) setState(() => _verticalOptions = items);
+    });
     _load();
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -48,7 +58,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
         query: {
           'page': '1',
           'limit': '100',
-          if (_status.isNotEmpty) 'status': _status,
+          if (_taskType.isNotEmpty) 'taskType': _taskType,
+          if (_vertical.isNotEmpty) 'taskVertical': _vertical,
+          if (_subVertical.isNotEmpty) 'subTaskType': _subVertical,
           if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
         },
       );
@@ -71,6 +83,95 @@ class _TaskListScreenState extends State<TaskListScreen> {
     }
   }
 
+  Future<List<String>> _loadMasterList(String listName) async {
+    try {
+      final response = await context.read<ApiClient>().get(
+        '/api/system-list',
+        query: {'listName': listName},
+      );
+      final payload = jsonDecode(response.body);
+      final data = payload is Map && payload['data'] is List
+          ? payload['data'] as List
+          : const [];
+      return data
+          .whereType<Map>()
+          .where((item) => item['status'] != 'Inactive')
+          .map((item) => item['listItem']?.toString() ?? '')
+          .where((item) => item.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), _load);
+  }
+
+  Future<void> _setVertical(String? value) async {
+    final next = value ?? '';
+    setState(() {
+      _vertical = next;
+      _subVertical = '';
+      _subVerticalOptions = [];
+    });
+    if (next.isNotEmpty) {
+      final options = await _loadMasterList(next);
+      if (mounted && _vertical == next) {
+        setState(() => _subVerticalOptions = options);
+      }
+    }
+    if (mounted) _load();
+  }
+
+  Widget _filterDropdown({
+    required String label,
+    required String value,
+    required List<String> options,
+    required String allLabel,
+    required ValueChanged<String?> onChanged,
+    bool enabled = true,
+  }) => SizedBox(
+    width: (MediaQuery.sizeOf(context).width - 48) / 2,
+    child: DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      dropdownColor: AppTheme.surface,
+      style: const TextStyle(color: AppTheme.textPrimary, fontSize: 14),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: AppTheme.textSecondary),
+        filled: true,
+        fillColor: AppTheme.surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: '',
+          child: Text(
+            allLabel,
+            style: const TextStyle(color: AppTheme.textSecondary),
+          ),
+        ),
+        ...options.map(
+          (option) => DropdownMenuItem(
+            value: option,
+            child: Text(
+              option,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppTheme.textPrimary),
+            ),
+          ),
+        ),
+      ],
+      onChanged: enabled ? onChanged : null,
+    ),
+  );
+
   Future<void> _createTask() async {
     final description = TextEditingController();
     final vertical = TextEditingController();
@@ -89,11 +190,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
           query: {'page': '1', 'limit': '100'},
         );
         final payload = jsonDecode(response.body) as Map<String, dynamic>;
-        employees = (payload['data'] is List ? payload['data'] as List : const [])
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .where((e) => e['empId'] != null)
-            .toList();
+        employees =
+            (payload['data'] is List ? payload['data'] as List : const [])
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .where((e) => e['empId'] != null)
+                .toList();
       } catch (_) {}
     }
     final result = await showDialog<bool>(
@@ -280,11 +382,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
         query: {'page': '1', 'limit': '100'},
       );
       final payload = jsonDecode(response.body) as Map<String, dynamic>;
-      final employees = (payload['data'] is List ? payload['data'] as List : const [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .where((e) => e['empId'] != null)
-          .toList();
+      final employees =
+          (payload['data'] is List ? payload['data'] as List : const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((e) => e['empId'] != null)
+              .toList();
       if (employees.isEmpty) {
         if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(
@@ -363,8 +466,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
             ? task['tenderNo']['number']
             : task['tenderNo'],
         'endDate': task['endDate']?.toString().split('T').first,
-        'assignedToEmpIds': (task['assignedToEmpIds'] is List ? task['assignedToEmpIds'] as List : const [])
-            .join(', '),
+        'assignedToEmpIds':
+            (task['assignedToEmpIds'] is List
+                    ? task['assignedToEmpIds'] as List
+                    : const [])
+                .join(', '),
       },
       fields: const [
         RecordField(
@@ -393,14 +499,20 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   void _showDetails(Map<String, dynamic> task) {
     final auth = context.read<AuthProvider>();
-    final assignees = (task['assignedToNames'] is List ? task['assignedToNames'] as List : const [])
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .map((e) => e['name']?.toString() ?? e['empId']?.toString() ?? '')
-        .where((e) => e.isNotEmpty)
-        .join(', ');
-    final assignedToMe = (task['assignedToEmpIds'] is List ? task['assignedToEmpIds'] as List : const [])
-        .contains(auth.user?.username);
+    final assignees =
+        (task['assignedToNames'] is List
+                ? task['assignedToNames'] as List
+                : const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .map((e) => e['name']?.toString() ?? e['empId']?.toString() ?? '')
+            .where((e) => e.isNotEmpty)
+            .join(', ');
+    final assignedToMe =
+        (task['assignedToEmpIds'] is List
+                ? task['assignedToEmpIds'] as List
+                : const [])
+            .contains(auth.user?.username);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -434,7 +546,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
               _detail(
                 'Assigned to',
                 assignees.isEmpty
-                    ? (task['assignedToEmpIds'] is List ? task['assignedToEmpIds'] as List : const []).join(', ')
+                    ? (task['assignedToEmpIds'] is List
+                              ? task['assignedToEmpIds'] as List
+                              : const [])
+                          .join(', ')
                     : assignees,
               ),
               _detail('End date', task['endDate']?.toString()),
@@ -541,10 +656,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
               controller: _search,
-              onSubmitted: (_) => _load(),
+              onChanged: _onSearchChanged,
+              style: const TextStyle(color: AppTheme.textPrimary),
+              cursorColor: AppTheme.primary,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: 'Search tasks',
+                hintText:
+                    'Search by Task ID, description, project/WO/tender no...',
                 suffixIcon: IconButton(
                   onPressed: _load,
                   icon: const Icon(Icons.search),
@@ -552,37 +670,62 @@ class _TaskListScreenState extends State<TaskListScreen> {
               ),
             ),
           ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children:
-                  [
-                        'All',
-                        'New',
-                        'Assigned',
-                        'In Progress',
-                        'Suspended',
-                        'Done',
-                        'Rejected',
-                      ]
-                      .map(
-                        (label) => Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: ChoiceChip(
-                            label: Text(label),
-                            selected: _status == (label == 'All' ? '' : label),
-                            onSelected: (_) {
-                              setState(
-                                () => _status = label == 'All' ? '' : label,
-                              );
-                              _load();
-                            },
-                          ),
-                        ),
-                      )
-                      .toList(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                _filterDropdown(
+                  label: 'Task Type',
+                  value: _taskType,
+                  options: const ['Internal', 'Project'],
+                  allLabel: 'All Task Types',
+                  onChanged: (value) {
+                    setState(() => _taskType = value ?? '');
+                    _load();
+                  },
+                ),
+                _filterDropdown(
+                  label: 'Vertical',
+                  value: _vertical,
+                  options: _verticalOptions,
+                  allLabel: 'All Verticals',
+                  onChanged: _setVertical,
+                ),
+                _filterDropdown(
+                  label: 'Sub-vertical',
+                  value: _subVertical,
+                  options: _subVerticalOptions,
+                  allLabel: _vertical.isEmpty
+                      ? 'Select a vertical first'
+                      : 'All Sub-verticals',
+                  enabled: _vertical.isNotEmpty,
+                  onChanged: (value) {
+                    setState(() => _subVertical = value ?? '');
+                    _load();
+                  },
+                ),
+                if (_taskType.isNotEmpty ||
+                    _vertical.isNotEmpty ||
+                    _subVertical.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _taskType = '';
+                          _vertical = '';
+                          _subVertical = '';
+                          _subVerticalOptions = [];
+                        });
+                        _load();
+                      },
+                      icon: const Icon(Icons.filter_alt_off_outlined),
+                      label: const Text('Clear filters'),
+                    ),
+                  ),
+              ],
             ),
           ),
           Expanded(
