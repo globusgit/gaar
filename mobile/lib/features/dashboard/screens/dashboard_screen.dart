@@ -256,7 +256,7 @@ class _OverviewTab extends StatelessWidget {
         background: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF1E1B4B), Color(0xFF3730A3), Color(0xFF4F46E5)],
+              colors: [Color(0xFF083344), Color(0xFF164E63), Color(0xFF134E4A)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -390,18 +390,96 @@ class _StatsGrid extends StatelessWidget {
       (max, value) => value > max ? value : max,
     );
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.divider),
       ),
       child: Column(children: [
-        SizedBox(height: 190, child: Row(children: [
-          Expanded(child: CustomPaint(painter: _StatsDonutPainter(values, items.map((e) => e.color).toList()), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('${values.fold<int>(0, (a, b) => a + b)}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)), const Text('Records', style: TextStyle(color: AppTheme.textSecondary))])))),
-          const SizedBox(width: 12),
-          Expanded(child: ListView(shrinkWrap: true, children: [for (var i = 0; i < items.length; i++) InkWell(onTap: () => context.findAncestorStateOfType<_DashboardScreenState>()?._openModule(items[i].page), child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [Container(width: 10, height: 10, decoration: BoxDecoration(color: items[i].color, shape: BoxShape.circle)), const SizedBox(width: 7), Expanded(child: Text(items[i].title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppTheme.textPrimary))), Text(items[i].value, style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.textPrimary))])))])),
-        ])),
+        SizedBox(
+          height: 230,
+          child: Row(
+            children: [
+              Expanded(
+                child: CustomPaint(
+                  painter: _StatsDonutPainter(
+                    values,
+                    items.map((e) => e.color).toList(),
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${values.fold<int>(0, (a, b) => a + b)}',
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        const Text(
+                          'Records',
+                          style: TextStyle(color: AppTheme.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ListView(
+                  shrinkWrap: true,
+                  physics: const ClampingScrollPhysics(),
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      InkWell(
+                        onTap: () => context
+                            .findAncestorStateOfType<_DashboardScreenState>()
+                            ?._openModule(items[i].page),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: items[i].color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  items[i].title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                items[i].value,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ]),
     );
   }

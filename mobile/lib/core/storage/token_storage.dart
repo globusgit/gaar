@@ -18,8 +18,12 @@ class TokenStorage {
   }
 
   Future<String?> getToken() async {
-    final prefs = await _prefs;
-    return prefs.getString(_tokenKey);
+    try {
+      final prefs = await _prefs;
+      return prefs.getString(_tokenKey);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> removeToken() async {
@@ -33,10 +37,16 @@ class TokenStorage {
   }
 
   Future<Map<String, dynamic>?> getUser() async {
-    final prefs = await _prefs;
-    final raw = prefs.getString(_userKey);
-    if (raw == null || raw.isEmpty) return null;
-    return jsonDecode(raw) as Map<String, dynamic>;
+    try {
+      final prefs = await _prefs;
+      final raw = prefs.getString(_userKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> removeUser() async {
@@ -50,8 +60,12 @@ class TokenStorage {
   }
 
   Future<String?> getOrgId() async {
-    final prefs = await _prefs;
-    return prefs.getString(_orgIdKey);
+    try {
+      final prefs = await _prefs;
+      return prefs.getString(_orgIdKey);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> removeOrgId() async {

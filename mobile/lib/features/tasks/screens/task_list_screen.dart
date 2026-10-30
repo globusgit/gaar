@@ -20,33 +20,91 @@ class TaskListScreen extends StatefulWidget {
 }
 
 class _TaskListScreenState extends State<TaskListScreen> {
+  final _scrollController = ScrollController();
   final _search = TextEditingController();
   final _projectNo = TextEditingController();
   final _workOrderNo = TextEditingController();
   final _tenderNo = TextEditingController();
+
   Timer? _searchDebounce;
   Timer? _referenceDebounce;
-  List<Map<String, dynamic>> _tasks = [];
-  List<String> _verticalOptions = [];
-  List<String> _subVerticalOptions = [];
-  bool _loading = true;
+
+  int _page = 1;
+  static const int _limit = 20;
+  bool _loading = false;
+  bool _loadingMore = false;
+  bool _hasMore = true;
+  bool _canManage = false;
+
   String? _error;
+  List<Map<String, dynamic>> _tasks = [];
+
+  bool _showFilters = false;
+  String _status = '';
+  String _taskSource = '';
   String _taskType = '';
   String _vertical = '';
   String _subVertical = '';
-  bool _canManage = false;
+
+  List<String> _verticalOptions = [];
+  List<String> _subVerticalOptions = [];
+
+  int get _activeFilterCount {
+    var count = 0;
+    if (_status.isNotEmpty) count++;
+    if (_taskSource.isNotEmpty) count++;
+    if (_taskType.isNotEmpty) count++;
+    if (_vertical.isNotEmpty) count++;
+    if (_subVertical.isNotEmpty) count++;
+    if (_projectNo.text.trim().isNotEmpty) count++;
+    if (_workOrderNo.text.trim().isNotEmpty) count++;
+    if (_tenderNo.text.trim().isNotEmpty) count++;
+    return count;
+  }
+
+  Color _statusColor(String? status) {
+    switch (status?.toLowerCase()) {
+      case 'done':
+      case 'completed':
+        return AppTheme.success;
+      case 'in progress':
+        return AppTheme.info;
+      case 'assigned':
+      case 'new':
+        return AppTheme.warning;
+      case 'suspended':
+        return AppTheme.purple;
+      case 'rejected':
+      case 'cancelled':
+        return AppTheme.danger;
+      default:
+        return AppTheme.secondary;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _loadMasterList('VERTICAL').then((items) {
       if (mounted) setState(() => _verticalOptions = items);
     });
-    _load();
+    _load(refresh: true);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final currentScroll = _scrollController.position.pixels;
+    if (currentScroll >= maxScroll - 200) {
+      _loadMore();
+    }
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchDebounce?.cancel();
     _referenceDebounce?.cancel();
     _search.dispose();
@@ -56,17 +114,38 @@ class _TaskListScreenState extends State<TaskListScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _load({bool refresh = false}) async {
+    if (refresh) {
+      _page = 1;
+      _hasMore = true;
+      _tasks = [];
+    }
+    if (_loadingMore || _loading && _tasks.isNotEmpty || !_hasMore) {
+      if (refresh) {
+        setState(() {
+          _loading = true;
+          _error = null;
+        });
+      } else {
+        return;
+      }
+    }
+    if (_page == 1 && _tasks.isEmpty) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    } else if (!refresh) {
+      setState(() => _loadingMore = true);
+    }
     try {
       final response = await context.read<ApiClient>().get(
         '/api/tasks',
         query: {
-          'page': '1',
-          'limit': '100',
+          'page': '$_page',
+          'limit': '$_limit',
+          if (_status.isNotEmpty) 'status': _status,
+          if (_taskSource.isNotEmpty) 'taskSource': _taskSource,
           if (_taskType.isNotEmpty) 'taskType': _taskType,
           if (_vertical.isNotEmpty) 'taskVertical': _vertical,
           if (_subVertical.isNotEmpty) 'subTaskType': _subVertical,
@@ -81,21 +160,47 @@ class _TaskListScreenState extends State<TaskListScreen> {
       );
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final raw = body['tasks'];
+      final total = body['total'];
       if (!mounted) return;
+      final items = raw is List
+          ? raw
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+          : <Map<String, dynamic>>[];
       setState(() {
-        _tasks = raw is List
-            ? raw
-                  .whereType<Map>()
-                  .map((e) => Map<String, dynamic>.from(e))
-                  .toList()
-            : [];
+        if (refresh || _page == 1) {
+          _tasks = items;
+        } else {
+          _tasks.addAll(items);
+        }
         _canManage = body['canManage'] == true;
+        if (total is int) {
+          _hasMore = _tasks.length < total;
+        } else {
+          _hasMore = items.length >= _limit;
+        }
+        if (items.isNotEmpty) {
+          _page++;
+        } else {
+          _hasMore = false;
+        }
       });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+      }
     }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || _loading || !_hasMore) return;
+    await _load(refresh: false);
   }
 
   Future<List<String>> _loadMasterList(String listName) async {
@@ -121,12 +226,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   void _onSearchChanged(String _) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), _load);
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () => _load(refresh: true));
   }
 
   void _onReferenceChanged(String _) {
     _referenceDebounce?.cancel();
-    _referenceDebounce = Timer(const Duration(milliseconds: 350), _load);
+    _referenceDebounce = Timer(const Duration(milliseconds: 350), () => _load(refresh: true));
   }
 
   Future<void> _setVertical(String? value) async {
@@ -142,7 +247,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
         setState(() => _subVerticalOptions = options);
       }
     }
-    if (mounted) _load();
+    if (mounted) _load(refresh: true);
   }
 
   Widget _filterDropdown({
@@ -199,6 +304,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final projectNo = TextEditingController();
     final workOrderNo = TextEditingController();
     final tenderNo = TextEditingController();
+    final endDate = TextEditingController();
+    final endTime = TextEditingController();
     var taskType = 'Internal';
     var selectedEmployee = '';
     final selectedEmployees = <String>{};
@@ -241,7 +348,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    value: taskType,
+                    initialValue: taskType,
                     decoration: const InputDecoration(labelText: 'Task type'),
                     items: const [
                       DropdownMenuItem(
@@ -269,10 +376,24 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       labelText: 'Sub-vertical',
                     ),
                   ),
+                  TextField(
+                    controller: endDate,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'End date (YYYY-MM-DD)',
+                    ),
+                  ),
+                  TextField(
+                    controller: endTime,
+                    style: const TextStyle(color: AppTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      labelText: 'End time (e.g. 17:00)',
+                    ),
+                  ),
                   if (_canManage && employees.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: selectedEmployee.isEmpty ? null : selectedEmployee,
+                      initialValue: selectedEmployee.isEmpty ? null : selectedEmployee,
                       decoration: const InputDecoration(labelText: 'Assign to'),
                       items: employees
                           .map(
@@ -287,8 +408,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
                           .toList(),
                       onChanged: (value) => refresh(() {
                         selectedEmployee = value ?? '';
-                        if (selectedEmployee.isNotEmpty)
+                        if (selectedEmployee.isNotEmpty) {
                           selectedEmployees.add(selectedEmployee);
+                        }
                       }),
                     ),
                     if (selectedEmployees.isNotEmpty)
@@ -353,6 +475,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
           'taskType': taskType,
           'taskVertical': vertical.text.trim(),
           'subTaskType': subType.text.trim(),
+          if (endDate.text.trim().isNotEmpty) 'endDate': endDate.text.trim(),
+          if (endTime.text.trim().isNotEmpty) 'endTime': endTime.text.trim(),
           'projectNo': projectNo.text.trim(),
           'workOrderNo': workOrderNo.text.trim(),
           'tenderNo': tenderNo.text.trim(),
@@ -360,17 +484,21 @@ class _TaskListScreenState extends State<TaskListScreen> {
         },
       );
       await _load();
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Task created')));
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     } finally {
       description.dispose();
       vertical.dispose();
       subType.dispose();
+      endDate.dispose();
+      endTime.dispose();
       projectNo.dispose();
       workOrderNo.dispose();
       tenderNo.dispose();
@@ -517,8 +645,33 @@ class _TaskListScreenState extends State<TaskListScreen> {
     if (saved && mounted) await _load();
   }
 
+  Future<void> _addNote(String taskId, String text) async {
+    try {
+      await context.read<ApiClient>().post(
+        '/api/tasks/$taskId/notes',
+        body: {'text': text},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Note added successfully')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to add note: $e')),
+        );
+      }
+    }
+  }
+
   void _showDetails(Map<String, dynamic> task) {
     final auth = context.read<AuthProvider>();
+    final noteController = TextEditingController();
+    final notesList = (task['notes'] is List ? task['notes'] as List : const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
     final assignees =
         (task['assignedToNames'] is List
                 ? task['assignedToNames'] as List
@@ -538,112 +691,203 @@ class _TaskListScreenState extends State<TaskListScreen> {
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      task['taskId']?.toString() ?? 'Task',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  Chip(label: Text(task['status']?.toString() ?? 'New')),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(task['description']?.toString() ?? ''),
-              const SizedBox(height: 16),
-              _detail(
-                'Type',
-                task['taskType']?.toString() ?? task['taskSource']?.toString(),
-              ),
-              if (task['taskSource'] != null &&
-                  task['taskSource'] != task['taskType'])
-                _detail('Task source', task['taskSource']?.toString()),
-              _detail('Vertical', task['taskVertical']?.toString()),
-              _detail('Sub-type', task['subTaskType']?.toString()),
-              _detail(
-                'Created by',
-                task['createdByName']?.toString() ??
-                    task['createdByEmpId']?.toString(),
-              ),
-              _detail(
-                'Created on',
-                DateFormatUtils.formatDateTime(task['createdAt']),
-              ),
-              _detail('Assigned by', task['assignedByName']?.toString()),
-              _detail(
-                'Assigned to',
-                assignees.isEmpty
-                    ? (task['assignedToEmpIds'] is List
-                              ? task['assignedToEmpIds'] as List
-                              : const [])
-                          .join(', ')
-                    : assignees,
-              ),
-              _detail('End date', task['endDate']?.toString()),
-              _detail('End time', task['endTime']?.toString()),
-              if (task['status'] == 'Done')
-                _detail(
-                  'Completed on',
-                  DateFormatUtils.formatDateTime(task['completedDate']),
-                ),
-              _detail('Project no', _referenceLabel(task['projectNo'])),
-              _detail('Work-order no', _referenceLabel(task['workOrderNo'])),
-              _detail('Tender no', _referenceLabel(task['tenderNo'])),
-              if (context.read<AuthProvider>().user?.role != null &&
-                  [
-                    'ADMIN',
-                    'DIRECTOR',
-                    'MANAGER',
-                    'HR',
-                    'SYS_ADMIN',
-                  ].contains(context.read<AuthProvider>().user!.role))
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _editTask(task);
-                    },
-                    icon: const Icon(Icons.edit),
-                    label: const Text('Edit task'),
-                  ),
-                ),
-              if (assignedToMe && task['status'] == 'Assigned')
-                FilledButton.icon(
-                  onPressed: () {
-                    Navigator.pop(sheetContext);
-                    _setTaskAction(task, 'start_working');
-                  },
-                  icon: const Icon(Icons.play_arrow),
-                  label: const Text('Start work'),
-                ),
-              if (assignedToMe &&
-                  ['In Progress', 'Suspended'].contains(task['status']))
-                Wrap(
-                  spacing: 8,
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    for (final status in [
-                      'In Progress',
-                      'Done',
-                      'Suspended',
-                      'Rejected',
-                    ])
-                      OutlinedButton(
-                        onPressed: () {
-                          Navigator.pop(sheetContext);
-                          _setTaskAction(task, 'update_status', status: status);
-                        },
-                        child: Text(status),
+                    Expanded(
+                      child: Text(
+                        task['taskId']?.toString() ?? 'Task',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
+                    ),
+                    Chip(label: Text(task['status']?.toString() ?? 'New')),
                   ],
                 ),
-            ],
+                const SizedBox(height: 12),
+                Text(task['description']?.toString() ?? ''),
+                const SizedBox(height: 16),
+                _detail(
+                  'Type',
+                  task['taskType']?.toString() ?? task['taskSource']?.toString(),
+                ),
+                if (task['taskSource'] != null &&
+                    task['taskSource'] != task['taskType'])
+                  _detail('Task source', task['taskSource']?.toString()),
+                _detail('Vertical', task['taskVertical']?.toString()),
+                _detail('Sub-type', task['subTaskType']?.toString()),
+                _detail(
+                  'Created by',
+                  task['createdByName']?.toString() ??
+                      task['createdByEmpId']?.toString(),
+                ),
+                _detail(
+                  'Created on',
+                  DateFormatUtils.formatDateTime(task['createdAt']),
+                ),
+                _detail('Assigned by', task['assignedByName']?.toString()),
+                _detail(
+                  'Assigned to',
+                  assignees.isEmpty
+                      ? (task['assignedToEmpIds'] is List
+                                ? task['assignedToEmpIds'] as List
+                                : const [])
+                            .join(', ')
+                      : assignees,
+                ),
+                _detail('End date', task['endDate']?.toString()),
+                _detail('End time', task['endTime']?.toString()),
+                if (task['status'] == 'Done')
+                  _detail(
+                    'Completed on',
+                    DateFormatUtils.formatDateTime(task['completedDate']),
+                  ),
+                _detail('Project no', _referenceLabel(task['projectNo'])),
+                _detail('Work-order no', _referenceLabel(task['workOrderNo'])),
+                _detail('Tender no', _referenceLabel(task['tenderNo'])),
+                if (context.read<AuthProvider>().user?.role != null &&
+                    [
+                      'ADMIN',
+                      'DIRECTOR',
+                      'MANAGER',
+                      'HR',
+                      'SYS_ADMIN',
+                    ].contains(context.read<AuthProvider>().user!.role))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _editTask(task);
+                      },
+                      icon: const Icon(Icons.edit),
+                      label: const Text('Edit task'),
+                    ),
+                  ),
+                if (assignedToMe && task['status'] == 'Assigned')
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _setTaskAction(task, 'start_working');
+                    },
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('Start work'),
+                  ),
+                if (assignedToMe &&
+                    ['In Progress', 'Suspended'].contains(task['status']))
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final status in [
+                        'In Progress',
+                        'Done',
+                        'Suspended',
+                        'Rejected',
+                      ])
+                        OutlinedButton(
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            _setTaskAction(task, 'update_status', status: status);
+                          },
+                          child: Text(status),
+                        ),
+                    ],
+                  ),
+                const Divider(height: 24),
+                Text(
+                  'Notes (${notesList.length})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (notesList.isEmpty)
+                  const Text(
+                    'No notes added yet.',
+                    style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                  )
+                else
+                  for (final note in notesList)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceVariant,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${note['authorName'] ?? note['authorEmpId'] ?? 'User'} · ${DateFormatUtils.formatDateTime(note['createdAt'])}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            note['text']?.toString() ?? '',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: noteController,
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 13,
+                        ),
+                        decoration: const InputDecoration(
+                          hintText: 'Add a note...',
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: () async {
+                        final text = noteController.text.trim();
+                        if (text.isEmpty) return;
+                        await _addNote(task['_id']?.toString() ?? '', text);
+                        if (mounted) {
+                          Navigator.pop(sheetContext);
+                          _load();
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.send_rounded,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -674,6 +918,153 @@ class _TaskListScreenState extends State<TaskListScreen> {
           value['description']?.toString(),
         ].where((part) => part != null && part.isNotEmpty).join(' · ')
       : value?.toString();
+
+  Widget _buildTaskCard(Map<String, dynamic> task) {
+    final status = task['status']?.toString() ?? 'New';
+    final statusColor = _statusColor(status);
+    final taskId = task['taskId']?.toString() ?? 'Task';
+    final description = task['description']?.toString() ?? '';
+    final vertical = task['taskVertical']?.toString() ?? task['taskType']?.toString() ?? '';
+    final endDate = task['endDate']?.toString();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.divider, width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A0F172A),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _showDetails(task),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.task_alt_rounded,
+                      color: AppTheme.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          taskId,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        if (vertical.isNotEmpty)
+                          Text(
+                            vertical,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      status,
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.textSecondary,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (endDate != null && endDate.isNotEmpty) ...[
+                    const Icon(
+                      Icons.calendar_today_rounded,
+                      size: 13,
+                      color: AppTheme.textTertiary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      endDate.split('T').first,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.textTertiary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (_canManage && status == 'New')
+                    TextButton.icon(
+                      onPressed: () => _assignTask(task),
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                      label: const Text('Assign'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    )
+                  else
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppTheme.textTertiary,
+                      size: 20,
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -722,71 +1113,113 @@ class _TaskListScreenState extends State<TaskListScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 10,
+            child: Row(
               children: [
-                _filterDropdown(
-                  label: 'Task Type',
-                  value: _taskType,
-                  options: const ['Internal', 'Project'],
-                  allLabel: 'All Task Types',
-                  onChanged: (value) {
-                    setState(() => _taskType = value ?? '');
-                    _load();
-                  },
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _showFilters = !_showFilters),
+                  icon: Icon(_showFilters ? Icons.filter_list_off : Icons.filter_list),
+                  label: Text(_activeFilterCount > 0 ? 'Filters ($_activeFilterCount)' : 'Filters'),
                 ),
-                _filterDropdown(
-                  label: 'Vertical',
-                  value: _vertical,
-                  options: _verticalOptions,
-                  allLabel: 'All Verticals',
-                  onChanged: _setVertical,
-                ),
-                _filterDropdown(
-                  label: 'Sub-vertical',
-                  value: _subVertical,
-                  options: _subVerticalOptions,
-                  allLabel: _vertical.isEmpty
-                      ? 'Select a vertical first'
-                      : 'All Sub-verticals',
-                  enabled: _vertical.isNotEmpty,
-                  onChanged: (value) {
-                    setState(() => _subVertical = value ?? '');
-                    _load();
-                  },
-                ),
-                _referenceFilter('Project No', _projectNo),
-                _referenceFilter('Work-Order No', _workOrderNo),
-                _referenceFilter('Tender No', _tenderNo),
-                if (_taskType.isNotEmpty ||
-                    _vertical.isNotEmpty ||
-                    _subVertical.isNotEmpty ||
-                    _projectNo.text.isNotEmpty ||
-                    _workOrderNo.text.isNotEmpty ||
-                    _tenderNo.text.isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () {
-                        setState(() {
-                          _taskType = '';
-                          _vertical = '';
-                          _subVertical = '';
-                          _subVerticalOptions = [];
-                          _projectNo.clear();
-                          _workOrderNo.clear();
-                          _tenderNo.clear();
-                        });
-                        _load();
-                      },
-                      icon: const Icon(Icons.filter_alt_off_outlined),
-                      label: const Text('Clear filters'),
-                    ),
+                if (_activeFilterCount > 0) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _status = '';
+                        _taskSource = '';
+                        _taskType = '';
+                        _vertical = '';
+                        _subVertical = '';
+                        _subVerticalOptions = [];
+                        _projectNo.clear();
+                        _workOrderNo.clear();
+                        _tenderNo.clear();
+                      });
+                      _load(refresh: true);
+                    },
+                    child: const Text('Clear all'),
                   ),
+                ],
               ],
             ),
           ),
+          if (_showFilters)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  _filterDropdown(
+                    label: 'Status',
+                    value: _status,
+                    options: const [
+                      'New',
+                      'Assigned',
+                      'In Progress',
+                      'Done',
+                      'Suspended',
+                      'Rejected',
+                    ],
+                    allLabel: 'All Statuses',
+                    onChanged: (value) {
+                      setState(() => _status = value ?? '');
+                      _load(refresh: true);
+                    },
+                  ),
+                  _filterDropdown(
+                    label: 'Task Source',
+                    value: _taskSource,
+                    options: const [
+                      'Accounting',
+                      'Sales',
+                      'IT',
+                      'Project',
+                      'Internal',
+                      'Personal',
+                    ],
+                    allLabel: 'All Sources',
+                    onChanged: (value) {
+                      setState(() => _taskSource = value ?? '');
+                      _load(refresh: true);
+                    },
+                  ),
+                  _filterDropdown(
+                    label: 'Task Type',
+                    value: _taskType,
+                    options: const ['Internal', 'Project'],
+                    allLabel: 'All Task Types',
+                    onChanged: (value) {
+                      setState(() => _taskType = value ?? '');
+                      _load();
+                    },
+                  ),
+                  _filterDropdown(
+                    label: 'Vertical',
+                    value: _vertical,
+                    options: _verticalOptions,
+                    allLabel: 'All Verticals',
+                    onChanged: _setVertical,
+                  ),
+                  _filterDropdown(
+                    label: 'Sub-vertical',
+                    value: _subVertical,
+                    options: _subVerticalOptions,
+                    allLabel: _vertical.isEmpty
+                        ? 'Select a vertical first'
+                        : 'All Sub-verticals',
+                    enabled: _vertical.isNotEmpty,
+                    onChanged: (value) {
+                      setState(() => _subVertical = value ?? '');
+                      _load();
+                    },
+                  ),
+                  _referenceFilter('Project No', _projectNo),
+                  _referenceFilter('Work-Order No', _workOrderNo),
+                  _referenceFilter('Tender No', _tenderNo),
+                ],
+              ),
+            ),
           Expanded(
             child: _loading && _tasks.isEmpty
                 ? const Center(child: CircularProgressIndicator())
@@ -800,7 +1233,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                           Text(_error!, textAlign: TextAlign.center),
                           const SizedBox(height: 12),
                           FilledButton(
-                            onPressed: _load,
+                            onPressed: () => _load(refresh: true),
                             child: const Text('Retry'),
                           ),
                         ],
@@ -810,41 +1243,20 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 : items.isEmpty
                 ? const Center(child: Text('No tasks found'))
                 : RefreshIndicator(
-                    onRefresh: _load,
+                    onRefresh: () => _load(refresh: true),
                     child: ListView.builder(
+                      controller: _scrollController,
                       padding: const EdgeInsets.all(12),
-                      itemCount: items.length,
+                      itemCount: items.length + (_loadingMore ? 1 : 0),
                       itemBuilder: (context, index) {
+                        if (index >= items.length) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                          );
+                        }
                         final task = items[index];
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            onTap: () => _showDetails(task),
-                            title: Text(task['taskId']?.toString() ?? 'Task'),
-                            subtitle: Text(
-                              task['description']?.toString() ?? '',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: _canManage && task['status'] == 'New'
-                                ? TextButton(
-                                    onPressed: () => _assignTask(task),
-                                    child: const Text('Assign'),
-                                  )
-                                : Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        task['status']?.toString() ?? 'New',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const Icon(Icons.chevron_right),
-                                    ],
-                                  ),
-                          ),
-                        );
+                        return _buildTaskCard(task);
                       },
                     ),
                   ),

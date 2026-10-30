@@ -19,28 +19,30 @@ class ReceivableListScreen extends StatefulWidget {
 }
 
 class _ReceivableListScreenState extends State<ReceivableListScreen> {
+  final _scrollController = ScrollController();
+
   Future<void> _createReceivable() async {
     final saved = await showRecordForm(
       context,
       title: 'New Receivable',
       endpoint: '/api/receivable',
       fields: const [
-        RecordField('paymentFrom', 'Payment from', required: true),
-        RecordField('baseAmount', 'Base amount', required: true, numeric: true),
-        RecordField('gstAmount', 'GST amount', numeric: true),
-        RecordField('gstDeduction', 'GST deduction', numeric: true),
-        RecordField('tdsDeduction', 'TDS deduction', numeric: true),
-        RecordField('penaltyDeduction', 'Penalty deduction', numeric: true),
-        RecordField('otherDeduction', 'Other deduction', numeric: true),
+        RecordField('paymentFrom', 'Payment From', required: true),
+        RecordField('baseAmount', 'Base Amount', required: true, numeric: true),
+        RecordField('gstAmount', 'GST Amount', numeric: true),
+        RecordField('gstDeduction', 'GST Deduction', numeric: true),
+        RecordField('tdsDeduction', 'TDS Deduction', numeric: true),
+        RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
+        RecordField('otherDeduction', 'Other Deduction', numeric: true),
         RecordField('description', 'Description', multiline: true),
-        RecordField('woNo', 'Work order number'),
-        RecordField('woTitle', 'Work order title'),
-        RecordField('tenderNo', 'Tender number'),
-        RecordField('invoiceNo', 'Invoice number'),
-        RecordField('invoiceDate', 'Invoice date (YYYY-MM-DD)'),
-        RecordField('dueDate', 'Due date (YYYY-MM-DD)'),
+        RecordField('woNo', 'Work Order Number'),
+        RecordField('woTitle', 'Work Order Title'),
+        RecordField('tenderNo', 'Tender Number'),
+        RecordField('invoiceNo', 'Invoice Number'),
+        RecordField('invoiceDate', 'Invoice Date (YYYY-MM-DD)'),
+        RecordField('dueDate', 'Due Date (YYYY-MM-DD)'),
         RecordField('vertical', 'Vertical'),
-        RecordField('subVertical', 'Sub-vertical'),
+        RecordField('subVertical', 'Sub-Vertical'),
         RecordField('state', 'State'),
       ],
     );
@@ -67,7 +69,7 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
             'status': receivable.status,
           },
           fields: const [
-            RecordField('paymentFrom', 'Payment from', required: true),
+            RecordField('paymentFrom', 'Payment From', required: true),
             RecordField(
               'receivableAmount',
               'Amount',
@@ -75,10 +77,10 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
               numeric: true,
             ),
             RecordField('description', 'Description', multiline: true),
-            RecordField('woNo', 'Work order number'),
-            RecordField('tenderNo', 'Tender number'),
-            RecordField('invoiceNo', 'Invoice number'),
-            RecordField('dueDate', 'Due date'),
+            RecordField('woNo', 'Work Order Number'),
+            RecordField('tenderNo', 'Tender Number'),
+            RecordField('invoiceNo', 'Invoice Number'),
+            RecordField('dueDate', 'Due Date'),
             RecordField('status', 'Status'),
           ],
         );
@@ -105,9 +107,26 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ReceivableProvider>().loadReceivables(refresh: true);
     });
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final currentScroll = _scrollController.position.pixels;
+    if (currentScroll >= maxScroll - 200) {
+      context.read<ReceivableProvider>().loadMore();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
@@ -151,9 +170,16 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
           return RefreshIndicator(
             onRefresh: () => r.loadReceivables(refresh: true),
             child: ListView.builder(
+              controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              itemCount: r.receivables.length,
+              itemCount: r.receivables.length + (r.loadingMore ? 1 : 0),
               itemBuilder: (_, i) {
+                if (i >= r.receivables.length) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  );
+                }
                 final rec = r.receivables[i];
                 final statusColor = _statusColor(rec.status);
                 return Container(

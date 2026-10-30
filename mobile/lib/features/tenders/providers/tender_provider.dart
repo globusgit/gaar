@@ -19,12 +19,15 @@ class TenderProvider extends ChangeNotifier {
   List<Tender> _tenders = [];
   String? _error;
   bool _loading = false;
+  bool _loadingMore = false;
   bool _hasMore = true;
   int _page = 1;
+  static const int _limit = 20;
 
   List<Tender> get tenders => _tenders;
   String? get error => _error;
   bool get loading => _loading;
+  bool get loadingMore => _loadingMore;
   bool get hasMore => _hasMore;
 
   Future<List<Tender>> loadTenders({bool refresh = false}) async {
@@ -33,8 +36,15 @@ class TenderProvider extends ChangeNotifier {
       _hasMore = true;
       _tenders = [];
     }
-    if (!_hasMore || _loading) return _tenders;
-    _setLoading(true);
+    if (_loading || _loadingMore || !_hasMore) {
+      return _tenders;
+    }
+    if (_page == 1 && _tenders.isEmpty) {
+      _setLoading(true);
+    } else {
+      _loadingMore = true;
+      notifyListeners();
+    }
     _clearError();
     try {
       final orgId = await _storage.getOrgId();
@@ -43,14 +53,30 @@ class TenderProvider extends ChangeNotifier {
         query: {
           'orgId': orgId ?? '',
           'page': _page.toString(),
-          'limit': '20',
+          'limit': _limit.toString(),
         },
       );
       final data = ApiResponse.decodeMap(response.body);
-      final page = PaginatedResponse.fromJson(data, Tender.fromJson);
-      _tenders.addAll(page.data);
-      _hasMore = _tenders.length < page.total;
-      _page++;
+      final items = data['data'] is List
+          ? (data['data'] as List)
+              .whereType<Map>()
+              .map((e) => Tender.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : <Tender>[];
+      final total = data['total'] is int
+          ? data['total'] as int
+          : items.length + _tenders.length;
+      if (refresh || _page == 1) {
+        _tenders = items;
+      } else {
+        _tenders.addAll(items);
+      }
+      _hasMore = _tenders.length < total;
+      if (items.isNotEmpty) {
+        _page++;
+      } else {
+        _hasMore = false;
+      }
       return _tenders;
     } on ApiException catch (e) {
       _error = e.message;
@@ -59,8 +85,19 @@ class TenderProvider extends ChangeNotifier {
       _error = e.toString();
       return _tenders;
     } finally {
-      _setLoading(false);
+      if (_page == 1 && _tenders.isEmpty && _loading) {
+        _setLoading(false);
+      } else {
+        _loadingMore = false;
+        _loading = false;
+        notifyListeners();
+      }
     }
+  }
+
+  Future<void> loadMore() async {
+    if (_loadingMore || _loading || !_hasMore) return;
+    await loadTenders(refresh: false);
   }
 
   Future<Tender?> createTender(Map<String, dynamic> body) async {

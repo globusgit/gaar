@@ -39,15 +39,24 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkAuth() async {
-    await Future.delayed(const Duration(milliseconds: 1800));
-    if (!mounted) return;
-    final auth = context.read<AuthProvider>();
-    final ok = await auth.autoLogin();
-    if (!mounted) return;
+    try {
+      await Future.delayed(const Duration(milliseconds: 1800));
+      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      final ok = await auth.autoLogin();
+      if (!mounted) return;
+      _navigate(ok ? const DashboardScreen() : const LoginScreen());
+    } catch (_) {
+      if (mounted) {
+        _navigate(const LoginScreen());
+      }
+    }
+  }
+
+  void _navigate(Widget page) {
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            ok ? const DashboardScreen() : const LoginScreen(),
+        pageBuilder: (context, animation, secondaryAnimation) => page,
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
         transitionDuration: const Duration(milliseconds: 500),
@@ -67,7 +76,7 @@ class _SplashScreenState extends State<SplashScreen>
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF1E1B4B), Color(0xFF3730A3), Color(0xFF4F46E5)],
+            colors: [Color(0xFF083344), Color(0xFF164E63), Color(0xFF134E4A)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),

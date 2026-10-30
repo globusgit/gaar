@@ -19,6 +19,7 @@ class ClientListScreen extends StatefulWidget {
 
 class _ClientListScreenState extends State<ClientListScreen> {
   final _searchCtrl = TextEditingController();
+  final _scrollController = ScrollController();
   String _search = '';
 
   Future<void> _createClient() async {
@@ -27,11 +28,11 @@ class _ClientListScreenState extends State<ClientListScreen> {
       title: 'New Client',
       endpoint: '/api/client',
       fields: const [
-        RecordField('client', 'Client name', required: true),
+        RecordField('client', 'Client Name', required: true),
         RecordField('website', 'Website'),
         RecordField('emailId', 'Email'),
         RecordField('phone', 'Phone'),
-        RecordField('gstNo', 'GST number'),
+        RecordField('gstNo', 'GST Number'),
         RecordField('state', 'State'),
         RecordField('address', 'Address', multiline: true),
       ],
@@ -61,11 +62,11 @@ class _ClientListScreenState extends State<ClientListScreen> {
           recordId: client.id,
           initialValues: values,
           fields: const [
-            RecordField('client', 'Client name', required: true),
+            RecordField('client', 'Client Name', required: true),
             RecordField('website', 'Website'),
             RecordField('emailId', 'Email'),
             RecordField('phone', 'Phone'),
-            RecordField('gstNo', 'GST number'),
+            RecordField('gstNo', 'GST Number'),
             RecordField('state', 'State'),
             RecordField('address', 'Address', multiline: true),
           ],
@@ -84,13 +85,25 @@ class _ClientListScreenState extends State<ClientListScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ClientProvider>().loadClients(refresh: true);
     });
   }
 
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final currentScroll = _scrollController.position.pixels;
+    if (currentScroll >= maxScroll - 200) {
+      context.read<ClientProvider>().loadMore();
+    }
+  }
+
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -187,9 +200,16 @@ class _ClientListScreenState extends State<ClientListScreen> {
                 return RefreshIndicator(
                   onRefresh: () => c.loadClients(refresh: true),
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    itemCount: filtered.length,
+                    itemCount: filtered.length + (c.loadingMore ? 1 : 0),
                     itemBuilder: (_, i) {
+                      if (i >= filtered.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                        );
+                      }
                       final cl = filtered[i];
                       final initials = cl.name.isNotEmpty
                           ? cl.name[0].toUpperCase()

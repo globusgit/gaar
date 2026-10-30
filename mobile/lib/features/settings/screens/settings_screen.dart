@@ -70,7 +70,7 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF3730A3), Color(0xFF4F46E5)],
+                colors: [Color(0xFF083344), Color(0xFF164E63)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

@@ -67,24 +67,30 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<bool> autoLogin() async {
-    final token = await _storage.getToken();
-    if (token == null || token.isEmpty) {
+    try {
+      final token = await _storage.getToken();
+      if (token == null || token.isEmpty) {
+        _isAuthenticated = false;
+        notifyListeners();
+        return false;
+      }
+      final user = await _storage.getUser();
+      final orgId = await _storage.getOrgId();
+      if (user == null) {
+        _isAuthenticated = false;
+        notifyListeners();
+        return false;
+      }
+      _user = AuthUser.fromJson(user);
+      _orgId = orgId;
+      _isAuthenticated = true;
+      notifyListeners();
+      return true;
+    } catch (_) {
       _isAuthenticated = false;
       notifyListeners();
       return false;
     }
-    final user = await _storage.getUser();
-    final orgId = await _storage.getOrgId();
-    if (user == null) {
-      _isAuthenticated = false;
-      notifyListeners();
-      return false;
-    }
-    _user = AuthUser.fromJson(user);
-    _orgId = orgId;
-    _isAuthenticated = true;
-    notifyListeners();
-    return true;
   }
 
   Future<void> logout() async {

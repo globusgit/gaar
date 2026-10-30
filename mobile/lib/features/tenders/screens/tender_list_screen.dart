@@ -20,6 +20,7 @@ class TenderListScreen extends StatefulWidget {
 
 class _TenderListScreenState extends State<TenderListScreen> {
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
   String _search = '';
 
   Future<void> _createTender() async {
@@ -28,30 +29,30 @@ class _TenderListScreenState extends State<TenderListScreen> {
       title: 'New Tender',
       endpoint: '/api/tender',
       fields: const [
-        RecordField('tenderNo', 'Tender number', required: true),
+        RecordField('tenderNo', 'Tender Number', required: true),
         RecordField(
           'description',
           'Description',
           required: true,
           multiline: true,
         ),
-        RecordField('tenderDate', 'Tender date (YYYY-MM-DD)'),
+        RecordField('tenderDate', 'Tender Date (YYYY-MM-DD)'),
         RecordField(
           'tenderSubmissionLastDate',
-          'Submission deadline (YYYY-MM-DD)',
+          'Submission Deadline (YYYY-MM-DD)',
         ),
         RecordField('client', 'Client'),
         RecordField('tenderingDepartment', 'Department'),
         RecordField('vertical', 'Vertical'),
-        RecordField('subVertical', 'Sub-vertical'),
+        RecordField('subVertical', 'Sub-Vertical'),
         RecordField('state', 'State'),
         RecordField('country', 'Country'),
-        RecordField('tenderValue', 'Tender value', numeric: true),
-        RecordField('emdAmount', 'EMD amount', numeric: true),
-        RecordField('bgAmount', 'BG amount', numeric: true),
-        RecordField('documentFee', 'Document fee', numeric: true),
-        RecordField('transactionFee', 'Transaction fee', numeric: true),
-        RecordField('corpusFund', 'Corpus fund', numeric: true),
+        RecordField('tenderValue', 'Tender Value', numeric: true),
+        RecordField('emdAmount', 'EMD Amount', numeric: true),
+        RecordField('bgAmount', 'BG Amount', numeric: true),
+        RecordField('documentFee', 'Document Fee', numeric: true),
+        RecordField('transactionFee', 'Transaction Fee', numeric: true),
+        RecordField('corpusFund', 'Corpus Fund', numeric: true),
       ],
     );
     if (saved && mounted)
@@ -81,20 +82,20 @@ class _TenderListScreenState extends State<TenderListScreen> {
             'transactionFee': tender.transactionFee,
           },
           fields: const [
-            RecordField('tenderNo', 'Tender number', required: true),
+            RecordField('tenderNo', 'Tender Number', required: true),
             RecordField(
               'description',
               'Description',
               required: true,
               multiline: true,
             ),
-            RecordField('tenderDate', 'Tender date'),
-            RecordField('tenderSubmissionLastDate', 'Submission deadline'),
+            RecordField('tenderDate', 'Tender Date'),
+            RecordField('tenderSubmissionLastDate', 'Submission Deadline'),
             RecordField('emdAmount', 'EMD', numeric: true),
             RecordField('bgAmount', 'BG', numeric: true),
-            RecordField('documentFee', 'Document fee', numeric: true),
-            RecordField('transactionFee', 'Transaction fee', numeric: true),
-            RecordField('corpusFund', 'Corpus fund', numeric: true),
+            RecordField('documentFee', 'Document Fee', numeric: true),
+            RecordField('transactionFee', 'Transaction Fee', numeric: true),
+            RecordField('corpusFund', 'Corpus Fund', numeric: true),
           ],
         );
         if (saved && mounted)
@@ -111,13 +112,25 @@ class _TenderListScreenState extends State<TenderListScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<TenderProvider>().loadTenders(refresh: true);
     });
   }
 
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final currentScroll = _scrollController.position.pixels;
+    if (currentScroll >= maxScroll - 200) {
+      context.read<TenderProvider>().loadMore();
+    }
+  }
+
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -205,12 +218,21 @@ class _TenderListScreenState extends State<TenderListScreen> {
                 return RefreshIndicator(
                   onRefresh: () => tender.loadTenders(refresh: true),
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    itemCount: filtered.length,
-                    itemBuilder: (_, i) => _TenderCard(
-                      tender: filtered[i],
-                      onTap: () => _openTender(filtered[i]),
-                    ),
+                    itemCount: filtered.length + (tender.loadingMore ? 1 : 0),
+                    itemBuilder: (_, i) {
+                      if (i >= filtered.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                        );
+                      }
+                      return _TenderCard(
+                        tender: filtered[i],
+                        onTap: () => _openTender(filtered[i]),
+                      );
+                    },
                   ),
                 );
               },

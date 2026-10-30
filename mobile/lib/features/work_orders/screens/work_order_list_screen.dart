@@ -19,6 +19,7 @@ class WorkOrderListScreen extends StatefulWidget {
 
 class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
   final _searchCtrl = TextEditingController();
+  final _scrollController = ScrollController();
   String _search = '';
 
   Future<void> _createWorkOrder() async {
@@ -27,17 +28,17 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
       title: 'New Work Order',
       endpoint: '/api/work-order',
       fields: const [
-        RecordField('woNo', 'Work order number', required: true),
+        RecordField('woNo', 'Work Order Number', required: true),
         RecordField('woTitle', 'Title', required: true),
-        RecordField('tenderNo', 'Tender number'),
-        RecordField('woDate', 'Work order date (YYYY-MM-DD)'),
-        RecordField('woType', 'Work order type'),
+        RecordField('tenderNo', 'Tender Number'),
+        RecordField('woDate', 'Work Order Date (YYYY-MM-DD)'),
+        RecordField('woType', 'Work Order Type'),
         RecordField('vertical', 'Vertical'),
-        RecordField('subVertical', 'Sub-vertical'),
+        RecordField('subVertical', 'Sub-Vertical'),
         RecordField('client', 'Client'),
         RecordField('woValue', 'Value', numeric: true),
-        RecordField('bgAmount', 'BG amount', numeric: true),
-        RecordField('projectCompletionDate', 'Completion date (YYYY-MM-DD)'),
+        RecordField('bgAmount', 'BG Amount', numeric: true),
+        RecordField('projectCompletionDate', 'Completion Date (YYYY-MM-DD)'),
         RecordField('state', 'State'),
         RecordField('country', 'Country'),
       ],
@@ -67,15 +68,15 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
             'status': order.status,
           },
           fields: const [
-            RecordField('woNo', 'Work order number', required: true),
+            RecordField('woNo', 'Work Order Number', required: true),
             RecordField('woTitle', 'Title', required: true),
-            RecordField('tenderNo', 'Tender number'),
+            RecordField('tenderNo', 'Tender Number'),
             RecordField('woValue', 'Value', numeric: true),
             RecordField('vertical', 'Vertical'),
-            RecordField('subVertical', 'Sub-vertical'),
+            RecordField('subVertical', 'Sub-Vertical'),
             RecordField('client', 'Client'),
-            RecordField('actualStartDate', 'Start date'),
-            RecordField('projectCompletionDate', 'Completion date'),
+            RecordField('actualStartDate', 'Start Date'),
+            RecordField('projectCompletionDate', 'Completion Date'),
             RecordField('status', 'Status'),
           ],
         );
@@ -98,13 +99,25 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<WorkOrderProvider>().loadWorkOrders(refresh: true);
     });
   }
 
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final currentScroll = _scrollController.position.pixels;
+    if (currentScroll >= maxScroll - 200) {
+      context.read<WorkOrderProvider>().loadMore();
+    }
+  }
+
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -200,9 +213,16 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                 return RefreshIndicator(
                   onRefresh: () => wo.loadWorkOrders(refresh: true),
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    itemCount: filtered.length,
+                    itemCount: filtered.length + (wo.loadingMore ? 1 : 0),
                     itemBuilder: (_, i) {
+                      if (i >= filtered.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                        );
+                      }
                       final w = filtered[i];
                       final statusColor = _statusColor(w.status);
                       return Container(

@@ -25,10 +25,12 @@ class PaymentListScreen extends StatefulWidget {
 
 class _PaymentListScreenState extends State<PaymentListScreen> {
   static const _statuses = [
+    'Pending Payment',
     'Pending',
     'Paid',
-    'Partial',
     'Partially Paid',
+    'Partial',
+    'Cheque Issued',
     'Cancelled',
   ];
   static const _sortFields = <String, String>{
@@ -49,16 +51,23 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
   int _limit = 10;
   String? _clearingChequeId;
 
-  Future<void> _load({bool refresh = false}) =>
-      context.read<PaymentProvider>().loadPayments(
-        refresh: refresh,
-        search: _search,
-        status: _status,
-        page: _page,
-        limit: _limit,
-        sortField: _sortField,
-        sortOrder: _sortOrder,
-      );
+  Future<void> _load({bool refresh = false}) {
+    if (refresh) {
+      _page = 1;
+    }
+    return context.read<PaymentProvider>().loadPayments(
+      refresh: refresh,
+      search: _search,
+      status: _status,
+      page: _page,
+      limit: _limit,
+      sortField: _sortField,
+      sortOrder: _sortOrder,
+    ).then((_) {
+      if (!mounted) return;
+      // sync page if provider advanced
+    });
+  }
 
   void _onSearchChanged(String value) {
     _search = value.trim();
@@ -303,7 +312,7 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
                             vertical: 8,
                           ),
                         ),
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
                         items: [
                           const DropdownMenuItem(
                             value: '',
@@ -344,7 +353,7 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
                             vertical: 8,
                           ),
                         ),
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
                         items: _sortFields.entries
                             .map(
                               (entry) => DropdownMenuItem(

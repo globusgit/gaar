@@ -181,26 +181,30 @@ Future<void> showRecordDetails(
             entry.key != 'orgId' &&
             entry.key != '__v' &&
             entry.key != 'createdById' &&
-            entry.key != 'updatedById',
+            entry.key != 'updatedById' &&
+            entry.key != 'requestedById' &&
+            entry.key != 'approvedById' &&
+            entry.key != 'authorizedById',
       )
       .toList();
+
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => SafeArea(
+    builder: (sheetContext) => SafeArea(
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .72,
+        height: MediaQuery.sizeOf(sheetContext).height * .78,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       title,
-                      style: Theme.of(context).textTheme.titleLarge
+                      style: Theme.of(sheetContext).textTheme.titleLarge
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -208,10 +212,19 @@ Future<void> showRecordDetails(
                     IconButton(
                       tooltip: 'Edit',
                       onPressed: () {
-                        Navigator.pop(context);
+                        Navigator.pop(sheetContext);
                         onEdit();
                       },
-                      icon: const Icon(Icons.edit_outlined),
+                      icon: const Icon(Icons.edit_outlined, color: AppTheme.primary),
+                    ),
+                  if (onDelete != null)
+                    IconButton(
+                      tooltip: 'Delete',
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        onDelete();
+                      },
+                      icon: const Icon(Icons.delete_outline, color: AppTheme.danger),
                     ),
                 ],
               ),
@@ -221,33 +234,34 @@ Future<void> showRecordDetails(
               child: visible.isEmpty
                   ? const Center(child: Text('No details available.'))
                   : ListView.separated(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                       itemCount: visible.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (_, index) {
                         final entry = visible[index];
-                        final label = entry.key
-                            .replaceAllMapped(
-                              RegExp(r'([A-Z])'),
-                              (match) => ' ${match[1]}',
-                            )
-                            .replaceAll('_', ' ');
-                        final value = _formatRecordValue(
-                          entry.key,
-                          entry.value,
-                        );
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
+                        final label = _formatRecordLabel(entry.key);
+                        final value = _formatRecordValue(entry.key, entry.value);
+
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceVariant,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               SizedBox(
-                                width: 112,
+                                width: 130,
                                 child: Text(
                                   label,
                                   style: const TextStyle(
                                     color: AppTheme.textSecondary,
-                                    fontWeight: FontWeight.w500,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -256,6 +270,8 @@ Future<void> showRecordDetails(
                                   value,
                                   style: const TextStyle(
                                     color: AppTheme.textPrimary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -275,6 +291,26 @@ Future<void> showRecordDetails(
 String _formatRecordValue(String key, dynamic value) {
   if (value == null || value.toString().trim().isEmpty) return '—';
   if (value is bool) return value ? 'Yes' : 'No';
+  final lowerKey = key.toLowerCase();
+
+  // Format currency amounts with rupees symbol and comma formatting
+  if (lowerKey.contains('amount') || lowerKey.contains('deduction')) {
+    final numVal = value is num ? value : double.tryParse(value.toString());
+    if (numVal != null) {
+      final formatted = numVal.toStringAsFixed(
+        numVal.truncateToDouble() == numVal ? 0 : 2,
+      );
+      return '₹$formatted';
+    }
+  }
+
+  // Format dates
+  if ((lowerKey.contains('date') || lowerKey.endsWith('at')) &&
+      value is String) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) return DateFormatUtils.formatDateTime(parsed);
+  }
+
   if (value is Map) {
     final fields = value.entries
         .where((entry) => !['_id', 'id', '__v'].contains(entry.key))
@@ -285,6 +321,7 @@ String _formatRecordValue(String key, dynamic value) {
         .toList();
     return fields.isEmpty ? '—' : fields.join('\n');
   }
+
   if (value is List) {
     if (value.isEmpty) return '—';
     return value
@@ -301,19 +338,69 @@ String _formatRecordValue(String key, dynamic value) {
         )
         .join('\n');
   }
-  if ((key.toLowerCase().contains('date') ||
-          key.toLowerCase().endsWith('at')) &&
-      value is String) {
-    final parsed = DateTime.tryParse(value);
-    if (parsed != null) return DateFormatUtils.formatDateTime(parsed);
-  }
+
   return value.toString();
 }
 
-String _formatRecordLabel(String key) => key
-    .replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match[1]}')
-    .replaceAll('_', ' ')
-    .replaceFirstMapped(RegExp(r'^.'), (match) => match[0]!.toUpperCase());
+String _formatRecordLabel(String key) {
+  switch (key) {
+    case 'frNo':
+      return 'FR Number';
+    case 'frType':
+      return 'FR Type';
+    case 'woNo':
+      return 'WO Number';
+    case 'woTitle':
+      return 'WO Title';
+    case 'woDepartment':
+      return 'WO Department';
+    case 'tenderNo':
+      return 'Tender Number';
+    case 'tenderDesc':
+      return 'Tender Description';
+    case 'requestAmount':
+      return 'Request Amount';
+    case 'paidAmount':
+      return 'Paid Amount';
+    case 'balanceAmount':
+      return 'Balance Amount';
+    case 'baseAmount':
+      return 'Base Amount';
+    case 'gstAmount':
+      return 'GST Amount';
+    case 'gstDeduction':
+      return 'GST Deduction';
+    case 'tdsDeduction':
+      return 'TDS Deduction';
+    case 'penaltyDeduction':
+      return 'Penalty Deduction';
+    case 'otherDeduction':
+      return 'Other Deduction';
+    case 'paymentTo':
+      return 'Payment To';
+    case 'paymentToType':
+      return 'Payee Type';
+    case 'paymentPriority':
+      return 'Priority';
+    case 'requestedBy':
+      return 'Requested By';
+    case 'approvedBy':
+      return 'Approved By';
+    case 'authorizedBy':
+      return 'Authorized By';
+    case 'isApproved':
+      return 'Approved';
+    case 'isAuthorized':
+      return 'Authorized';
+    case 'paymentType':
+      return 'Payment Type';
+    default:
+      return key
+          .replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match[1]}')
+          .replaceAll('_', ' ')
+          .replaceFirstMapped(RegExp(r'^.'), (match) => match[0]!.toUpperCase());
+  }
+}
 
 Future<bool> deleteRecord(
   BuildContext context,
