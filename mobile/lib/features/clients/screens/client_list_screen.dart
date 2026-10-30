@@ -35,32 +35,27 @@ class _ClientListScreenState extends State<ClientListScreen> {
         RecordField('gstNo', 'GST Number'),
         RecordField('state', 'State'),
         RecordField('address', 'Address', multiline: true),
+        RecordField('accountDetails', 'Account Details', multiline: true),
       ],
     );
-    if (saved && mounted)
+    if (saved && mounted) {
       await context.read<ClientProvider>().loadClients(refresh: true);
+    }
   }
 
   Future<void> _openClient(dynamic client) async {
-    final values = {
-      'client': client.name,
-      'website': client.website,
-      'emailId': client.email,
-      'phone': client.phone,
-      'gstNo': client.gst,
-      'state': client.state,
-    };
+    final details = client.toJson();
     await showRecordDetails(
       context,
       client.name,
-      client.toJson(),
+      details,
       onEdit: () async {
         final saved = await showRecordForm(
           context,
           title: 'Edit Client',
           endpoint: '/api/client',
           recordId: client.id,
-          initialValues: values,
+          initialValues: details,
           fields: const [
             RecordField('client', 'Client Name', required: true),
             RecordField('website', 'Website'),
@@ -69,6 +64,7 @@ class _ClientListScreenState extends State<ClientListScreen> {
             RecordField('gstNo', 'GST Number'),
             RecordField('state', 'State'),
             RecordField('address', 'Address', multiline: true),
+            RecordField('accountDetails', 'Account Details', multiline: true),
           ],
         );
         if (saved && mounted)

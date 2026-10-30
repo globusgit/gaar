@@ -60,27 +60,18 @@ class _TenderListScreenState extends State<TenderListScreen> {
   }
 
   Future<void> _openTender(dynamic tender) async {
+    final details = tender.toJson();
     await showRecordDetails(
       context,
       tender.tenderNo,
-      tender.toJson(),
+      details,
       onEdit: () async {
         final saved = await showRecordForm(
           context,
           title: 'Edit Tender',
           endpoint: '/api/tender',
           recordId: tender.id,
-          initialValues: {
-            'tenderNo': tender.tenderNo,
-            'description': tender.description,
-            'tenderDate': tender.tenderDate,
-            'tenderSubmissionLastDate': tender.closingDate,
-            'emdAmount': tender.emd,
-            'bgAmount': tender.bg,
-            'documentFee': tender.documentFee,
-            'corpusFund': tender.corpusFund,
-            'transactionFee': tender.transactionFee,
-          },
+          initialValues: details,
           fields: const [
             RecordField('tenderNo', 'Tender Number', required: true),
             RecordField(
@@ -89,17 +80,33 @@ class _TenderListScreenState extends State<TenderListScreen> {
               required: true,
               multiline: true,
             ),
+            RecordField('status', 'Status'),
+            RecordField('position', 'Position (L1, L2, L3)'),
+            RecordField('tenderType', 'Tender Type'),
+            RecordField('preBidMeetingDate', 'Pre-Bid Date'),
             RecordField('tenderDate', 'Tender Date'),
             RecordField('tenderSubmissionLastDate', 'Submission Deadline'),
-            RecordField('emdAmount', 'EMD', numeric: true),
-            RecordField('bgAmount', 'BG', numeric: true),
+            RecordField('tenderOpeningDate', 'Opening Date'),
+            RecordField('client', 'Client'),
+            RecordField('tenderingDepartment', 'Department'),
+            RecordField('vertical', 'Vertical'),
+            RecordField('subVertical', 'Sub-Vertical'),
+            RecordField('state', 'State'),
+            RecordField('country', 'Country'),
+            RecordField('tenderValue', 'Tender Value', numeric: true),
+            RecordField('emdAmount', 'EMD Amount', numeric: true),
+            RecordField('bgAmount', 'BG Amount', numeric: true),
             RecordField('documentFee', 'Document Fee', numeric: true),
             RecordField('transactionFee', 'Transaction Fee', numeric: true),
             RecordField('corpusFund', 'Corpus Fund', numeric: true),
+            RecordField('owner', 'Owner'),
+            RecordField('tenderManager', 'Tender Manager'),
+            RecordField('remarks', 'Remarks', multiline: true),
           ],
         );
-        if (saved && mounted)
+        if (saved && mounted) {
           await context.read<TenderProvider>().loadTenders(refresh: true);
+        }
       },
       onDelete: () async {
         if (await deleteRecord(context, 'tender', '/api/tender', tender.id) &&

@@ -51,43 +51,52 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
   }
 
   Future<void> _openReceivable(dynamic receivable) async {
+    final details = receivable.toJson();
     await showRecordDetails(
       context,
       receivable.paymentFrom,
-      receivable.toJson(),
+      details,
       onEdit: () async {
         final saved = await showRecordForm(
           context,
           title: 'Edit Receivable',
           endpoint: '/api/receivable',
           recordId: receivable.id,
-          initialValues: {
-            'paymentFrom': receivable.paymentFrom,
-            'receivableAmount': receivable.amount,
-            'description': receivable.description,
-            'dueDate': receivable.dueDate,
-            'status': receivable.status,
-          },
+          initialValues: details,
           fields: const [
             RecordField('paymentFrom', 'Payment From', required: true),
             RecordField(
               'receivableAmount',
-              'Amount',
+              'Receivable Amount',
               required: true,
               numeric: true,
             ),
+            RecordField('baseAmount', 'Base Amount', numeric: true),
+            RecordField('gstAmount', 'GST Amount', numeric: true),
+            RecordField('gstDeduction', 'GST Deduction', numeric: true),
+            RecordField('tdsDeduction', 'TDS Deduction', numeric: true),
+            RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
+            RecordField('otherDeduction', 'Other Deduction', numeric: true),
+            RecordField('receivedAmount', 'Received Amount', numeric: true),
+            RecordField('balanceReceivableAmount', 'Balance Amount', numeric: true),
             RecordField('description', 'Description', multiline: true),
             RecordField('woNo', 'Work Order Number'),
+            RecordField('woTitle', 'Work Order Title'),
             RecordField('tenderNo', 'Tender Number'),
             RecordField('invoiceNo', 'Invoice Number'),
+            RecordField('invoiceDate', 'Invoice Date'),
             RecordField('dueDate', 'Due Date'),
+            RecordField('vertical', 'Vertical'),
+            RecordField('subVertical', 'Sub-Vertical'),
+            RecordField('state', 'State'),
             RecordField('status', 'Status'),
           ],
         );
-        if (saved && mounted)
+        if (saved && mounted) {
           await context.read<ReceivableProvider>().loadReceivables(
             refresh: true,
           );
+        }
       },
       onDelete: () async {
         if (await deleteRecord(

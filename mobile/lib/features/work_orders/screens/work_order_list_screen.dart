@@ -48,40 +48,44 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
   }
 
   Future<void> _openWorkOrder(dynamic order) async {
+    final details = order.toJson();
     await showRecordDetails(
       context,
       order.woNo,
-      order.toJson(),
+      details,
       onEdit: () async {
         final saved = await showRecordForm(
           context,
           title: 'Edit Work Order',
           endpoint: '/api/work-order',
           recordId: order.id,
-          initialValues: {
-            'woNo': order.woNo,
-            'woTitle': order.title,
-            'tenderNo': order.tenderNo,
-            'woValue': order.value,
-            'actualStartDate': order.startDate,
-            'projectCompletionDate': order.endDate,
-            'status': order.status,
-          },
+          initialValues: details,
           fields: const [
             RecordField('woNo', 'Work Order Number', required: true),
             RecordField('woTitle', 'Title', required: true),
             RecordField('tenderNo', 'Tender Number'),
-            RecordField('woValue', 'Value', numeric: true),
+            RecordField('tenderDesc', 'Tender Description'),
+            RecordField('woDate', 'Work Order Date'),
+            RecordField('woType', 'Work Order Type'),
             RecordField('vertical', 'Vertical'),
             RecordField('subVertical', 'Sub-Vertical'),
             RecordField('client', 'Client'),
+            RecordField('woValue', 'Value', numeric: true),
+            RecordField('bgAmount', 'BG Amount', numeric: true),
+            RecordField('bgMaturityDate', 'BG Maturity Date'),
+            RecordField('bgReceivedStatus', 'BG Status'),
             RecordField('actualStartDate', 'Start Date'),
             RecordField('projectCompletionDate', 'Completion Date'),
+            RecordField('state', 'State'),
+            RecordField('country', 'Country'),
+            RecordField('projectManager', 'Project Manager'),
+            RecordField('scm', 'SCM'),
             RecordField('status', 'Status'),
           ],
         );
-        if (saved && mounted)
+        if (saved && mounted) {
           await context.read<WorkOrderProvider>().loadWorkOrders(refresh: true);
+        }
       },
       onDelete: () async {
         if (await deleteRecord(
