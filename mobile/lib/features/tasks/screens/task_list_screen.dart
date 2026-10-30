@@ -656,10 +656,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
           const SnackBar(content: Text('Note added successfully')),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to add note: $e')),
+          const SnackBar(
+            content: Text('Task notes are managed via the web portal'),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
     }
