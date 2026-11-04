@@ -107,6 +107,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           ? (user.modules as unknown as string[]).map((m: string) => String(m))
           : [];
         token.isFirstLogin = user.isFirstLogin;
+        token.modulesCheckedAt = Date.now();
+      } else if (trigger !== "update" && token.id) {
+        // Pick up module changes made by an admin (Edit Employee / Edit User)
+        // without forcing the person to sign out and in again. Throttled so
+        // the database is hit at most once every 15 seconds per session.
+        const lastChecked = Number(token.modulesCheckedAt || 0);
+        if (Date.now() - lastChecked > 15_000) {
+          try {
+            await connectDB();
+            const currentUser = await User.findById(token.id)
+              .select("role modules status")
+              .lean();
+            if (currentUser && currentUser.status === "Active") {
+              token.modules = getEffectiveUserModules(currentUser.role, currentUser.modules);
+            }
+            token.modulesCheckedAt = Date.now();
+          } catch (error) {
+            console.error("[AUTH] Module refresh failed:", error);
+          }
+        }
       } else if (trigger === "update" && token.id) {
         await connectDB();
         const currentUser = await User.findById(token.id)

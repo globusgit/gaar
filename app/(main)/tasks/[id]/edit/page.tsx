@@ -421,8 +421,15 @@ export default function EditTaskPage() {
     setAddingNote(true);
     try {
       const result = await postJson(`/api/tasks/${id}/notes`, { text });
-      setNotes((prev) => [...prev, result.note]);
+      if (result?.note) {
+        setNotes((prev) => [...prev, result.note]);
+      } else {
+        // Note was saved but not echoed back - reload the notes list.
+        const refreshed = await fetch(`/api/tasks/${id}`, { cache: "no-store" });
+        if (refreshed.ok) setNotes((await refreshed.json()).notes || []);
+      }
       setNoteText("");
+      toast.success("Note added.");
     } catch (error) {
       setNotesError(error instanceof Error ? error.message : "Unable to add note.");
     } finally {
@@ -829,6 +836,7 @@ export default function EditTaskPage() {
                 />
                 <div className="flex justify-end">
                   <Button
+                    type="button"
                     onClick={handleAddNote}
                     disabled={addingNote || !noteText.trim()}
                     className="bg-cyan-900 hover:bg-cyan-700"

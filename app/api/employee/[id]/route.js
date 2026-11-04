@@ -121,6 +121,16 @@ export async function PUT(req, { params }) {
       );
     }
 
+    // Make sure the module change always reaches the linked login account,
+    // even when its username is the old Employee ID or the phone number.
+    if (updated && modules.length > 0) {
+      const linkKeys = [...new Set([existing.empId, updated.empId, existing.phone, updated.phone].filter(Boolean))];
+      await User.updateMany(
+        { orgId: token.orgId, $or: [{ username: { $in: linkKeys } }, { empId: { $in: linkKeys } }] },
+        { $set: { modules } },
+      );
+    }
+
     if (updated) {
       await logActivity({
         activity: "Employee Updated",

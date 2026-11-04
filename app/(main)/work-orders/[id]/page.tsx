@@ -629,6 +629,8 @@ export default function EditWorkOrderPage() {
 
                 <CardContent className="grid md:grid-cols-2 gap-4">
                   <div>
+                    <label>Country *</label>
+
                     <select
                       className="border rounded-lg p-2 w-full"
                       value={workOrder.country}

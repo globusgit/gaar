@@ -311,6 +311,7 @@ export default function CreateTaskPage() {
                   selectedEmpIds={assignedToEmpIds}
                   onChange={setAssignedToEmpIds}
                   placeholder="Leave unassigned (status: New)"
+                  showSelectedPreview
                 />
                 <p className="text-xs text-muted-foreground">Select one employee, or several to assign the task to a team. Leave blank to assign later from the Tasks list.</p>
               </>

@@ -133,6 +133,15 @@ export async function PUT(req, { params }) {
       );
     }
 
+    // Keep the linked Employee record in sync, so the Edit Employee page shows
+    // the same modules and a later employee save does not undo this change.
+    if ("modules" in updateData) {
+      await Employee.updateOne(
+        { orgId: updated.orgId, empId: updated.username },
+        { $set: { modules: updateData.modules } },
+      );
+    }
+
     await logActivity({
       activity: "User Updated",
       description: `User ${updated.username} role/modules updated`,

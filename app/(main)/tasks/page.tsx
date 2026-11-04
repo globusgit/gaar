@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import PageHeader from "@/app/_components/PageHeader";
-import { PersonAvatar } from "@/app/_components/PersonAvatar";
+import { PersonAvatar, PersonName } from "@/app/_components/PersonAvatar";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import { Button } from "@/components/ui/button";
 import {
@@ -175,7 +175,15 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
 
 // Task ID cell: hovering it opens a card with every detail of the task.
 function TaskIdHover({ task, now }: { task: Task; now: number }) {
-  const assignedTo = (task.assignedToNames || []).map((employee) => employee.name).join(", ");
+  const assignedTo = (task.assignedToNames || []).length ? (
+    <div className="space-y-1">
+      {(task.assignedToNames || []).map((employee) => (
+        <PersonName key={employee.empId} name={employee.name} photo={employee.photo} size="xs" />
+      ))}
+    </div>
+  ) : (
+    ""
+  );
   const endDate = task.endDate
     ? `${formatDate(task.endDate)}${task.endTime ? `, ${task.endTime}` : ""}`
     : "";
@@ -218,9 +226,27 @@ function TaskIdHover({ task, now }: { task: Task; now: number }) {
             <DetailRow label="Task Type" value={task.taskType} />
             <DetailRow label="Vertical" value={task.taskVertical} />
             <DetailRow label="Sub-vertical" value={task.subTaskType} />
-            <DetailRow label="Created By" value={task.createdByName || task.createdByEmpId} />
+            <DetailRow
+              label="Created By"
+              value={
+                <PersonName
+                  name={task.createdByName || task.createdByEmpId}
+                  photo={task.createdByPhoto}
+                  size="xs"
+                />
+              }
+            />
             <DetailRow label="Created On" value={formatDateTime(task.createdAt)} />
-            <DetailRow label="Assigned By" value={task.assignedByName} />
+            <DetailRow
+              label="Assigned By"
+              value={
+                task.assignedByName ? (
+                  <PersonName name={task.assignedByName} photo={task.assignedByPhoto} size="xs" />
+                ) : (
+                  ""
+                )
+              }
+            />
             <DetailRow label="Assigned To" value={assignedTo} />
             <DetailRow label="Assigned On" value={formatDateTime(task.assignedAt)} />
             <DetailRow label="End Date" value={endDate} />
@@ -444,7 +470,13 @@ export default function TasksPage() {
     {
       key: "createdByName",
       label: "Created By",
-      render: (_value, row) => row.createdByName || row.createdByEmpId,
+      render: (_value, row) => (
+        <PersonName
+          name={row.createdByName || row.createdByEmpId}
+          photo={row.createdByPhoto}
+          size="sm"
+        />
+      ),
     },
     {
       key: "age",

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
+import AmountSummaryDialog, { AmountRef, AmountRefType } from "./_components/AmountSummaryDialog";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -127,6 +128,27 @@ function fmtDate(d?: string | null) {
   return new Date(d).toLocaleDateString("en-IN");
 }
 
+// Clickable reference number (opens the amount summary popup)
+function refLink(
+  type: AmountRefType,
+  onOpen: (t: AmountRef) => void,
+  value?: string | null,
+  refOverride?: string,
+  fallback = "-",
+) {
+  if (!value) return fallback;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen({ type, ref: refOverride || String(value) })}
+      className="text-cyan-700 font-medium underline-offset-2 hover:underline hover:text-cyan-900 text-left"
+      title="View amount details"
+    >
+      {value}
+    </button>
+  );
+}
+
 function getSummaryCards(module: ModuleKey, summary: Record<string, number>): SummaryCard[] {
   switch (module) {
     case "tenders":
@@ -202,11 +224,11 @@ function getSummaryCards(module: ModuleKey, summary: Record<string, number>): Su
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function getColumns(module: ModuleKey): ColumnDef<any>[] {
+function getColumns(module: ModuleKey, onOpen: (t: AmountRef) => void = () => {}): ColumnDef<any>[] {
   switch (module) {
     case "tenders":
       return [
-        { key: "tenderNo", label: "Tender No" },
+        { key: "tenderNo", label: "Tender No", render: (v) => refLink("tender", onOpen, v) },
         { key: "description", label: "Description", render: (v) => <span className="truncate block max-w-[200px]">{v || "-"}</span> },
         { key: "vertical", label: "Vertical", render: (v) => v || "-" },
         { key: "subVertical", label: "Sub-Vertical", render: (v) => v || "-" },
@@ -221,7 +243,7 @@ function getColumns(module: ModuleKey): ColumnDef<any>[] {
       ];
     case "work-orders":
       return [
-        { key: "woNo", label: "WO No" },
+        { key: "woNo", label: "WO No", render: (v) => refLink("work-order", onOpen, v) },
         { key: "woTitle", label: "Title", render: (v) => <span className="truncate block max-w-[200px]">{v || "-"}</span> },
         { key: "vertical", label: "Vertical", render: (v) => v || "-" },
         { key: "subVertical", label: "Sub-Vertical", render: (v) => v || "-" },
@@ -231,11 +253,11 @@ function getColumns(module: ModuleKey): ColumnDef<any>[] {
         { key: "bgAmount", label: "BG Amount", render: (v) => fmt(v) },
         { key: "woDate", label: "WO Date", render: (v) => fmtDate(v) },
         { key: "projectCompletionDate", label: "Completion Date", render: (v) => fmtDate(v) },
-        { key: "tenderNo", label: "Tender No", render: (v) => v || "-" },
+        { key: "tenderNo", label: "Tender No", render: (v) => refLink("tender", onOpen, v) },
       ];
     case "payments":
       return [
-        { key: "requestNo", label: "Request No", render: (v) => v || "-" },
+        { key: "requestNo", label: "Request No", render: (v) => refLink("payment", onOpen, v) },
         { key: "description", label: "Description", render: (v) => <span className="truncate block max-w-[180px]">{v || "-"}</span> },
         { key: "vertical", label: "Vertical", render: (v) => v || "-" },
         { key: "subVertical", label: "Sub-Vertical", render: (v) => v || "-" },
@@ -245,12 +267,21 @@ function getColumns(module: ModuleKey): ColumnDef<any>[] {
         { key: "balanceAmount", label: "Balance", render: (v) => fmt(v) },
         { key: "status", label: "Status", render: (v) => v || "-" },
         { key: "dueDate", label: "Due Date", render: (v) => fmtDate(v) },
-        { key: "woNo", label: "WO No", render: (v) => v || "-" },
-        { key: "tenderNo", label: "Tender No", render: (v) => v || "-" },
+        { key: "woNo", label: "WO No", render: (v) => refLink("work-order", onOpen, v) },
+        { key: "tenderNo", label: "Tender No", render: (v) => refLink("tender", onOpen, v) },
       ];
     case "receivables":
       return [
-        { key: "description", label: "Description", render: (v) => <span className="truncate block max-w-[180px]">{v || "-"}</span> },
+        { key: "description", label: "Description", render: (v, row) => (
+          <button
+            type="button"
+            onClick={() => onOpen({ type: "receivable", ref: String(row?._id) })}
+            className="truncate block max-w-[180px] text-left text-cyan-700 font-medium hover:underline hover:text-cyan-900"
+            title="View amount details"
+          >
+            {v || "-"}
+          </button>
+        ) },
         { key: "vertical", label: "Vertical", render: (v) => v || "-" },
         { key: "subVertical", label: "Sub-Vertical", render: (v) => v || "-" },
         { key: "paymentFrom", label: "Payment From", render: (v) => v || "-" },
@@ -259,12 +290,12 @@ function getColumns(module: ModuleKey): ColumnDef<any>[] {
         { key: "balanceReceivableAmount", label: "Balance", render: (v) => fmt(v) },
         { key: "status", label: "Status", render: (v) => v || "-" },
         { key: "dueDate", label: "Due Date", render: (v) => fmtDate(v) },
-        { key: "woNo", label: "WO No", render: (v) => v || "-" },
-        { key: "tenderNo", label: "Tender No", render: (v) => v || "-" },
+        { key: "woNo", label: "WO No", render: (v) => refLink("work-order", onOpen, v) },
+        { key: "tenderNo", label: "Tender No", render: (v) => refLink("tender", onOpen, v) },
       ];
     case "fund-requests":
       return [
-        { key: "frNo", label: "FR No", render: (v) => v || "-" },
+        { key: "frNo", label: "FR No", render: (v) => refLink("fund-request", onOpen, v) },
         { key: "description", label: "Description", render: (v) => <span className="truncate block max-w-[180px]">{v || "-"}</span> },
         { key: "vertical", label: "Vertical", render: (v) => v || "-" },
         { key: "subVertical", label: "Sub-Vertical", render: (v) => v || "-" },
@@ -273,8 +304,8 @@ function getColumns(module: ModuleKey): ColumnDef<any>[] {
         { key: "status", label: "Status", render: (v) => v || "-" },
         { key: "requestedBy", label: "Requested By", render: (v) => v || "-" },
         { key: "dueDate", label: "Due Date", render: (v) => fmtDate(v) },
-        { key: "woNo", label: "WO No", render: (v) => v || "-" },
-        { key: "tenderNo", label: "Tender No", render: (v) => v || "-" },
+        { key: "woNo", label: "WO No", render: (v) => refLink("work-order", onOpen, v) },
+        { key: "tenderNo", label: "Tender No", render: (v) => refLink("tender", onOpen, v) },
       ];
     case "tasks":
       return [
@@ -342,7 +373,7 @@ export default function ReportsPage() {
 
   const [selectedModule, setSelectedModule] = useState<ModuleKey | "">("");
   const [activeModule, setActiveModule] = useState<ModuleKey | null>(null);
-  const [period, setPeriod] = useState<Period>("monthly");
+  const [period, setPeriod] = useState<Period>("weekly");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [vertical, setVertical] = useState("");
@@ -350,7 +381,7 @@ export default function ReportsPage() {
   const [verticalsList, setVerticalsList] = useState<string[]>([]);
   const [subVerticalsList, setSubVerticalsList] = useState<string[]>([]);
 
-  const [appliedPeriod, setAppliedPeriod] = useState<Period>("monthly");
+  const [appliedPeriod, setAppliedPeriod] = useState<Period>("weekly");
   const [appliedStartDate, setAppliedStartDate] = useState("");
   const [appliedEndDate, setAppliedEndDate] = useState("");
   const [appliedVertical, setAppliedVertical] = useState("");
@@ -362,7 +393,7 @@ export default function ReportsPage() {
   const [woNoFilter, setWoNoFilter] = useState("");
   const [tenderNoFilter, setTenderNoFilter] = useState("");
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(50);
+  const [limit, setLimit] = useState(25);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -372,6 +403,7 @@ export default function ReportsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState<Record<string, number>>({});
 
+  const [amountTarget, setAmountTarget] = useState<AmountRef | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const activeConfig = activeModule ? MODULES.find((m) => m.key === activeModule) : null;
 
@@ -485,12 +517,12 @@ export default function ReportsPage() {
   const handleModuleSelectChange = (newMod: ModuleKey | "") => {
     setSelectedModule(newMod);
     setActiveModule(null);
-    setPeriod("monthly");
+    setPeriod("weekly");
     setStartDate("");
     setEndDate("");
     setVertical("");
     setSubVertical("");
-    setAppliedPeriod("monthly");
+    setAppliedPeriod("weekly");
     setAppliedStartDate("");
     setAppliedEndDate("");
     setAppliedVertical("");
@@ -525,7 +557,7 @@ export default function ReportsPage() {
   };
 
   const summaryCards = activeModule ? getSummaryCards(activeModule, summary) : [];
-  const columns = activeModule ? getColumns(activeModule) : [];
+  const columns = activeModule ? getColumns(activeModule, setAmountTarget) : [];
 
   // ── filterSlot: status & extra filters rendered inside DataTable toolbar ──
   const filterSlot = (
@@ -765,7 +797,7 @@ export default function ReportsPage() {
               onPageChange={setPage}
               limit={limit}
               onLimitChange={setLimit}
-              limitOptions={[25, 50, 100]}
+              limitOptions={[10, 25, 50, 100]}
               searchValue={search}
               onSearchChange={(v) => {
                 setSearch(v);
@@ -778,6 +810,9 @@ export default function ReportsPage() {
           )}
         </>
       )}
+
+      {/* Amount summary popup (opened by clicking Tender/WO/Request/FR numbers) */}
+      <AmountSummaryDialog target={amountTarget} onClose={() => setAmountTarget(null)} />
     </section>
   );
 }
