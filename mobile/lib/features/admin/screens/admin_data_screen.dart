@@ -110,18 +110,6 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
               if (saved && mounted) await _load();
             }
           : null,
-      onDelete: editable
-          ? () async {
-              if (await deleteRecord(
-                    context,
-                    isUser ? 'user' : 'organization',
-                    widget.endpoint,
-                    id,
-                  ) &&
-                  mounted)
-                await _load();
-            }
-          : null,
     );
   }
 

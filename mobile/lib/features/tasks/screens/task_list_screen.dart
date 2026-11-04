@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
@@ -656,13 +657,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
           const SnackBar(content: Text('Note added successfully')),
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Task notes are managed via the web portal'),
-            behavior: SnackBarBehavior.floating,
-          ),
+          SnackBar(content: Text('Failed to add note: $e')),
         );
       }
     }
@@ -713,7 +711,34 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
-                    Chip(label: Text(task['status']?.toString() ?? 'New')),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _statusColor(
+                          task['status']?.toString() ?? 'New',
+                        ).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: _statusColor(
+                            task['status']?.toString() ?? 'New',
+                          ),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Text(
+                        task['status']?.toString() ?? 'New',
+                        style: TextStyle(
+                          color: _statusColor(
+                            task['status']?.toString() ?? 'New',
+                          ),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -747,7 +772,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
                             .join(', ')
                       : assignees,
                 ),
-                _detail('End date', task['endDate']?.toString()),
+                _detail(
+                  'End date',
+                  DateFormatUtils.formatDate(task['endDate']),
+                ),
                 _detail('End time', task['endTime']?.toString()),
                 if (task['status'] == 'Done')
                   _detail(
@@ -764,7 +792,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       'MANAGER',
                       'HR',
                       'SYS_ADMIN',
-                    ].contains(context.read<AuthProvider>().user!.role))
+                    ].contains(context.read<AuthProvider>().user!.role) &&
+                    task['status'] != 'Done' &&
+                    task['status'] != 'Closed')
                   Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
@@ -829,23 +859,36 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         color: AppTheme.surfaceVariant,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Column(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${note['authorName'] ?? note['authorEmpId'] ?? 'User'} · ${DateFormatUtils.formatDateTime(note['createdAt'])}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary,
-                            ),
+                          EmployeeAvatar(
+                            name: note['authorName']?.toString() ?? note['authorEmpId']?.toString() ?? 'User',
+                            photo: note['authorPhoto']?.toString(),
+                            radius: 14,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            note['text']?.toString() ?? '',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppTheme.textPrimary,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${note['authorName'] ?? note['authorEmpId'] ?? 'User'} · ${DateFormatUtils.formatDateTime(note['createdAt'])}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  note['text']?.toString() ?? '',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -955,18 +998,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.task_alt_rounded,
-                      color: AppTheme.primary,
-                      size: 20,
-                    ),
+                  EmployeeAvatar(
+                    name: task['createdByName']?.toString() ?? task['createdByEmpId']?.toString() ?? taskId,
+                    photo: task['createdByPhoto']?.toString(),
+                    radius: 20,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

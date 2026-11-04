@@ -38,8 +38,10 @@ class LoginResponse {
 class AuthUser {
   final String id;
   final String username;
+  final String? employeeName;
   final String role;
   final String? orgId;
+  final String? orgName;
   final String? email;
   final String? phone;
   final List<String> modules;
@@ -47,8 +49,10 @@ class AuthUser {
   AuthUser({
     required this.id,
     required this.username,
+    this.employeeName,
     required this.role,
     this.orgId,
+    this.orgName,
     this.email,
     this.phone,
     this.modules = const [],
@@ -58,8 +62,10 @@ class AuthUser {
     return AuthUser(
       id: json['_id'] ?? json['id'] ?? '',
       username: json['username'] ?? '',
+      employeeName: json['employeeName'] ?? json['name'] ?? json['displayName'],
       role: json['role'] ?? 'USER',
       orgId: json['orgId'],
+      orgName: json['orgName'] ?? json['companyName'] ?? json['organizationName'],
       email: json['email'],
       phone: json['phone'],
       modules: (json['modules'] as List?)?.whereType<String>().toList() ?? const [],
@@ -69,8 +75,10 @@ class AuthUser {
   Map<String, dynamic> toJson() => {
         'id': id,
         'username': username,
+        'employeeName': employeeName,
         'role': role,
         'orgId': orgId,
+        'orgName': orgName,
         'email': email,
         'phone': phone,
         'modules': modules,

@@ -10,6 +10,7 @@ import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/core/widgets/app_error.dart';
 import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
 import 'package:mobile/features/payments/models/payment_model.dart';
@@ -126,13 +127,13 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
           recordId: payment.id,
           initialValues: details,
           fields: const [
-            RecordField('paymentType', 'Payment type', required: true),
-            RecordField('frType', 'FR type'),
+            RecordField('paymentType', 'Payment type', required: true, systemListName: 'payment type'),
+            RecordField('frType', 'FR type', systemListName: 'fr type'),
             RecordField('requestNo', 'Request number'),
             RecordField('description', 'Description', multiline: true),
-            RecordField('paymentPriority', 'Priority'),
-            RecordField('paymentTo', 'Payee'),
-            RecordField('requestedBy', 'Requested by'),
+            RecordField('paymentPriority', 'Priority', staticOptions: ['Low', 'Medium', 'High']),
+            RecordField('paymentTo', 'Payee', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+            RecordField('requestedBy', 'Requested by', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
             RecordField('requestAmount', 'Requested amount', numeric: true),
             RecordField('paidAmount', 'Paid amount', numeric: true),
             RecordField('balanceAmount', 'Balance amount', numeric: true),
@@ -146,13 +147,14 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
             RecordField('paidDate', 'Paid date'),
             RecordField('invoiceNo', 'Invoice number'),
             RecordField('invoiceDate', 'Invoice date'),
-            RecordField('vertical', 'Vertical'),
+            RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
             RecordField('subVertical', 'Sub-vertical'),
-            RecordField('state', 'State'),
-            RecordField('woNo', 'Work order number'),
+            RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
+            RecordField('woNo', 'Work order number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
             RecordField('woTitle', 'Work order title'),
-            RecordField('tenderNo', 'Tender number'),
+            RecordField('tenderNo', 'Tender number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
             RecordField('tenderDesc', 'Tender description'),
+            RecordField('status', 'Status', staticOptions: ['Pending Payment', 'Pending', 'Paid', 'Partially Paid', 'Partial', 'Cheque Issued', 'Cancelled']),
           ],
         );
         if (saved && mounted) await _load(refresh: true);
@@ -660,6 +662,16 @@ class _PaymentCard extends StatelessWidget {
                   const SizedBox(height: 5),
                   Row(
                     children: [
+                      if (payment.raw['requestedBy'] != null &&
+                          payment.raw['requestedBy'].toString().isNotEmpty &&
+                          payment.raw['requestedBy'].toString() != '—') ...[
+                        EmployeeAvatar(
+                          name: payment.raw['requestedBy'].toString(),
+                          photo: payment.raw['requestedByPhoto']?.toString(),
+                          radius: 10,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       Expanded(
                         child: Text(
                           'Requested by: ${_text('requestedBy')}',

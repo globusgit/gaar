@@ -70,11 +70,6 @@ class _ClientListScreenState extends State<ClientListScreen> {
         if (saved && mounted)
           await context.read<ClientProvider>().loadClients(refresh: true);
       },
-      onDelete: () async {
-        if (await deleteRecord(context, 'client', '/api/client', client.id) &&
-            mounted)
-          await context.read<ClientProvider>().loadClients(refresh: true);
-      },
     );
   }
 
@@ -83,7 +78,7 @@ class _ClientListScreenState extends State<ClientListScreen> {
     super.initState();
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ClientProvider>().loadClients(refresh: true);
+      context.read<ClientProvider>().loadClients(refresh: true, search: _search);
     });
   }
 
@@ -94,6 +89,11 @@ class _ClientListScreenState extends State<ClientListScreen> {
     if (currentScroll >= maxScroll - 200) {
       context.read<ClientProvider>().loadMore();
     }
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _search = value);
+    context.read<ClientProvider>().loadClients(refresh: true, search: value);
   }
 
   @override
@@ -116,7 +116,7 @@ class _ClientListScreenState extends State<ClientListScreen> {
         actions: [
           IconButton(
             onPressed: () =>
-                context.read<ClientProvider>().loadClients(refresh: true),
+                context.read<ClientProvider>().loadClients(refresh: true, search: _search),
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -156,12 +156,12 @@ class _ClientListScreenState extends State<ClientListScreen> {
                         ),
                         onPressed: () {
                           _searchCtrl.clear();
-                          setState(() => _search = '');
+                          _onSearchChanged('');
                         },
                       )
                     : null,
               ),
-              onChanged: (v) => setState(() => _search = v),
+              onChanged: _onSearchChanged,
             ),
           ),
           Expanded(
@@ -171,22 +171,11 @@ class _ClientListScreenState extends State<ClientListScreen> {
                 if (c.error != null && c.clients.isEmpty) {
                   return AppError(
                     message: c.error!,
-                    onRetry: () => c.loadClients(refresh: true),
+                    onRetry: () => c.loadClients(refresh: true, search: _search),
                   );
                 }
-                final filtered = c.clients
-                    .where(
-                      (cl) =>
-                          _search.isEmpty ||
-                          cl.name.toLowerCase().contains(
-                            _search.toLowerCase(),
-                          ) ||
-                          cl.clientId.toLowerCase().contains(
-                            _search.toLowerCase(),
-                          ),
-                    )
-                    .toList();
-                if (filtered.isEmpty) {
+                final list = c.clients;
+                if (list.isEmpty) {
                   return const EmptyState(
                     icon: Icons.business_center_outlined,
                     title: 'No clients',
@@ -194,19 +183,19 @@ class _ClientListScreenState extends State<ClientListScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () => c.loadClients(refresh: true),
+                  onRefresh: () => c.loadClients(refresh: true, search: _search),
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    itemCount: filtered.length + (c.loadingMore ? 1 : 0),
+                    itemCount: list.length + (c.loadingMore ? 1 : 0),
                     itemBuilder: (_, i) {
-                      if (i >= filtered.length) {
+                      if (i >= list.length) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                         );
                       }
-                      final cl = filtered[i];
+                      final cl = list[i];
                       final initials = cl.name.isNotEmpty
                           ? cl.name[0].toUpperCase()
                           : '?';

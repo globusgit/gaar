@@ -209,16 +209,6 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         if (saved && mounted)
           await context.read<EmployeeProvider>().loadEmployees(refresh: true);
       },
-      onDelete: () async {
-        if (await deleteRecord(
-              context,
-              'employee',
-              '/api/employee',
-              employee.id,
-            ) &&
-            mounted)
-          await context.read<EmployeeProvider>().loadEmployees(refresh: true);
-      },
     );
   }
 
@@ -229,7 +219,7 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
     super.initState();
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<EmployeeProvider>().loadEmployees(refresh: true);
+      context.read<EmployeeProvider>().loadEmployees(refresh: true, search: _search);
     });
   }
 
@@ -240,6 +230,11 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
     if (currentScroll >= maxScroll - 200) {
       context.read<EmployeeProvider>().loadMore();
     }
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _search = value);
+    context.read<EmployeeProvider>().loadEmployees(refresh: true, search: value);
   }
 
   @override
@@ -262,7 +257,7 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         actions: [
           IconButton(
             onPressed: () =>
-                context.read<EmployeeProvider>().loadEmployees(refresh: true),
+                context.read<EmployeeProvider>().loadEmployees(refresh: true, search: _search),
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -301,12 +296,12 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                         ),
                         onPressed: () {
                           _searchCtrl.clear();
-                          setState(() => _search = '');
+                          _onSearchChanged('');
                         },
                       )
                     : null,
               ),
-              onChanged: (v) => setState(() => _search = v),
+              onChanged: _onSearchChanged,
             ),
           ),
           Expanded(
@@ -317,25 +312,11 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                 if (e.error != null && e.employees.isEmpty) {
                   return AppError(
                     message: e.error!,
-                    onRetry: () => e.loadEmployees(refresh: true),
+                    onRetry: () => e.loadEmployees(refresh: true, search: _search),
                   );
                 }
-                final filtered = e.employees
-                    .where(
-                      (emp) =>
-                          _search.isEmpty ||
-                          emp.name.toLowerCase().contains(
-                            _search.toLowerCase(),
-                          ) ||
-                          emp.empId.toLowerCase().contains(
-                            _search.toLowerCase(),
-                          ) ||
-                          emp.designation.toLowerCase().contains(
-                            _search.toLowerCase(),
-                          ),
-                    )
-                    .toList();
-                if (filtered.isEmpty) {
+                final list = e.employees;
+                if (list.isEmpty) {
                   return const EmptyState(
                     icon: Icons.people_outline_rounded,
                     title: 'No employees',
@@ -343,12 +324,12 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () => e.loadEmployees(refresh: true),
+                  onRefresh: () => e.loadEmployees(refresh: true, search: _search),
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    itemCount: filtered.length,
+                    itemCount: list.length,
                     itemBuilder: (_, i) {
-                      final emp = filtered[i];
+                      final emp = list[i];
                       final statusColor = _statusColor(emp.status);
                       return Container(
                         margin: const EdgeInsets.only(bottom: 10),

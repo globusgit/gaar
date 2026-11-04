@@ -3,7 +3,11 @@ library mobile.features.fund_requests.screens.fund_request_list_screen;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
+import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -27,13 +31,17 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
   String _status = '';
 
   Future<void> _createFundRequest() async {
+    final user = context.read<AuthProvider>().user;
+    final defaultRequester = user?.employeeName ?? user?.username ?? '';
     final saved = await showRecordForm(
       context,
       title: 'New Fund Request',
       endpoint: '/api/fund-request',
+      initialValues: {'requestedBy': defaultRequester},
       fields: const [
-        RecordField('frType', 'Request type', required: true),
-        RecordField('paymentType', 'Payment type', required: true),
+        RecordField('frType', 'Request type', required: true, systemListName: 'fr type'),
+        RecordField('paymentType', 'Payment type', required: true, systemListName: 'payment type'),
+        RecordField('requestedBy', 'Requested By', required: true, entityEndpoint: '/api/employee', optionLabelKey: 'name'),
         RecordField('amount', 'Gross Amount', required: true, numeric: true),
         RecordField('baseAmount', 'Base Amount', numeric: true),
         RecordField('gstAmount', 'GST Amount', numeric: true),
@@ -41,24 +49,26 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
         RecordField('tdsDeduction', 'TDS Deduction', numeric: true),
         RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
         RecordField('otherDeduction', 'Other Deduction', numeric: true),
-        RecordField('paymentTo', 'Pay to', required: true),
-        RecordField('paymentToType', 'Payee type (Employee / Client)'),
-        RecordField('paymentPriority', 'Priority (Low / Medium / High)'),
+        RecordField('paymentTo', 'Pay to', required: true, entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+        RecordField('paymentToType', 'Payee type', staticOptions: ['Employee', 'Client', 'Vendor']),
+        RecordField('paymentPriority', 'Priority', staticOptions: ['Low', 'Medium', 'High']),
         RecordField(
           'description',
           'Description',
           required: true,
           multiline: true,
         ),
-        RecordField('woNo', 'Work order number'),
+        RecordField('woNo', 'Work order number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
         RecordField('woTitle', 'Work order title'),
-        RecordField('tenderNo', 'Tender number'),
-        RecordField('vertical', 'Vertical'),
+        RecordField('woDepartment', 'Department'),
+        RecordField('tenderNo', 'Tender number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+        RecordField('tenderDesc', 'Tender description'),
+        RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
         RecordField('subVertical', 'Sub-vertical'),
         RecordField('dueDate', 'Due date (YYYY-MM-DD)'),
         RecordField('invoiceNo', 'Invoice number'),
         RecordField('invoiceDate', 'Invoice date (YYYY-MM-DD)'),
-        RecordField('state', 'State'),
+        RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
         RecordField('bgMaturityDate', 'BG Maturity Date (YYYY-MM-DD)'),
       ],
     );
@@ -67,59 +77,251 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
     }
   }
 
+  Future<void> _handleDirectorAction(
+    String action,
+    dynamic request,
+    String userEmployeeName,
+  ) async {
+    final client = context.read<ApiClient>();
+    final body = <String, dynamic>{};
+    String successMsg = '';
+
+    if (action == 'approve') {
+      body['isApproved'] = true;
+      body['approvedBy'] = userEmployeeName;
+      body['approvalDate'] = DateTime.now().toIso8601String();
+      body['status'] = 'Pending Authorization';
+      successMsg = 'Fund request approved successfully';
+    } else if (action == 'unapprove') {
+      body['isApproved'] = false;
+      body['approvedBy'] = '';
+      body['approvalDate'] = '';
+      body['status'] = 'Pending Approval';
+      successMsg = 'Fund request unapproved successfully';
+    } else if (action == 'authorize') {
+      body['isAuthorized'] = true;
+      body['authorizedBy'] = userEmployeeName;
+      body['authorizationDate'] = DateTime.now().toIso8601String();
+      body['status'] = 'Pending Payment';
+      successMsg = 'Fund request authorized successfully';
+    } else if (action == 'reject') {
+      body['status'] = 'Rejected';
+      body['rejectedBy'] = userEmployeeName;
+      successMsg = 'Fund request rejected';
+    }
+
+    try {
+      await client.put(
+        '/api/fund-request/${request.id}',
+        body: body,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(successMsg)),
+      );
+      context.read<FundRequestProvider>().loadFundRequests(refresh: true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed: $e')),
+      );
+    }
+  }
+
   Future<void> _openFundRequest(dynamic request) async {
     final details = request.toJson();
-    await showRecordDetails(
-      context,
-      request.frNo,
-      details,
-      onEdit: () async {
-        final saved = await showRecordForm(
-          context,
-          title: 'Edit Fund Request',
-          endpoint: '/api/fund-request',
-          recordId: request.id,
-          initialValues: details,
-          fields: const [
-            RecordField('frType', 'Request type'),
-            RecordField('paymentType', 'Payment type'),
-            RecordField('amount', 'Gross Amount', required: true, numeric: true),
-            RecordField('baseAmount', 'Base Amount', numeric: true),
-            RecordField('gstAmount', 'GST Amount', numeric: true),
-            RecordField('gstDeduction', 'GST Deduction', numeric: true),
-            RecordField('tdsDeduction', 'TDS Deduction', numeric: true),
-            RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
-            RecordField('otherDeduction', 'Other Deduction', numeric: true),
-            RecordField('paymentTo', 'Pay to'),
-            RecordField('paymentToType', 'Payee type'),
-            RecordField('paymentPriority', 'Priority'),
-            RecordField('description', 'Description', multiline: true),
-            RecordField('woNo', 'Work order number'),
-            RecordField('tenderNo', 'Tender number'),
-            RecordField('dueDate', 'Due date'),
-            RecordField('invoiceNo', 'Invoice number'),
-            RecordField('status', 'Status'),
-          ],
-        );
-        if (saved && mounted) {
-          await context.read<FundRequestProvider>().loadFundRequests(
-            refresh: true,
-          );
-        }
-      },
-      onDelete: () async {
-        if (await deleteRecord(
-              context,
-              'fund request',
-              '/api/fund-request',
-              request.id,
-            ) &&
-            mounted) {
-          await context.read<FundRequestProvider>().loadFundRequests(
-            refresh: true,
-          );
-        }
-      },
+    final user = context.read<AuthProvider>().user;
+    final isDirector = user?.role == 'ADMIN' || user?.role == 'SYS_ADMIN' || user?.role == 'MANAGER' || user?.role == 'DIRECTOR';
+    final isAuthorized = request.isAuthorized == true;
+    final isApproved = request.isApproved == true;
+    final isRejected = request.status == 'Rejected';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * .85,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            request.frNo,
+                            style: Theme.of(sheetContext).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            request.status,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: _statusColor(request.status),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!isAuthorized && !isRejected)
+                      IconButton(
+                        tooltip: 'Edit',
+                        onPressed: () async {
+                          Navigator.pop(sheetContext);
+                          final saved = await showRecordForm(
+                            context,
+                            title: 'Edit Fund Request',
+                            endpoint: '/api/fund-request',
+                            recordId: request.id,
+                            initialValues: details,
+                            fields: const [
+                              RecordField('frType', 'Request type', systemListName: 'fr type'),
+                              RecordField('paymentType', 'Payment type', systemListName: 'payment type'),
+                              RecordField('requestedBy', 'Requested By', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+                              RecordField('amount', 'Gross Amount', required: true, numeric: true),
+                              RecordField('baseAmount', 'Base Amount', numeric: true),
+                              RecordField('gstAmount', 'GST Amount', numeric: true),
+                              RecordField('gstDeduction', 'GST Deduction', numeric: true),
+                              RecordField('tdsDeduction', 'TDS Deduction', numeric: true),
+                              RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
+                              RecordField('otherDeduction', 'Other Deduction', numeric: true),
+                              RecordField('paymentTo', 'Pay to', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+                              RecordField('paymentToType', 'Payee type', staticOptions: ['Employee', 'Client', 'Vendor']),
+                              RecordField('paymentPriority', 'Priority', staticOptions: ['Low', 'Medium', 'High']),
+                              RecordField('description', 'Description', multiline: true),
+                              RecordField('woNo', 'Work order number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
+                              RecordField('woTitle', 'Work order title'),
+                              RecordField('woDepartment', 'Department'),
+                              RecordField('tenderNo', 'Tender number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+                              RecordField('tenderDesc', 'Tender description'),
+                              RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
+                              RecordField('subVertical', 'Sub-vertical'),
+                              RecordField('dueDate', 'Due date'),
+                              RecordField('invoiceNo', 'Invoice number'),
+                              RecordField('invoiceDate', 'Invoice date'),
+                              RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
+                              RecordField('bgMaturityDate', 'BG Maturity Date'),
+                              RecordField('status', 'Status', staticOptions: ['Pending Approval', 'Pending Authorization', 'Pending Payment', 'Authorized', 'Rejected']),
+                            ],
+                          );
+                          if (saved && mounted) {
+                            await context.read<FundRequestProvider>().loadFundRequests(refresh: true);
+                          }
+                        },
+                        icon: const Icon(Icons.edit_outlined, color: AppTheme.primary),
+                      ),
+                  ],
+                ),
+              ),
+              if (isDirector && !isAuthorized && !isRejected)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  color: AppTheme.surfaceVariant,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      if (!isApproved)
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            _handleDirectorAction('approve', request, user?.employeeName ?? user?.username ?? '');
+                          },
+                          style: FilledButton.styleFrom(backgroundColor: AppTheme.success),
+                          icon: const Icon(Icons.check_circle_outline, size: 16),
+                          label: const Text('Approve'),
+                        ),
+                      if (isApproved && !isAuthorized) ...[
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            _handleDirectorAction('authorize', request, user?.employeeName ?? user?.username ?? '');
+                          },
+                          style: FilledButton.styleFrom(backgroundColor: AppTheme.success),
+                          icon: const Icon(Icons.verified_outlined, size: 16),
+                          label: const Text('Authorize'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            _handleDirectorAction('unapprove', request, user?.employeeName ?? user?.username ?? '');
+                          },
+                          icon: const Icon(Icons.undo, size: 16),
+                          label: const Text('Unapprove'),
+                        ),
+                      ],
+                      if (!isAuthorized)
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            _handleDirectorAction('reject', request, user?.employeeName ?? user?.username ?? '');
+                          },
+                          style: OutlinedButton.styleFrom(foregroundColor: AppTheme.danger),
+                          icon: const Icon(Icons.cancel_outlined, size: 16),
+                          label: const Text('Reject'),
+                        ),
+                    ],
+                  ),
+                ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [
+                    for (final entry in details.entries.where(
+                      (e) => !['_id', 'id', 'orgId', '__v', 'requestedById', 'approvedById', 'authorizedById'].contains(e.key),
+                    ))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceVariant,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 130,
+                                child: Text(
+                                  entry.key,
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: SelectableText(
+                                  entry.value?.toString() ?? '—',
+                                  style: const TextStyle(
+                                    color: AppTheme.textPrimary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -163,6 +365,39 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
     });
   }
 
+  Future<void> _copyCsv(List<dynamic> fundRequests) async {
+    const keys = [
+      ('FR No', 'frNo'),
+      ('Type', 'frType'),
+      ('Payment Type', 'paymentType'),
+      ('Description', 'description'),
+      ('Amount', 'amount'),
+      ('Status', 'status'),
+      ('Payee', 'paymentTo'),
+      ('Requested By', 'requestedBy'),
+      ('Approved', 'isApproved'),
+      ('Authorized', 'isAuthorized'),
+      ('Due Date', 'dueDate'),
+    ];
+    String cell(dynamic value) =>
+        '"${(value?.toString() ?? '').replaceAll('"', '""')}"';
+    final lines = <String>[
+      keys.map((field) => cell(field.$1)).join(','),
+      ...fundRequests.map(
+        (fr) => keys.map((field) {
+          final raw = fr.toJson();
+          return cell(raw[field.$2]);
+        }).join(','),
+      ),
+    ];
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fund requests copied as CSV.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -182,6 +417,13 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
               provider.loadFundRequests(refresh: true);
             },
             icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            onPressed: () => _copyCsv(
+              context.read<FundRequestProvider>().fundRequests,
+            ),
+            tooltip: 'Copy page as CSV',
+            icon: const Icon(Icons.file_download_outlined),
           ),
         ],
       ),
@@ -247,7 +489,7 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                             vertical: 8,
                           ),
                         ),
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
                         items: const [
                           DropdownMenuItem(
                             value: 'all',
@@ -286,7 +528,7 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                             vertical: 8,
                           ),
                         ),
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
                         items: const [
                           DropdownMenuItem(
                             value: '',
@@ -386,18 +628,10 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.primary.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Icon(
-                                        Icons.request_quote_rounded,
-                                        color: AppTheme.primary,
-                                        size: 22,
-                                      ),
+                                    EmployeeAvatar(
+                                      name: (f.raw['paymentTo'] ?? f.raw['requestedBy'] ?? f.frNo).toString(),
+                                      photo: f.raw['paymentToPhoto']?.toString() ?? f.raw['requestedByPhoto']?.toString(),
+                                      radius: 22,
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(

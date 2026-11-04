@@ -36,27 +36,40 @@ class _TenderListScreenState extends State<TenderListScreen> {
           required: true,
           multiline: true,
         ),
+        RecordField('position', 'Position', systemListName: 'Position', staticOptions: ['Draft', 'L1', 'L2', 'L3']),
+        RecordField('tenderType', 'Tender Type', systemListName: 'tender type'),
         RecordField('tenderDate', 'Tender Date (YYYY-MM-DD)'),
+        RecordField('preBidMeetingDate', 'Pre-Bid Date (YYYY-MM-DD)'),
         RecordField(
           'tenderSubmissionLastDate',
           'Submission Deadline (YYYY-MM-DD)',
         ),
-        RecordField('client', 'Client'),
-        RecordField('tenderingDepartment', 'Department'),
-        RecordField('vertical', 'Vertical'),
+        RecordField('tenderOpeningDate', 'Opening Date (YYYY-MM-DD)'),
+        RecordField('client', 'Client Name', entityEndpoint: '/api/client', optionLabelKey: 'client'),
+        RecordField('tenderingDepartment', 'Tendering Department', entityEndpoint: '/api/client', optionLabelKey: 'client'),
+        RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
         RecordField('subVertical', 'Sub-Vertical'),
-        RecordField('state', 'State'),
-        RecordField('country', 'Country'),
+        RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
+        RecordField('country', 'Country', entityEndpoint: '/api/country-info', optionLabelKey: 'country'),
         RecordField('tenderValue', 'Tender Value', numeric: true),
         RecordField('emdAmount', 'EMD Amount', numeric: true),
         RecordField('bgAmount', 'BG Amount', numeric: true),
         RecordField('documentFee', 'Document Fee', numeric: true),
         RecordField('transactionFee', 'Transaction Fee', numeric: true),
         RecordField('corpusFund', 'Corpus Fund', numeric: true),
+        RecordField('owner', 'Owner', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+        RecordField('tenderManager', 'Tender Manager Name', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+        RecordField('tenderManagerEmail', 'Tender Manager Email'),
+        RecordField('tenderManagerPhone', 'Tender Manager Phone'),
+        RecordField('tenderOwner', 'Tender Owner', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+        RecordField('scm', 'SCM'),
+        RecordField('clientId', 'Client ID'),
+        RecordField('remarks', 'Remarks', multiline: true),
       ],
     );
-    if (saved && mounted)
-      await context.read<TenderProvider>().loadTenders(refresh: true);
+    if (saved && mounted) {
+      await context.read<TenderProvider>().loadTenders(refresh: true, search: _search);
+    }
   }
 
   Future<void> _openTender(dynamic tender) async {
@@ -80,38 +93,43 @@ class _TenderListScreenState extends State<TenderListScreen> {
               required: true,
               multiline: true,
             ),
-            RecordField('status', 'Status'),
-            RecordField('position', 'Position (L1, L2, L3)'),
-            RecordField('tenderType', 'Tender Type'),
-            RecordField('preBidMeetingDate', 'Pre-Bid Date'),
-            RecordField('tenderDate', 'Tender Date'),
-            RecordField('tenderSubmissionLastDate', 'Submission Deadline'),
-            RecordField('tenderOpeningDate', 'Opening Date'),
-            RecordField('client', 'Client'),
-            RecordField('tenderingDepartment', 'Department'),
-            RecordField('vertical', 'Vertical'),
+            RecordField('status', 'Status', staticOptions: ['Draft', 'Live', 'Won', 'Lost', 'Disqualified', 'Cancelled', 'Waiting for Bid to Open']),
+            RecordField('position', 'Position', systemListName: 'Position', staticOptions: ['Draft', 'L1', 'L2', 'L3']),
+            RecordField('tenderType', 'Tender Type', systemListName: 'tender type'),
+            RecordField('preBidMeetingDate', 'Pre-Bid Date (YYYY-MM-DD)'),
+            RecordField('tenderDate', 'Tender Date (YYYY-MM-DD)'),
+            RecordField(
+              'tenderSubmissionLastDate',
+              'Submission Deadline (YYYY-MM-DD)',
+            ),
+            RecordField('tenderOpeningDate', 'Opening Date (YYYY-MM-DD)'),
+            RecordField('client', 'Client Name', entityEndpoint: '/api/client', optionLabelKey: 'client'),
+            RecordField('tenderingDepartment', 'Tendering Department', entityEndpoint: '/api/client', optionLabelKey: 'client'),
+            RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
             RecordField('subVertical', 'Sub-Vertical'),
-            RecordField('state', 'State'),
-            RecordField('country', 'Country'),
+            RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
+            RecordField('country', 'Country', entityEndpoint: '/api/country-info', optionLabelKey: 'country'),
             RecordField('tenderValue', 'Tender Value', numeric: true),
             RecordField('emdAmount', 'EMD Amount', numeric: true),
             RecordField('bgAmount', 'BG Amount', numeric: true),
             RecordField('documentFee', 'Document Fee', numeric: true),
             RecordField('transactionFee', 'Transaction Fee', numeric: true),
             RecordField('corpusFund', 'Corpus Fund', numeric: true),
-            RecordField('owner', 'Owner'),
-            RecordField('tenderManager', 'Tender Manager'),
+            RecordField('owner', 'Owner', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+            RecordField('tenderManager', 'Tender Manager Name', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+            RecordField('tenderManagerEmail', 'Tender Manager Email'),
+            RecordField('tenderManagerPhone', 'Tender Manager Phone'),
+            RecordField('tenderOwner', 'Tender Owner', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+            RecordField('scm', 'SCM'),
+            RecordField('clientId', 'Client ID'),
+            RecordField('emdRefundStatus', 'EMD Refund Status', staticOptions: ['Pending', 'Refunded', 'Cancelled']),
+            RecordField('bgRefundStatus', 'BG Refund Status', staticOptions: ['Pending', 'Refunded', 'Cancelled']),
             RecordField('remarks', 'Remarks', multiline: true),
           ],
         );
         if (saved && mounted) {
-          await context.read<TenderProvider>().loadTenders(refresh: true);
+          await context.read<TenderProvider>().loadTenders(refresh: true, search: _search);
         }
-      },
-      onDelete: () async {
-        if (await deleteRecord(context, 'tender', '/api/tender', tender.id) &&
-            mounted)
-          await context.read<TenderProvider>().loadTenders(refresh: true);
       },
     );
   }
@@ -121,7 +139,7 @@ class _TenderListScreenState extends State<TenderListScreen> {
     super.initState();
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<TenderProvider>().loadTenders(refresh: true);
+      context.read<TenderProvider>().loadTenders(refresh: true, search: _search);
     });
   }
 
@@ -132,6 +150,11 @@ class _TenderListScreenState extends State<TenderListScreen> {
     if (currentScroll >= maxScroll - 200) {
       context.read<TenderProvider>().loadMore();
     }
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _search = value);
+    context.read<TenderProvider>().loadTenders(refresh: true, search: value);
   }
 
   @override
@@ -183,12 +206,12 @@ class _TenderListScreenState extends State<TenderListScreen> {
                         ),
                         onPressed: () {
                           _searchController.clear();
-                          setState(() => _search = '');
+                          _onSearchChanged('');
                         },
                       )
                     : null,
               ),
-              onChanged: (v) => setState(() => _search = v),
+              onChanged: _onSearchChanged,
             ),
           ),
           Expanded(
@@ -200,22 +223,11 @@ class _TenderListScreenState extends State<TenderListScreen> {
                 if (tender.error != null && tender.tenders.isEmpty) {
                   return AppError(
                     message: tender.error!,
-                    onRetry: () => tender.loadTenders(refresh: true),
+                    onRetry: () => tender.loadTenders(refresh: true, search: _search),
                   );
                 }
-                final filtered = tender.tenders
-                    .where(
-                      (t) =>
-                          _search.isEmpty ||
-                          t.tenderNo.toLowerCase().contains(
-                            _search.toLowerCase(),
-                          ) ||
-                          t.description.toLowerCase().contains(
-                            _search.toLowerCase(),
-                          ),
-                    )
-                    .toList();
-                if (filtered.isEmpty) {
+                final list = tender.tenders;
+                if (list.isEmpty) {
                   return const EmptyState(
                     icon: Icons.description_outlined,
                     title: 'No tenders found',
@@ -223,21 +235,21 @@ class _TenderListScreenState extends State<TenderListScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () => tender.loadTenders(refresh: true),
+                  onRefresh: () => tender.loadTenders(refresh: true, search: _search),
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    itemCount: filtered.length + (tender.loadingMore ? 1 : 0),
+                    itemCount: list.length + (tender.loadingMore ? 1 : 0),
                     itemBuilder: (_, i) {
-                      if (i >= filtered.length) {
+                      if (i >= list.length) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                         );
                       }
                       return _TenderCard(
-                        tender: filtered[i],
-                        onTap: () => _openTender(filtered[i]),
+                        tender: list[i],
+                        onTap: () => _openTender(list[i]),
                       );
                     },
                   ),
@@ -265,6 +277,11 @@ class _TenderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = _statusColor(tender.status);
+    final raw = tender is Map ? tender : (tender.raw is Map ? tender.raw as Map<String, dynamic> : <String, dynamic>{});
+    final clientName = raw['client']?.toString() ?? tender.client ?? '';
+    final dept = raw['tenderingDepartment']?.toString() ?? '';
+    final val = raw['tenderValue'] is num ? (raw['tenderValue'] as num).toDouble() : (tender.tenderValue ?? 0.0);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -315,6 +332,17 @@ class _TenderCard extends StatelessWidget {
                             color: AppTheme.textPrimary,
                           ),
                         ),
+                        if (clientName.isNotEmpty)
+                          Text(
+                            clientName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
                         Text(
                           tender.description,
                           maxLines: 1,
@@ -334,7 +362,36 @@ class _TenderCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              if (dept.isNotEmpty || val > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      if (dept.isNotEmpty)
+                        Expanded(
+                          child: Text(
+                            'Dept: $dept',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        ),
+                      if (val > 0)
+                        Text(
+                          '₹${val.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               Row(
                 children: [
                   _StatusChip(label: tender.status, color: statusColor),

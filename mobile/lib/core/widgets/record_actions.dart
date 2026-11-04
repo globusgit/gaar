@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
@@ -11,6 +13,11 @@ class RecordField {
   final bool multiline;
   final bool numeric;
   final bool commaSeparated;
+  final List<String>? staticOptions;
+  final String? systemListName;
+  final String? entityEndpoint;
+  final String? optionLabelKey;
+
   const RecordField(
     this.key,
     this.label, {
@@ -18,6 +25,10 @@ class RecordField {
     this.multiline = false,
     this.numeric = false,
     this.commaSeparated = false,
+    this.staticOptions,
+    this.systemListName,
+    this.entityEndpoint,
+    this.optionLabelKey,
   });
 }
 
@@ -35,69 +46,326 @@ Future<bool> showRecordForm(
         text: initialValues[field.key]?.toString() ?? '',
       ),
   };
+  final optionsMap = <String, List<String>>{};
   final formKey = GlobalKey<FormState>();
   var saving = false;
+  var loadingOptions = true;
   String? error;
+
+  Future<void> loadOptionsForField(
+    ApiClient client,
+    RecordField field,
+    void Function(void Function()) refresh,
+  ) async {
+    try {
+      if (field.staticOptions != null && field.staticOptions!.isNotEmpty) {
+        optionsMap[field.key] = field.staticOptions!;
+        return;
+      }
+      if (field.systemListName != null && field.systemListName!.isNotEmpty) {
+        final res = await client.get(
+          '/api/system-list',
+          query: {'listName': field.systemListName!},
+        );
+        final decoded = jsonDecode(res.body);
+        final raw = decoded is Map ? decoded['data'] : null;
+        if (raw is List) {
+          final items = raw
+              .map((item) => item is Map ? item['listItem'] : item)
+              .whereType<Object>()
+              .map((item) => item.toString())
+              .where((item) => item.isNotEmpty)
+              .toList();
+          optionsMap[field.key] = items;
+        }
+        return;
+      }
+      if (field.entityEndpoint != null && field.entityEndpoint!.isNotEmpty) {
+        final res = await client.get(
+          field.entityEndpoint!,
+          query: {'limit': '100'},
+        );
+        final decoded = jsonDecode(res.body);
+        final raw = decoded is List
+            ? decoded
+            : (decoded is Map ? decoded['data'] : null);
+        if (raw is List) {
+          final labelKey = field.optionLabelKey;
+          final items = raw
+              .map((item) {
+                if (item is Map) {
+                  if (labelKey != null && item[labelKey] != null) {
+                    return item[labelKey].toString();
+                  }
+                  return (item['client'] ??
+                          item['name'] ??
+                          item['country'] ??
+                          item['state'] ??
+                          item['woNo'] ??
+                          item['tenderNo'] ??
+                          item['empId'] ??
+                          item['username'])
+                      ?.toString();
+                }
+                return item?.toString();
+              })
+              .whereType<String>()
+              .where((item) => item.isNotEmpty)
+              .toSet()
+              .toList();
+          optionsMap[field.key] = items;
+        }
+      }
+    } catch (_) {}
+  }
+
   final submitted = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => StatefulBuilder(
-      builder: (context, refresh) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final field in fields)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: TextFormField(
-                        controller: controllers[field.key],
-                        style: const TextStyle(color: AppTheme.textPrimary),
-                        cursorColor: AppTheme.primary,
-                        maxLines: field.multiline ? 3 : 1,
-                        keyboardType: field.numeric
-                            ? const TextInputType.numberWithOptions(
-                                decimal: true,
-                              )
-                            : TextInputType.text,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: AppTheme.surface,
-                          labelText: field.required
-                              ? '${field.label} *'
-                              : field.label,
-                          border: const OutlineInputBorder(),
+      builder: (context, refresh) {
+        if (loadingOptions) {
+          loadingOptions = false;
+          final client = context.read<ApiClient>();
+          Future.wait(
+            fields.map((f) => loadOptionsForField(client, f, refresh)),
+          ).then((_) {
+            final vertVal = (controllers['vertical']?.text.trim().isNotEmpty == true)
+                ? controllers['vertical']!.text.trim()
+                : controllers['taskVertical']?.text.trim();
+            if (vertVal != null && vertVal.isNotEmpty) {
+              client.get(
+                '/api/system-list',
+                query: {'listName': vertVal},
+              ).then((res) {
+                try {
+                  final decoded = jsonDecode(res.body);
+                  final raw = decoded is Map ? decoded['data'] : null;
+                  if (raw is List) {
+                    final subItems = raw
+                        .map((item) => item is Map ? item['listItem'] : item)
+                        .whereType<Object>()
+                        .map((item) => item.toString())
+                        .where((item) => item.isNotEmpty)
+                        .toList();
+                    refresh(() {
+                      optionsMap['subVertical'] = subItems;
+                      optionsMap['subTaskType'] = subItems;
+                    });
+                  }
+                } catch (_) {}
+              });
+            }
+
+            final countryVal = controllers['country']?.text.trim();
+            if (countryVal != null && countryVal.isNotEmpty) {
+              client.get(
+                '/api/country-info/states',
+                query: {'country': countryVal},
+              ).then((res) {
+                try {
+                  final decoded = jsonDecode(res.body);
+                  if (decoded is List) {
+                    final stateItems = decoded
+                        .map((item) => item is Map ? (item['state'] ?? item['name']) : item)
+                        .whereType<Object>()
+                        .map((item) => item.toString())
+                        .where((item) => item.isNotEmpty)
+                        .toList();
+                    refresh(() {
+                      optionsMap['state'] = stateItems;
+                    });
+                  }
+                } catch (_) {}
+              });
+            }
+            if (dialogContext.mounted) refresh(() {});
+          });
+        }
+
+        return AlertDialog(
+          title: Text(title),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final field in fields)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Builder(
+                          builder: (context) {
+                            final fieldOptions = optionsMap[field.key] ?? field.staticOptions;
+                            final hasDropdown = fieldOptions != null && fieldOptions.isNotEmpty;
+
+                            if (hasDropdown) {
+                              final currentValue = controllers[field.key]!.text.trim();
+                              final dropdownItems = <String>{
+                                if (currentValue.isNotEmpty) currentValue,
+                                ...fieldOptions,
+                              }.toList();
+
+                              return DropdownButtonFormField<String>(
+                                initialValue: currentValue.isEmpty ? null : currentValue,
+                                dropdownColor: AppTheme.surface,
+                                style: const TextStyle(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 14,
+                                ),
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: AppTheme.surface,
+                                  labelText: field.required
+                                      ? '${field.label} *'
+                                      : field.label,
+                                  border: const OutlineInputBorder(),
+                                ),
+                                items: [
+                                  DropdownMenuItem<String>(
+                                    value: '',
+                                    child: Text('Select ${field.label}...'),
+                                  ),
+                                  ...dropdownItems.map(
+                                    (opt) => DropdownMenuItem<String>(
+                                      value: opt,
+                                      child: Text(
+                                        opt,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (val) {
+                                  controllers[field.key]!.text = val ?? '';
+                                  final client = context.read<ApiClient>();
+
+                                  // Dynamic cascading for Vertical -> Sub-Vertical
+                                  if (field.key == 'vertical' || field.key == 'taskVertical') {
+                                    final selectedVertical = val ?? '';
+                                    if (controllers['subVertical'] != null) {
+                                      controllers['subVertical']!.text = '';
+                                    }
+                                    if (controllers['subTaskType'] != null) {
+                                      controllers['subTaskType']!.text = '';
+                                    }
+                                    optionsMap['subVertical'] = [];
+                                    optionsMap['subTaskType'] = [];
+                                    refresh(() {});
+
+                                    if (selectedVertical.isNotEmpty) {
+                                      client.get(
+                                        '/api/system-list',
+                                        query: {'listName': selectedVertical},
+                                      ).then((res) {
+                                        try {
+                                          final decoded = jsonDecode(res.body);
+                                          final raw = decoded is Map ? decoded['data'] : null;
+                                          if (raw is List) {
+                                            final subItems = raw
+                                                .map((item) => item is Map ? item['listItem'] : item)
+                                                .whereType<Object>()
+                                                .map((item) => item.toString())
+                                                .where((item) => item.isNotEmpty)
+                                                .toList();
+                                            refresh(() {
+                                              optionsMap['subVertical'] = subItems;
+                                              optionsMap['subTaskType'] = subItems;
+                                            });
+                                          }
+                                        } catch (_) {}
+                                      });
+                                    }
+                                  }
+
+                                  // Dynamic cascading for Country -> State
+                                  if (field.key == 'country') {
+                                    final selectedCountry = val ?? '';
+                                    if (controllers['state'] != null) {
+                                      controllers['state']!.text = '';
+                                    }
+                                    optionsMap['state'] = [];
+                                    refresh(() {});
+
+                                    if (selectedCountry.isNotEmpty) {
+                                      client.get(
+                                        '/api/country-info/states',
+                                        query: {'country': selectedCountry},
+                                      ).then((res) {
+                                        try {
+                                          final decoded = jsonDecode(res.body);
+                                          if (decoded is List) {
+                                            final stateItems = decoded
+                                                .map((item) => item is Map ? (item['state'] ?? item['name']) : item)
+                                                .whereType<Object>()
+                                                .map((item) => item.toString())
+                                                .where((item) => item.isNotEmpty)
+                                                .toList();
+                                            refresh(() {
+                                              optionsMap['state'] = stateItems;
+                                            });
+                                          }
+                                        } catch (_) {}
+                                      });
+                                    }
+                                  }
+                                },
+                                validator: (value) {
+                                  final text = value?.trim() ?? controllers[field.key]!.text.trim();
+                                  if (field.required && text.isEmpty) return 'Required';
+                                  return null;
+                                },
+                              );
+                            }
+
+                            return TextFormField(
+                              controller: controllers[field.key],
+                              style: const TextStyle(color: AppTheme.textPrimary),
+                              cursorColor: AppTheme.primary,
+                              maxLines: field.multiline ? 3 : 1,
+                              keyboardType: field.numeric
+                                  ? const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    )
+                                  : TextInputType.text,
+                              decoration: InputDecoration(
+                                filled: true,
+                                fillColor: AppTheme.surface,
+                                labelText: field.required
+                                    ? '${field.label} *'
+                                    : field.label,
+                                border: const OutlineInputBorder(),
+                              ),
+                              validator: (value) {
+                                final text = value?.trim() ?? '';
+                                if (field.required && text.isEmpty) return 'Required';
+                                if (field.numeric &&
+                                    text.isNotEmpty &&
+                                    double.tryParse(text) == null) {
+                                  return 'Enter a valid number';
+                                }
+                                return null;
+                              },
+                            );
+                          },
                         ),
-                        validator: (value) {
-                          final text = value?.trim() ?? '';
-                          if (field.required && text.isEmpty) return 'Required';
-                          if (field.numeric &&
-                              text.isNotEmpty &&
-                              double.tryParse(text) == null)
-                            return 'Enter a valid number';
-                          return null;
-                        },
                       ),
-                    ),
-                  if (error != null)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        error!,
-                        style: const TextStyle(color: AppTheme.danger),
+                    if (error != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          error!,
+                          style: const TextStyle(color: AppTheme.danger),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        actions: [
+          actions: [
           TextButton(
             onPressed: saving
                 ? null
@@ -134,13 +402,37 @@ Future<bool> showRecordForm(
                           body: body,
                         );
                       } else {
-                        await context.read<ApiClient>().put(
-                          '$endpoint/$recordId',
-                          body: body,
-                        );
+                        body['id'] = recordId;
+                        body['_id'] = recordId;
+                        if (endpoint == '/api/client' || endpoint == '/api/work-order') {
+                          try {
+                            await context.read<ApiClient>().patch(
+                              endpoint,
+                              body: body,
+                            );
+                          } catch (_) {
+                            await context.read<ApiClient>().put(
+                              '$endpoint/$recordId',
+                              body: body,
+                            );
+                          }
+                        } else {
+                          try {
+                            await context.read<ApiClient>().put(
+                              '$endpoint/$recordId',
+                              body: body,
+                            );
+                          } catch (_) {
+                            await context.read<ApiClient>().put(
+                              endpoint,
+                              body: body,
+                            );
+                          }
+                        }
                       }
-                      if (dialogContext.mounted)
+                      if (dialogContext.mounted) {
                         Navigator.pop(dialogContext, true);
+                      }
                     } catch (e) {
                       refresh(() {
                         saving = false;
@@ -157,9 +449,10 @@ Future<bool> showRecordForm(
                 : const Text('Save'),
           ),
         ],
-      ),
-    ),
-  );
+      );
+    },
+  ),
+);
   for (final controller in controllers.values) {
     controller.dispose();
   }
@@ -399,45 +692,5 @@ String _formatRecordLabel(String key) {
           .replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match[1]}')
           .replaceAll('_', ' ')
           .replaceFirstMapped(RegExp(r'^.'), (match) => match[0]!.toUpperCase());
-  }
-}
-
-Future<bool> deleteRecord(
-  BuildContext context,
-  String title,
-  String endpoint,
-  String id, {
-  bool collectionId = false,
-}) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text('Delete $title?'),
-      content: const Text('This action cannot be undone.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
-          style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-  if (confirmed != true || !context.mounted) return false;
-  try {
-    await context.read<ApiClient>().delete(
-      collectionId ? endpoint : '$endpoint/$id',
-      query: collectionId ? {'id': id} : null,
-    );
-    return true;
-  } catch (error) {
-    if (context.mounted)
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
-    return false;
   }
 }

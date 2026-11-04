@@ -80,7 +80,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final role = context.watch<AuthProvider>().user?.role;
     final editable = role == 'ADMIN' || role == 'SYS_ADMIN';
-    return Scaffold(backgroundColor: AppTheme.background, appBar: AppBar(title: const Text('Profile'), backgroundColor: AppTheme.primary, actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        leading: const DashboardBackButton(color: Colors.white),
+        title: const Text('Profile'),
+        backgroundColor: AppTheme.primary,
+        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+      ),
       body: _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Retry'))]))) : ListView(padding: const EdgeInsets.all(20), children: [
         Center(
           child: EmployeeAvatar(

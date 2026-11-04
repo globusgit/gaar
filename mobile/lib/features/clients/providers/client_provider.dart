@@ -30,7 +30,10 @@ class ClientProvider extends ChangeNotifier {
   bool get loadingMore => _loadingMore;
   bool get hasMore => _hasMore;
 
-  Future<List<Client>> loadClients({bool refresh = false}) async {
+  Future<List<Client>> loadClients({
+    bool refresh = false,
+    String search = '',
+  }) async {
     if (refresh) {
       _page = 1;
       _hasMore = true;
@@ -48,13 +51,15 @@ class ClientProvider extends ChangeNotifier {
     _clearError();
     try {
       final orgId = await _storage.getOrgId();
+      final queryParams = <String, String>{
+        'orgId': orgId ?? '',
+        'page': _page.toString(),
+        'limit': _limit.toString(),
+        if (search.trim().isNotEmpty) 'search': search.trim(),
+      };
       final response = await _client.get(
         Endpoints.clients,
-        query: {
-          'orgId': orgId ?? '',
-          'page': _page.toString(),
-          'limit': _limit.toString(),
-        },
+        query: queryParams,
       );
       final data = ApiResponse.decodeMap(response.body);
       final items = data['data'] is List

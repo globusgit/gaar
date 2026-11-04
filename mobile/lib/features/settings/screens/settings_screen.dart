@@ -2,6 +2,7 @@ library mobile.features.settings.screens.settings_screen;
 
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
@@ -50,9 +51,11 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
-    final username = user?.username ?? 'User';
+    final displayName = (user?.employeeName != null && user!.employeeName!.isNotEmpty)
+        ? user.employeeName!
+        : (user?.username ?? 'User');
     final role = user?.role ?? 'USER';
-    final orgId = auth.orgId ?? '';
+    final orgName = user?.orgName ?? auth.orgId ?? '';
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -85,18 +88,9 @@ class SettingsScreen extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    Icons.person_rounded,
-                    color: Colors.white,
-                    size: 32,
-                  ),
+                EmployeeAvatar(
+                  name: displayName,
+                  radius: 28,
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -104,7 +98,7 @@ class SettingsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        username,
+                        displayName,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
@@ -118,12 +112,13 @@ class SettingsScreen extends StatelessWidget {
                           fontSize: 13,
                         ),
                       ),
-                      if (orgId.isNotEmpty)
+                      if (orgName.isNotEmpty)
                         Text(
-                          'Org: $orgId',
+                          orgName,
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withOpacity(0.8),
                             fontSize: 11,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                     ],

@@ -37,7 +37,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(backgroundColor: AppTheme.background, appBar: AppBar(title: const Text('Change Password'), backgroundColor: AppTheme.primary), body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(20), children: [
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: AppTheme.background,
+        appBar: AppBar(
+          leading: const DashboardBackButton(color: Colors.white),
+          title: const Text('Change Password'),
+          backgroundColor: AppTheme.primary,
+        ), body: Form(key: _form, child: ListView(padding: const EdgeInsets.all(20), children: [
     const Text('Choose a strong password with at least 8 characters, including a letter and a number.', style: TextStyle(color: AppTheme.textSecondary)),
     const SizedBox(height: 20),
     TextFormField(controller: _current, obscureText: _hideCurrent, decoration: InputDecoration(labelText: 'Current password', suffixIcon: IconButton(icon: Icon(_hideCurrent ? Icons.visibility : Icons.visibility_off), onPressed: () => setState(() => _hideCurrent = !_hideCurrent))), validator: (v) => (v == null || v.isEmpty) ? 'Enter your current password' : null),

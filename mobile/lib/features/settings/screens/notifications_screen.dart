@@ -50,7 +50,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(backgroundColor: AppTheme.background, appBar: AppBar(title: const Text('Notifications'), backgroundColor: AppTheme.primary, actions: [TextButton(onPressed: _items.isEmpty ? null : _clearAll, child: const Text('Clear all', style: TextStyle(color: Colors.white))), IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]), body: _loading && _items.isEmpty ? const Center(child: CircularProgressIndicator()) : _error != null && _items.isEmpty ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Retry'))]))) : RefreshIndicator(onRefresh: _load, child: _items.isEmpty ? ListView(children: const [SizedBox(height: 180), Icon(Icons.notifications_none, size: 52, color: AppTheme.textTertiary), SizedBox(height: 12), Center(child: Text('No notifications'))]) : ListView.separated(padding: const EdgeInsets.all(12), itemCount: _items.length, separatorBuilder: (_, __) => const SizedBox(height: 8), itemBuilder: (context, index) {
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: AppTheme.background,
+        appBar: AppBar(
+          leading: const DashboardBackButton(color: Colors.white),
+          title: const Text('Notifications'),
+          backgroundColor: AppTheme.primary,
+          actions: [
+            TextButton(
+              onPressed: _items.isEmpty ? null : _clearAll,
+              child: const Text('Clear all', style: TextStyle(color: Colors.white)),
+            ),
+            IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          ],
+        ), body: _loading && _items.isEmpty ? const Center(child: CircularProgressIndicator()) : _error != null && _items.isEmpty ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Retry'))]))) : RefreshIndicator(onRefresh: _load, child: _items.isEmpty ? ListView(children: const [SizedBox(height: 180), Icon(Icons.notifications_none, size: 52, color: AppTheme.textTertiary), SizedBox(height: 12), Center(child: Text('No notifications'))]) : ListView.separated(padding: const EdgeInsets.all(12), itemCount: _items.length, separatorBuilder: (_, __) => const SizedBox(height: 8), itemBuilder: (context, index) {
     final item = _items[index];
     final read = item['read'] == true;
     return Card(child: ListTile(onTap: () => _markRead(item), leading: Icon(read ? Icons.notifications_none : Icons.notifications_active, color: read ? AppTheme.textTertiary : AppTheme.primary), title: Text(item['title']?.toString() ?? 'Notification', style: TextStyle(fontWeight: read ? FontWeight.normal : FontWeight.w700)), subtitle: Text('${item['message'] ?? ''}\n${item['createdAt'] ?? ''}'), isThreeLine: true, trailing: IconButton(tooltip: 'Clear', icon: const Icon(Icons.close), onPressed: () => _clearOne(item))));

@@ -19,12 +19,13 @@ export async function POST(request, { params }) {
     if (text.length > 4000) return Response.json({ message: "Note is too long (4000 characters max)." }, { status: 400 });
 
     const task = await scopedTask(id, identity);
-    const authorName = await resolveEmployeeName(identity.orgId, identity.empId);
+    const empId = identity.empId || identity.username;
+    const authorName = await resolveEmployeeName(identity.orgId, empId);
 
     task.notes.push({
       text,
-      authorEmpId: identity.empId,
-      authorName,
+      authorEmpId: empId,
+      authorName: authorName || empId,
       createdAt: new Date(),
     });
     await task.save();
@@ -33,6 +34,6 @@ export async function POST(request, { params }) {
     return Response.json({ message: "Note added.", note }, { status: 201 });
   } catch (error) {
     console.error("Task note error:", error);
-    return Response.json({ message: "Unable to add note." }, { status: 500 });
+    return Response.json({ message: error?.message || "Unable to add note." }, { status: 500 });
   }
 }

@@ -244,10 +244,14 @@ class _OverviewTab extends StatelessWidget {
     AuthProvider auth,
     DashboardProvider dashboard,
   ) {
-    final username = auth.user?.username ?? 'User';
+    final displayName = (auth.user?.employeeName != null &&
+            auth.user!.employeeName!.isNotEmpty)
+        ? auth.user!.employeeName!
+        : (auth.user?.username ?? 'User');
+    final companyName = auth.user?.orgName;
     final greeting = _greeting();
     return SliverAppBar(
-      expandedHeight: 140,
+      expandedHeight: companyName != null && companyName.isNotEmpty ? 150 : 140,
       floating: false,
       pinned: true,
       backgroundColor: AppTheme.primary,
@@ -261,7 +265,7 @@ class _OverviewTab extends StatelessWidget {
               end: Alignment.bottomRight,
             ),
           ),
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,19 +273,30 @@ class _OverviewTab extends StatelessWidget {
               Text(
                 greeting,
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.7),
+                  color: Colors.white.withValues(alpha: 0.72),
                   fontSize: 13,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
-                username,
+                displayName,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              if (companyName != null && companyName.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  companyName,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
