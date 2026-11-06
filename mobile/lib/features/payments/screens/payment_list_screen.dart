@@ -115,50 +115,55 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
     final title = requestNo == null || requestNo.isEmpty
         ? payment.type
         : requestNo;
+    final statusStr = (details['status'] ?? payment.status ?? '').toString().toLowerCase().trim();
+    final isPaid = statusStr == 'paid' || statusStr == 'completed';
+
     await showRecordDetails(
       context,
       title,
       details,
-      onEdit: () async {
-        final saved = await showRecordForm(
-          context,
-          title: 'Edit Payment',
-          endpoint: '/api/payment',
-          recordId: payment.id,
-          initialValues: details,
-          fields: const [
-            RecordField('paymentType', 'Payment type', required: true, systemListName: 'payment type'),
-            RecordField('frType', 'FR type', systemListName: 'fr type'),
-            RecordField('requestNo', 'Request number'),
-            RecordField('description', 'Description', multiline: true),
-            RecordField('paymentPriority', 'Priority', staticOptions: ['Low', 'Medium', 'High']),
-            RecordField('paymentTo', 'Payee', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-            RecordField('requestedBy', 'Requested by', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-            RecordField('requestAmount', 'Requested amount', numeric: true),
-            RecordField('paidAmount', 'Paid amount', numeric: true),
-            RecordField('balanceAmount', 'Balance amount', numeric: true),
-            RecordField('baseAmount', 'Base amount', numeric: true),
-            RecordField('gstAmount', 'GST amount', numeric: true),
-            RecordField('gstDeduction', 'GST deduction', numeric: true),
-            RecordField('tdsDeduction', 'TDS deduction', numeric: true),
-            RecordField('penaltyDeduction', 'Penalty deduction', numeric: true),
-            RecordField('otherDeduction', 'Other deduction', numeric: true),
-            RecordField('dueDate', 'Due date'),
-            RecordField('paidDate', 'Paid date'),
-            RecordField('invoiceNo', 'Invoice number'),
-            RecordField('invoiceDate', 'Invoice date'),
-            RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
-            RecordField('subVertical', 'Sub-vertical'),
-            RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
-            RecordField('woNo', 'Work order number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
-            RecordField('woTitle', 'Work order title'),
-            RecordField('tenderNo', 'Tender number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
-            RecordField('tenderDesc', 'Tender description'),
-            RecordField('status', 'Status', staticOptions: ['Pending Payment', 'Pending', 'Paid', 'Partially Paid', 'Partial', 'Cheque Issued', 'Cancelled']),
-          ],
-        );
-        if (saved && mounted) await _load(refresh: true);
-      },
+      onEdit: isPaid
+          ? null
+          : () async {
+              final saved = await showRecordForm(
+                context,
+                title: 'Edit Payment',
+                endpoint: '/api/payment',
+                recordId: payment.id,
+                initialValues: details,
+                fields: const [
+                  RecordField('paymentType', 'Payment type', required: true, systemListName: 'payment type'),
+                  RecordField('frType', 'FR type', systemListName: 'fr type'),
+                  RecordField('requestNo', 'Request number'),
+                  RecordField('description', 'Description', multiline: true),
+                  RecordField('paymentPriority', 'Priority', staticOptions: ['Low', 'Medium', 'High']),
+                  RecordField('paymentTo', 'Payee', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+                  RecordField('requestedBy', 'Requested by', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+                  RecordField('requestAmount', 'Requested amount', numeric: true),
+                  RecordField('paidAmount', 'Paid amount', numeric: true),
+                  RecordField('balanceAmount', 'Balance amount', numeric: true),
+                  RecordField('baseAmount', 'Base amount', numeric: true),
+                  RecordField('gstAmount', 'GST amount', numeric: true),
+                  RecordField('gstDeduction', 'GST deduction', numeric: true),
+                  RecordField('tdsDeduction', 'TDS deduction', numeric: true),
+                  RecordField('penaltyDeduction', 'Penalty deduction', numeric: true),
+                  RecordField('otherDeduction', 'Other deduction', numeric: true),
+                  RecordField('dueDate', 'Due date'),
+                  RecordField('paidDate', 'Paid date'),
+                  RecordField('invoiceNo', 'Invoice number'),
+                  RecordField('invoiceDate', 'Invoice date'),
+                  RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
+                  RecordField('subVertical', 'Sub-vertical'),
+                  RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
+                  RecordField('woNo', 'Work order number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
+                  RecordField('woTitle', 'Work order title'),
+                  RecordField('tenderNo', 'Tender number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+                  RecordField('tenderDesc', 'Tender description'),
+                  RecordField('status', 'Status', staticOptions: ['Pending Payment', 'Pending', 'Paid', 'Partially Paid', 'Partial', 'Cheque Issued', 'Cancelled']),
+                ],
+              );
+              if (saved && mounted) await _load(refresh: true);
+            },
     );
   }
 

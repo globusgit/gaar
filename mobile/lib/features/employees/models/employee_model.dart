@@ -41,7 +41,11 @@ class Employee {
       designation: json['designation'] ?? '',
       status: json['status'] ?? 'Active',
       orgId: json['orgId'] ?? '',
-      photo: json['photo'],
+      photo: json['photo'] ??
+          json['photoUrl'] ??
+          json['avatar'] ??
+          json['image'] ??
+          json['personPhoto'],
       managerName: json['managerName'],
       isManager: json['isManager'] ?? false,
       createdAt: json['createdAt']?.toString(),

@@ -28,8 +28,14 @@ class ApiClient {
   }
 
   Future<http.Response> get(String path, {Map<String, String>? query}) async {
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
-        .replace(queryParameters: query);
+    final baseUri = Uri.parse('${AppConfig.apiBaseUrl}$path');
+    final mergedQuery = <String, String>{
+      ...baseUri.queryParameters,
+      if (query != null) ...query,
+    };
+    final uri = baseUri.replace(
+      queryParameters: mergedQuery.isEmpty ? null : mergedQuery,
+    );
     final response = await _client
         .get(uri, headers: await _headers())
         .timeout(AppConfig.requestTimeout);
@@ -41,8 +47,14 @@ class ApiClient {
     Map<String, dynamic>? body,
     Map<String, String>? query,
   }) async {
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
-        .replace(queryParameters: query);
+    final baseUri = Uri.parse('${AppConfig.apiBaseUrl}$path');
+    final mergedQuery = <String, String>{
+      ...baseUri.queryParameters,
+      if (query != null) ...query,
+    };
+    final uri = baseUri.replace(
+      queryParameters: mergedQuery.isEmpty ? null : mergedQuery,
+    );
     final response = await _client
         .post(
           uri,
@@ -80,8 +92,14 @@ class ApiClient {
     required Map<String, dynamic> body,
     Map<String, String>? query,
   }) async {
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
-        .replace(queryParameters: query);
+    final baseUri = Uri.parse('${AppConfig.apiBaseUrl}$path');
+    final mergedQuery = <String, String>{
+      ...baseUri.queryParameters,
+      if (query != null) ...query,
+    };
+    final uri = baseUri.replace(
+      queryParameters: mergedQuery.isEmpty ? null : mergedQuery,
+    );
     final response = await _client
         .put(uri, headers: await _headers(), body: jsonEncode(body))
         .timeout(AppConfig.requestTimeout);
@@ -93,8 +111,14 @@ class ApiClient {
     required Map<String, dynamic> body,
     Map<String, String>? query,
   }) async {
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
-        .replace(queryParameters: query);
+    final baseUri = Uri.parse('${AppConfig.apiBaseUrl}$path');
+    final mergedQuery = <String, String>{
+      ...baseUri.queryParameters,
+      if (query != null) ...query,
+    };
+    final uri = baseUri.replace(
+      queryParameters: mergedQuery.isEmpty ? null : mergedQuery,
+    );
     final response = await _client
         .patch(uri, headers: await _headers(), body: jsonEncode(body))
         .timeout(AppConfig.requestTimeout);
@@ -105,8 +129,14 @@ class ApiClient {
     String path, {
     Map<String, String>? query,
   }) async {
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}$path')
-        .replace(queryParameters: query);
+    final baseUri = Uri.parse('${AppConfig.apiBaseUrl}$path');
+    final mergedQuery = <String, String>{
+      ...baseUri.queryParameters,
+      if (query != null) ...query,
+    };
+    final uri = baseUri.replace(
+      queryParameters: mergedQuery.isEmpty ? null : mergedQuery,
+    );
     final response = await _client
         .delete(uri, headers: await _headers())
         .timeout(AppConfig.requestTimeout);
