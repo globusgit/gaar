@@ -15,13 +15,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+// [COMMENTED OUT - task popup feature disabled for now]
+// import {
+//   Dialog,
+//   DialogContent,
+//   DialogDescription,
+//   DialogHeader,
+//   DialogTitle,
+// } from "@/components/ui/dialog";
 
 import PageHeader from "@/app/_components/PageHeader";
 import { PersonAvatar } from "@/app/_components/PersonAvatar";
@@ -81,10 +82,11 @@ async function fetchTaskDashboard(search: string): Promise<DashboardResponse> {
   return res.json() as Promise<DashboardResponse>;
 }
 
-function formatDate(value: string | null) {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-}
+// [COMMENTED OUT - only used by the task popup, which is disabled for now]
+// function formatDate(value: string | null) {
+//   if (!value) return "—";
+//   return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+// }
 
 // Pending count decides the row's colour:
 //   0 pending  -> green   (all caught up)
@@ -126,14 +128,11 @@ function StatCard({ title, stats, accent }: { title: string; stats: CardStats; a
   );
 }
 
-// Clickable count badge. Clicking opens a large, scrollable dialog listing
-// every task in the bucket (Assigned / Completed / Pending / Suspended) as a table.
+// Count badge. The click-to-open task popup (Dialog) is currently disabled,
+// so the count is shown as plain, non-clickable text.
+// The original popup logic is kept below, commented out, so it can be restored later.
 function TaskCountCell({
   count,
-  tasks,
-  emptyLabel,
-  title,
-  employeeName,
 }: {
   count: number;
   tasks: TaskSummary[];
@@ -142,77 +141,107 @@ function TaskCountCell({
   title: string;
   employeeName: string;
 }) {
-  const [open, setOpen] = useState(false);
-
-  if (count === 0) {
-    return (
-      <span className="inline-flex min-w-[2rem] justify-center rounded-full px-2.5 py-1 text-sm font-semibold text-black">
-        0
-      </span>
-    );
-  }
+  // [COMMENTED OUT - popup state]
+  // const [open, setOpen] = useState(false);
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        title={`View ${title.toLowerCase()}`}
-        className="inline-flex min-w-[2rem] cursor-pointer justify-center rounded-full px-2.5 py-1 text-sm font-semibold text-black transition hover:ring-2 hover:ring-cyan-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-      >
-        {count}
-      </button>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[85vh] w-full flex-col gap-3 sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle className="text-lg">
-              {title} — {employeeName}
-            </DialogTitle>
-            <DialogDescription>
-              {count} {count === 1 ? "task" : "tasks"}
-            </DialogDescription>
-          </DialogHeader>
-
-          {/* Scrollable table area */}
-          <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
-            {tasks.length === 0 ? (
-              <p className="p-6 text-center text-muted-foreground">{emptyLabel}</p>
-            ) : (
-              <table className="w-full caption-bottom text-sm">
-                <thead className="sticky top-0 z-10 bg-cyan-200 shadow-sm">
-                  <tr className="border-b">
-                    <th className="w-12 px-3 py-2 text-left font-bold">#</th>
-                    <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Task ID</th>
-                    <th className="px-3 py-2 text-left font-bold">Description</th>
-                    <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Status</th>
-                    <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Assigned Date</th>
-                    <th className="whitespace-nowrap px-3 py-2 text-left font-bold">End Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tasks.map((task, index) => (
-                    <tr key={`${task.taskId}-${index}`} className="border-b last:border-b-0 hover:bg-slate-50">
-                      <td className="px-3 py-2 text-muted-foreground">{index + 1}</td>
-                      <td className="whitespace-nowrap px-3 py-2 font-semibold">{task.taskId}</td>
-                      <td className="min-w-[16rem] px-3 py-2 text-muted-foreground">{task.description}</td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                          {task.status}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2">{formatDate(task.assignedAt)}</td>
-                      <td className="whitespace-nowrap px-3 py-2">{formatDate(task.endDate)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
+    <span className="inline-flex min-w-[2rem] justify-center rounded-full px-2.5 py-1 text-sm font-semibold text-black">
+      {count}
+    </span>
   );
+
+  // ---------------------------------------------------------------------------
+  // [COMMENTED OUT - original clickable popup logic]
+  // ---------------------------------------------------------------------------
+  // Clickable count badge. Clicking opens a large, scrollable dialog listing
+  // every task in the bucket (Assigned / Completed / Pending / Suspended) as a table.
+  //
+  // function TaskCountCell({
+  //   count,
+  //   tasks,
+  //   emptyLabel,
+  //   title,
+  //   employeeName,
+  // }: {
+  //   count: number;
+  //   tasks: TaskSummary[];
+  //   kind: "assigned" | "completed" | "pending" | "suspended";
+  //   emptyLabel: string;
+  //   title: string;
+  //   employeeName: string;
+  // }) {
+  //   const [open, setOpen] = useState(false);
+  //
+  //   if (count === 0) {
+  //     return (
+  //       <span className="inline-flex min-w-[2rem] justify-center rounded-full px-2.5 py-1 text-sm font-semibold text-black">
+  //         0
+  //       </span>
+  //     );
+  //   }
+  //
+  //   return (
+  //     <>
+  //       <button
+  //         type="button"
+  //         onClick={() => setOpen(true)}
+  //         title={`View ${title.toLowerCase()}`}
+  //         className="inline-flex min-w-[2rem] cursor-pointer justify-center rounded-full px-2.5 py-1 text-sm font-semibold text-black transition hover:ring-2 hover:ring-cyan-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+  //       >
+  //         {count}
+  //       </button>
+  //
+  //       <Dialog open={open} onOpenChange={setOpen}>
+  //         <DialogContent className="flex max-h-[85vh] w-full flex-col gap-3 sm:max-w-4xl">
+  //           <DialogHeader>
+  //             <DialogTitle className="text-lg">
+  //               {title} — {employeeName}
+  //             </DialogTitle>
+  //             <DialogDescription>
+  //               {count} {count === 1 ? "task" : "tasks"}
+  //             </DialogDescription>
+  //           </DialogHeader>
+  //
+  //           {/* Scrollable table area */}
+  //           <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
+  //             {tasks.length === 0 ? (
+  //               <p className="p-6 text-center text-muted-foreground">{emptyLabel}</p>
+  //             ) : (
+  //               <table className="w-full caption-bottom text-sm">
+  //                 <thead className="sticky top-0 z-10 bg-cyan-200 shadow-sm">
+  //                   <tr className="border-b">
+  //                     <th className="w-12 px-3 py-2 text-left font-bold">#</th>
+  //                     <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Task ID</th>
+  //                     <th className="px-3 py-2 text-left font-bold">Description</th>
+  //                     <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Status</th>
+  //                     <th className="whitespace-nowrap px-3 py-2 text-left font-bold">Assigned Date</th>
+  //                     <th className="whitespace-nowrap px-3 py-2 text-left font-bold">End Date</th>
+  //                   </tr>
+  //                 </thead>
+  //                 <tbody>
+  //                   {tasks.map((task, index) => (
+  //                     <tr key={`${task.taskId}-${index}`} className="border-b last:border-b-0 hover:bg-slate-50">
+  //                       <td className="px-3 py-2 text-muted-foreground">{index + 1}</td>
+  //                       <td className="whitespace-nowrap px-3 py-2 font-semibold">{task.taskId}</td>
+  //                       <td className="min-w-[16rem] px-3 py-2 text-muted-foreground">{task.description}</td>
+  //                       <td className="whitespace-nowrap px-3 py-2">
+  //                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+  //                           {task.status}
+  //                         </span>
+  //                       </td>
+  //                       <td className="whitespace-nowrap px-3 py-2">{formatDate(task.assignedAt)}</td>
+  //                       <td className="whitespace-nowrap px-3 py-2">{formatDate(task.endDate)}</td>
+  //                     </tr>
+  //                   ))}
+  //                 </tbody>
+  //               </table>
+  //             )}
+  //           </div>
+  //         </DialogContent>
+  //       </Dialog>
+  //     </>
+  //   );
+  // }
 }
 
 export default function TaskDashboardPage() {
