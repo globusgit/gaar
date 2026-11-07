@@ -5,6 +5,7 @@ import WorkOrder from "@/models/WorkOrder";
 import PaymentInfo from "@/models/PaymentInfo";
 import ReceivableInfo from "@/models/ReceivableInfo";
 import FundRequest from "@/models/FundRequest";
+import TransactionInfo from "@/models/TransactionInfo";
 import { requireAuth } from "@/lib/apiGuard";
 
 const num = (v) => Number(v || 0);
@@ -35,6 +36,8 @@ function buildFees(rows) {
     .map((r) => ({ label: r.label, amount: num(r.amount), status: r.status || "" }));
 }
 
+const PARTIAL_STATUSES = ["Partially Paid", "Partial"];
+
 async function sumPayments(query) {
   const agg = await PaymentInfo.aggregate([
     { $match: query },
@@ -45,11 +48,23 @@ async function sumPayments(query) {
         total: { $sum: { $ifNull: ["$requestAmount", 0] } },
         paid: { $sum: { $ifNull: ["$paidAmount", 0] } },
         pending: { $sum: { $ifNull: ["$balanceAmount", 0] } },
+        // Partial payments: records whose status is "Partially Paid" / "Partial"
+        partialCount: { $sum: { $cond: [{ $in: ["$status", PARTIAL_STATUSES] }, 1, 0] } },
+        partialPaid: { $sum: { $cond: [{ $in: ["$status", PARTIAL_STATUSES] }, { $ifNull: ["$paidAmount", 0] }, 0] } },
+        partialBalance: { $sum: { $cond: [{ $in: ["$status", PARTIAL_STATUSES] }, { $ifNull: ["$balanceAmount", 0] }, 0] } },
       },
     },
   ]);
   const s = agg[0] || {};
-  return { count: s.count || 0, total: s.total || 0, paid: s.paid || 0, pending: s.pending || 0 };
+  return {
+    count: s.count || 0,
+    total: s.total || 0,
+    paid: s.paid || 0,
+    pending: s.pending || 0,
+    partialCount: s.partialCount || 0,
+    partialPaid: s.partialPaid || 0,
+    partialBalance: s.partialBalance || 0,
+  };
 }
 
 async function sumReceivables(query) {
@@ -67,6 +82,143 @@ async function sumReceivables(query) {
   ]);
   const s = agg[0] || {};
   return { count: s.count || 0, total: s.total || 0, received: s.received || 0, pending: s.pending || 0 };
+}
+
+// Shape used by the dialog's "Payments" tab
+const toPaymentsTab = (p) => ({
+  count: p.count,
+  total: p.total,
+  paid: p.paid,
+  pending: p.pending,
+  partialCount: p.partialCount,
+  partialPaid: p.partialPaid,
+  partialBalance: p.partialBalance,
+});
+
+// Shape used by the dialog's "Receivables" tab
+const toReceivablesTab = (r) => ({
+  count: r.count,
+  total: r.total,
+  received: r.received,
+  receivable: r.pending,
+});
+
+const EMPTY_PAYMENTS = { count: 0, total: 0, paid: 0, pending: 0, partialCount: 0, partialPaid: 0, partialBalance: 0 };
+const EMPTY_RECEIVABLES = { count: 0, total: 0, received: 0, pending: 0 };
+
+// Query that links a record to its WO (preferred) or Tender; null when it has neither
+const linkQuery = (orgId, woNo, tenderNo) => {
+  if (woNo) return { orgId, woNo: refMatch(woNo) };
+  if (tenderNo) return { orgId, tenderNo: refMatch(tenderNo) };
+  return null;
+};
+
+// Upper limits so a popup never pulls an unbounded number of rows
+const MAX_RECORDS = 200;
+const MAX_TXNS = 2000;
+
+const toIso = (d) => (d ? new Date(d).toISOString() : null);
+
+// Group transactions by the record (entityId) they belong to
+function groupTxns(txns) {
+  const map = new Map();
+  for (const t of txns) {
+    const key = String(t.entityId);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push({
+      id: String(t._id),
+      date: toIso(t.txnDate),
+      amount: num(t.amount),
+      mode: t.txnType || "",
+      party: t.paidTo || "",
+      note: t.txnNote || "",
+      chequeStatus: t.chequeStatus || "",
+    });
+  }
+  return map;
+}
+
+// A cheque that is issued but not yet cleared has not actually moved any money
+const isCounted = (t) => t.chequeStatus !== "Issued";
+
+/**
+ * Payment records in scope, each with its payment transactions (every time a
+ * payment was made). Returns { records, timesPaid }.
+ */
+async function listPayments(query) {
+  if (!query) return { records: [], timesPaid: 0 };
+  const docs = await PaymentInfo.find(query).sort({ createdAt: -1 }).limit(MAX_RECORDS).lean();
+  const ids = docs.map((d) => String(d._id));
+  const txns = ids.length
+    ? await TransactionInfo.find({ orgId: query.orgId, entityType: "PAYMENT", entityId: { $in: ids } })
+        .sort({ txnDate: -1 })
+        .limit(MAX_TXNS)
+        .lean()
+    : [];
+  const byId = groupTxns(txns);
+
+  let timesPaid = 0;
+  const records = docs.map((d) => {
+    const transactions = byId.get(String(d._id)) || [];
+    const counted = transactions.filter(isCounted).length;
+    timesPaid += counted;
+    return {
+      id: String(d._id),
+      requestNo: d.requestNo || "",
+      description: d.description || "",
+      paymentType: d.paymentType || "",
+      status: d.status || "",
+      paymentTo: d.paymentTo || "",
+      requestAmount: num(d.requestAmount),
+      paidAmount: num(d.paidAmount),
+      balanceAmount: num(d.balanceAmount),
+      requestedDate: toIso(d.requestedDate),
+      dueDate: toIso(d.dueDate),
+      paidDate: toIso(d.paidDate),
+      timesPaid: counted,
+      transactions,
+    };
+  });
+  return { records, timesPaid };
+}
+
+/**
+ * Receivable records in scope, each with its receipt transactions (every time
+ * an amount was received). Returns { records, timesReceived }.
+ */
+async function listReceivables(query) {
+  if (!query) return { records: [], timesReceived: 0 };
+  const docs = await ReceivableInfo.find(query).sort({ createdAt: -1 }).limit(MAX_RECORDS).lean();
+  const ids = docs.map((d) => String(d._id));
+  const txns = ids.length
+    ? await TransactionInfo.find({ orgId: query.orgId, entityType: "RECEIVABLE", entityId: { $in: ids } })
+        .sort({ txnDate: -1 })
+        .limit(MAX_TXNS)
+        .lean()
+    : [];
+  const byId = groupTxns(txns);
+
+  let timesReceived = 0;
+  const records = docs.map((d) => {
+    const transactions = byId.get(String(d._id)) || [];
+    timesReceived += transactions.length;
+    return {
+      id: String(d._id),
+      type: d.type || "",
+      description: d.description || "",
+      status: d.status || "",
+      paymentFrom: d.paymentFrom || "",
+      invoiceNo: d.invoiceNo || "",
+      receivableAmount: num(d.receivableAmount),
+      receivedAmount: num(d.receivedAmount),
+      balanceReceivableAmount: num(d.balanceReceivableAmount),
+      receivedDate: toIso(d.receivedDate),
+      dueDate: toIso(d.dueDate),
+      timesReceived: transactions.length,
+      transactions,
+    };
+  });
+  return { records, timesReceived };
 }
 
 /**
@@ -89,6 +241,9 @@ export async function GET(req) {
     }
 
     let result = null;
+    // Queries that scope the Payments / Receivables record lists of the popup
+    let payQuery = null;
+    let recQuery = null;
 
     // ── Tender No ──────────────────────────────────────────────────────────
     if (type === "tender") {
@@ -97,6 +252,8 @@ export async function GET(req) {
         sumPayments({ orgId, tenderNo: refMatch(ref) }),
         sumReceivables({ orgId, tenderNo: refMatch(ref) }),
       ]);
+      payQuery = { orgId, tenderNo: refMatch(ref) };
+      recQuery = { orgId, tenderNo: refMatch(ref) };
       const totalValue = num(tender?.tenderValue);
       result = {
         refLabel: "Tender No",
@@ -118,6 +275,8 @@ export async function GET(req) {
           { label: "Receivables", count: receivables.count, total: receivables.total, done: receivables.received, pending: receivables.pending, doneLabel: "Received" },
           { label: "Payments", count: payments.count, total: payments.total, done: payments.paid, pending: payments.pending, doneLabel: "Paid" },
         ],
+        paymentsTab: toPaymentsTab(payments),
+        receivablesTab: toReceivablesTab(receivables),
       };
     }
 
@@ -129,6 +288,8 @@ export async function GET(req) {
         sumReceivables({ orgId, woNo: refMatch(ref) }),
         wo?.tenderNo ? findByRef(TenderInfo, orgId, "tenderNo", wo.tenderNo) : Promise.resolve(null),
       ]);
+      payQuery = { orgId, woNo: refMatch(ref) };
+      recQuery = { orgId, woNo: refMatch(ref) };
       const totalValue = num(wo?.woValue);
       result = {
         refLabel: "WO No",
@@ -152,12 +313,19 @@ export async function GET(req) {
           { label: "Receivables", count: receivables.count, total: receivables.total, done: receivables.received, pending: receivables.pending, doneLabel: "Received" },
           { label: "Payments", count: payments.count, total: payments.total, done: payments.paid, pending: payments.pending, doneLabel: "Paid" },
         ],
+        paymentsTab: toPaymentsTab(payments),
+        receivablesTab: toReceivablesTab(receivables),
       };
     }
 
     // ── Payment Request No ─────────────────────────────────────────────────
     else if (type === "payment") {
       const p = await findByRef(PaymentInfo, orgId, "requestNo", ref);
+      const ownPayments = await sumPayments({ orgId, requestNo: refMatch(ref) });
+      const linkedRecQuery = linkQuery(orgId, p?.woNo, p?.tenderNo);
+      const linkedReceivables = linkedRecQuery ? await sumReceivables(linkedRecQuery) : EMPTY_RECEIVABLES;
+      payQuery = { orgId, requestNo: refMatch(ref) };
+      recQuery = linkedRecQuery;
       result = {
         refLabel: "Request No",
         title: p?.description || "",
@@ -168,12 +336,18 @@ export async function GET(req) {
         receivedLabel: "Received (Paid) Amount",
         pendingLabel: "Pending Amount",
         related: [],
+        paymentsTab: toPaymentsTab(ownPayments),
+        receivablesTab: toReceivablesTab(linkedReceivables),
       };
     }
 
     // ── Receivable (by record id) ──────────────────────────────────────────
     else if (type === "receivable") {
       const r = await ReceivableInfo.findOne({ orgId, _id: ref }).lean();
+      const linkedPayQuery = linkQuery(orgId, r?.woNo, r?.tenderNo);
+      const linkedPayments = linkedPayQuery ? await sumPayments(linkedPayQuery) : EMPTY_PAYMENTS;
+      payQuery = linkedPayQuery;
+      recQuery = r ? { orgId, _id: r._id } : null;
       result = {
         refLabel: "Receivable",
         title: r?.description || "",
@@ -184,6 +358,13 @@ export async function GET(req) {
         receivedLabel: "Received Amount",
         pendingLabel: "Pending Amount",
         related: [],
+        paymentsTab: toPaymentsTab(linkedPayments),
+        receivablesTab: toReceivablesTab({
+          count: r ? 1 : 0,
+          total: num(r?.receivableAmount),
+          received: num(r?.receivedAmount),
+          pending: num(r?.balanceReceivableAmount),
+        }),
       };
     }
 
@@ -191,6 +372,10 @@ export async function GET(req) {
     else if (type === "fund-request") {
       const fr = await findByRef(FundRequest, orgId, "frNo", ref);
       const payments = await sumPayments({ orgId, requestNo: refMatch(ref) });
+      const frRecQuery = linkQuery(orgId, fr?.woNo, fr?.tenderNo);
+      const frReceivables = frRecQuery ? await sumReceivables(frRecQuery) : EMPTY_RECEIVABLES;
+      payQuery = { orgId, requestNo: refMatch(ref) };
+      recQuery = frRecQuery;
       const totalValue = num(fr?.amount);
       const paid = payments.paid;
       result = {
@@ -205,10 +390,20 @@ export async function GET(req) {
         related: [
           { label: "Linked Payments", count: payments.count, total: payments.total, done: payments.paid, pending: payments.pending, doneLabel: "Paid" },
         ],
+        paymentsTab: toPaymentsTab(payments),
+        receivablesTab: toReceivablesTab(frReceivables),
       };
     } else {
       return NextResponse.json({ message: "Unsupported type" }, { status: 400 });
     }
+
+    // Attach the record-by-record lists (with every payment / receipt made)
+    const [paymentList, receivableList] = await Promise.all([
+      listPayments(payQuery),
+      listReceivables(recQuery),
+    ]);
+    result.paymentsTab = { ...result.paymentsTab, ...paymentList };
+    result.receivablesTab = { ...result.receivablesTab, ...receivableList };
 
     return NextResponse.json({ ref, type, fees: [], ...result });
   } catch (err) {
