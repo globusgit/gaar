@@ -12,12 +12,13 @@ import {
   BarChart3,
   CalendarDays,
   FileBarChart2,
-  Search,
+  // Search, // [COMMENTED OUT - only used by the Search button, which is disabled; reports now load automatically]
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
+import SearchableSelect from "@/app/_components/SearchableSelect";
 import AmountSummaryDialog, { AmountRef, AmountRefType } from "./_components/AmountSummaryDialog";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -41,6 +42,12 @@ interface ModuleConfig {
   hasWoFilter: boolean;
   hasTenderFilter: boolean;
   hasPeriodFilter: boolean;
+}
+
+// One entry of the searchable reference dropdown (Tender No, WO No, Request No ...)
+interface RefOption {
+  value: string;
+  label: string;
 }
 
 interface SummaryCard {
@@ -392,6 +399,14 @@ export default function ReportsPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [woNoFilter, setWoNoFilter] = useState("");
   const [tenderNoFilter, setTenderNoFilter] = useState("");
+
+  // Searchable reference dropdown (shown once a module is selected)
+  const [refLabel, setRefLabel] = useState("");
+  const [refOptions, setRefOptions] = useState<RefOption[]>([]);
+  const [refLoading, setRefLoading] = useState(false);
+  const [refNo, setRefNo] = useState(""); // selected, applied on Search
+  const [appliedRefNo, setAppliedRefNo] = useState("");
+
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [loading, setLoading] = useState(false);
@@ -451,6 +466,32 @@ export default function ReportsPage() {
     fetchSubVerticals();
   }, [orgId, vertical]);
 
+  // ── Fetch the reference list (Tender No / WO No / ...) for the selected module ──
+  useEffect(() => {
+    setRefNo("");
+    setRefOptions([]);
+    setRefLabel("");
+    if (!orgId || !selectedModule) return;
+    const ctrl = new AbortController();
+    setRefLoading(true);
+    (async () => {
+      try {
+        const res = await fetch(`/api/reports/references?module=${encodeURIComponent(selectedModule)}`, {
+          signal: ctrl.signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        setRefLabel(json?.label || "");
+        setRefOptions(Array.isArray(json?.options) ? json.options : []);
+      } catch (err) {
+        if ((err as Error)?.name !== "AbortError") console.error("Failed to load reference list", err);
+      } finally {
+        if (!ctrl.signal.aborted) setRefLoading(false);
+      }
+    })();
+    return () => ctrl.abort();
+  }, [orgId, selectedModule]);
+
   const fetchReport = useCallback(async () => {
     if (!orgId || !hasSearched || !activeModule) return;
     abortRef.current?.abort();
@@ -474,6 +515,7 @@ export default function ReportsPage() {
       if (statusFilter) params.set("status", statusFilter);
       if (woNoFilter) params.set("woNo", woNoFilter);
       if (tenderNoFilter) params.set("tenderNo", tenderNoFilter);
+      if (appliedRefNo) params.set("refNo", appliedRefNo);
 
       const res = await fetch(`/api/reports?${params.toString()}`, {
         signal: ctrl.signal,
@@ -506,6 +548,7 @@ export default function ReportsPage() {
     statusFilter,
     woNoFilter,
     tenderNoFilter,
+    appliedRefNo,
   ]);
 
   useEffect(() => {
@@ -530,6 +573,8 @@ export default function ReportsPage() {
     setStatusFilter("");
     setWoNoFilter("");
     setTenderNoFilter("");
+    setRefNo("");
+    setAppliedRefNo("");
     setSearch("");
     setPage(1);
     setData([]);
@@ -542,11 +587,13 @@ export default function ReportsPage() {
   const handleSearch = () => {
     if (!selectedModule) return;
     setActiveModule(selectedModule as ModuleKey);
-    setAppliedPeriod(period);
+    // A specific record was picked: show its report regardless of the period
+    setAppliedPeriod(refNo ? "all" : period);
     setAppliedStartDate(startDate);
     setAppliedEndDate(endDate);
     setAppliedVertical(vertical);
     setAppliedSubVertical(subVertical);
+    setAppliedRefNo(refNo);
     setPage(1);
     setSearch("");
     setStatusFilter("");
@@ -556,8 +603,24 @@ export default function ReportsPage() {
     setSearchTrigger((prev) => prev + 1);
   };
 
+  // ── Auto-apply: the report loads/refreshes by itself whenever a filter changes ──
+  // (replaces the Search button). A custom period waits until both dates are chosen,
+  // unless a specific record (reference no.) is picked, which ignores the period anyway.
+  useEffect(() => {
+    if (!orgId || !selectedModule) return;
+    if (!refNo && period === "custom" && (!startDate || !endDate)) return;
+    handleSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, selectedModule, period, startDate, endDate, vertical, subVertical, refNo]);
+
   const summaryCards = activeModule ? getSummaryCards(activeModule, summary) : [];
   const columns = activeModule ? getColumns(activeModule, setAmountTarget) : [];
+
+  // Searchable dropdown works on labels; map them back to the real value
+  const ALL_REFS_LABEL = "-- All --";
+  const refLabelToValue = new Map(refOptions.map((o) => [o.label, o.value]));
+  const refValueToLabel = new Map(refOptions.map((o) => [o.value, o.label]));
+  const refDropdownOptions = [ALL_REFS_LABEL, ...refOptions.map((o) => o.label)];
 
   // ── filterSlot: status & extra filters rendered inside DataTable toolbar ──
   const filterSlot = (
@@ -666,6 +729,30 @@ export default function ReportsPage() {
             </div>
           )}
 
+          {/* Searchable reference dropdown (Tender No / WO No / Request No / FR No ...) */}
+          {selectedModule && (
+            <div className="flex flex-col gap-1.5 w-[240px]">
+              <Label className="flex items-baseline gap-1.5 whitespace-nowrap text-xs font-semibold text-slate-700">
+                {refLabel || "Reference No"}
+                {refNo && <span className="text-[11px] font-normal text-slate-500">(period ignored)</span>}
+              </Label>
+              {/* Match the height / look of the other filter fields so the row stays aligned */}
+              {/* Long values are cut with "..." (full value on hover) instead of spilling over the next field */}
+              <div
+                title={refNo ? refValueToLabel.get(refNo) || refNo : undefined}
+                className="min-w-0 [&_button]:relative [&_button]:block [&_button]:h-10 [&_button]:w-full [&_button]:overflow-hidden [&_button]:text-ellipsis [&_button]:whitespace-nowrap [&_button]:rounded-lg [&_button]:border-slate-300 [&_button]:bg-white [&_button]:py-0 [&_button]:pl-3 [&_button]:pr-9 [&_button]:text-left [&_button]:text-sm [&_button]:font-medium [&_button]:text-slate-800 [&_button]:shadow-sm [&_button_svg]:absolute [&_button_svg]:right-3 [&_button_svg]:top-1/2 [&_button_svg]:-translate-y-1/2"
+              >
+                <SearchableSelect
+                  options={refDropdownOptions}
+                  value={refNo ? refValueToLabel.get(refNo) || refNo : ""}
+                  placeholder={refLoading ? "Loading..." : `Select ${refLabel || "Reference No"}...`}
+                  disabled={refLoading}
+                  onChange={(label) => setRefNo(label === ALL_REFS_LABEL ? "" : refLabelToValue.get(label) || "")}
+                />
+              </div>
+            </div>
+          )}
+
           {/* Custom Date Range (displays when custom date is selected) */}
           {selectedModule && period === "custom" && (
             <>
@@ -735,15 +822,16 @@ export default function ReportsPage() {
             </>
           )}
 
-          {/* Search Button */}
-          <Button
+          {/* [COMMENTED OUT - Search button disabled; the report now loads automatically when filters are selected]
+                    <Button
             onClick={handleSearch}
-            disabled={!selectedModule || (period === "custom" && (!startDate || !endDate)) || loading}
+            disabled={!selectedModule || (!refNo && period === "custom" && (!startDate || !endDate)) || loading}
             className="h-10 px-5 bg-cyan-900 hover:bg-cyan-800 text-white font-medium shadow-sm transition flex items-center gap-2"
           >
             <Search className="h-4 w-4" />
             <span>{loading ? "Searching..." : "Search"}</span>
           </Button>
+          */}
         </div>
       </div>
 
@@ -755,7 +843,7 @@ export default function ReportsPage() {
           </div>
           <h3 className="text-base font-semibold text-slate-800">Generate Report Dashboard</h3>
           <p className="mt-1 text-sm text-slate-500 max-w-md">
-            Select a module from the dropdown list, choose your reporting period, and click <strong>Search</strong> to display the dashboard analytics and report details.
+            Select a module from the dropdown list and the dashboard analytics and report details will load automatically. Narrow them down with the period, vertical or reference filters.
           </p>
         </div>
       ) : (

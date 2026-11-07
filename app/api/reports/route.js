@@ -9,6 +9,13 @@ import Task from "@/models/Task";
 import Employee from "@/models/Employee";
 import { requireAuth } from "@/lib/apiGuard";
 
+// Escape user input for safe use inside a RegExp (reference numbers contain ( ) / . & etc.)
+const escapeRegex = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Exact match on a reference number, tolerant of extra spaces and letter case.
+// The dropdown lists trimmed values, so a stored value such as " WO-1 " must still match.
+const refMatch = (v) => ({ $regex: `^\\s*${escapeRegex(v)}\\s*$`, $options: "i" });
+
 /**
  * Build a date filter for the given field, period, or custom range.
  * period: "weekly" | "monthly" | "custom"
@@ -53,7 +60,7 @@ export async function GET(req) {
 
     const { searchParams } = new URL(req.url);
     const orgId = token.orgId;
-    const module = searchParams.get("module") || "tenders";
+    const moduleName = searchParams.get("module") || "tenders";
     const period = searchParams.get("period") || "monthly"; // weekly | monthly | custom | all
     const startDate = searchParams.get("startDate") || null;
     const endDate = searchParams.get("endDate") || null;
@@ -67,6 +74,9 @@ export async function GET(req) {
     const tenderNoFilter = searchParams.get("tenderNo") || "";
     const verticalFilter = searchParams.get("vertical") || "";
     const subVerticalFilter = searchParams.get("subVertical") || "";
+    // Specific record picked from the Reports page's searchable dropdown
+    // (Tender No / WO No / Request No / FR No / Task ID / Emp ID ...)
+    const refNoFilter = (searchParams.get("refNo") || "").trim();
 
     const baseQuery = { orgId };
 
@@ -75,12 +85,13 @@ export async function GET(req) {
     let summary = {};
 
     // ─── TENDERS ──────────────────────────────────────────────────────────────
-    if (module === "tenders") {
+    if (moduleName === "tenders") {
       const dateFilter = period !== "all" ? buildDateFilter("tenderDate", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
       if (statusFilter) query.status = statusFilter;
       if (verticalFilter) query.vertical = verticalFilter;
       if (subVerticalFilter) query.subVertical = subVerticalFilter;
+      if (refNoFilter) query.tenderNo = refMatch(refNoFilter);
 
       [data, total] = await Promise.all([
         TenderInfo.find(query)
@@ -123,13 +134,14 @@ export async function GET(req) {
     }
 
     // ─── WORK ORDERS ──────────────────────────────────────────────────────────
-    else if (module === "work-orders") {
+    else if (moduleName === "work-orders") {
       const dateFilter = period !== "all" ? buildDateFilter("woDate", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
       if (statusFilter) query.status = statusFilter;
       if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
       if (verticalFilter) query.vertical = verticalFilter;
       if (subVerticalFilter) query.subVertical = subVerticalFilter;
+      if (refNoFilter) query.woNo = refMatch(refNoFilter);
 
       [data, total] = await Promise.all([
         WorkOrder.find(query)
@@ -166,7 +178,7 @@ export async function GET(req) {
     }
 
     // ─── PAYMENTS ─────────────────────────────────────────────────────────────
-    else if (module === "payments") {
+    else if (moduleName === "payments") {
       const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
       if (statusFilter) query.status = statusFilter;
@@ -174,6 +186,7 @@ export async function GET(req) {
       if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
       if (verticalFilter) query.vertical = verticalFilter;
       if (subVerticalFilter) query.subVertical = subVerticalFilter;
+      if (refNoFilter) query.requestNo = refMatch(refNoFilter);
 
       [data, total] = await Promise.all([
         PaymentInfo.find(query)
@@ -214,7 +227,7 @@ export async function GET(req) {
     }
 
     // ─── RECEIVABLES ──────────────────────────────────────────────────────────
-    else if (module === "receivables") {
+    else if (moduleName === "receivables") {
       const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
       if (statusFilter) query.status = statusFilter;
@@ -222,6 +235,8 @@ export async function GET(req) {
       if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
       if (verticalFilter) query.vertical = verticalFilter;
       if (subVerticalFilter) query.subVertical = subVerticalFilter;
+      // Receivables are picked by the WO No / Tender No they belong to
+      if (refNoFilter) query.$or = [{ woNo: refMatch(refNoFilter) }, { tenderNo: refMatch(refNoFilter) }];
 
       [data, total] = await Promise.all([
         ReceivableInfo.find(query)
@@ -260,7 +275,7 @@ export async function GET(req) {
     }
 
     // ─── FUND REQUESTS ────────────────────────────────────────────────────────
-    else if (module === "fund-requests") {
+    else if (moduleName === "fund-requests") {
       const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
       if (statusFilter) query.status = statusFilter;
@@ -268,6 +283,7 @@ export async function GET(req) {
       if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
       if (verticalFilter) query.vertical = verticalFilter;
       if (subVerticalFilter) query.subVertical = subVerticalFilter;
+      if (refNoFilter) query.frNo = refMatch(refNoFilter);
 
       [data, total] = await Promise.all([
         FundRequest.find(query)
@@ -302,11 +318,12 @@ export async function GET(req) {
     }
 
     // ─── TASKS ────────────────────────────────────────────────────────────────
-    else if (module === "tasks") {
+    else if (moduleName === "tasks") {
       const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
       if (statusFilter) query.status = statusFilter;
       if (verticalFilter) query.taskVertical = verticalFilter;
+      if (refNoFilter) query.taskId = refMatch(refNoFilter);
 
       [data, total] = await Promise.all([
         Task.find(query)
@@ -345,9 +362,10 @@ export async function GET(req) {
     }
 
     // ─── EMPLOYEES ────────────────────────────────────────────────────────────
-    else if (module === "employees") {
+    else if (moduleName === "employees") {
       const query = { ...baseQuery };
       if (statusFilter) query.status = statusFilter;
+      if (refNoFilter) query.empId = refMatch(refNoFilter);
 
       [data, total] = await Promise.all([
         Employee.find(query, { name: 1, empId: 1, designation: 1, status: 1, phone: 1, email: 1, isManager: 1, createdAt: 1 })
@@ -386,7 +404,7 @@ export async function GET(req) {
       limit,
       totalPages: Math.ceil(total / limit) || 1,
       summary,
-      module,
+      module: moduleName,
       period,
     });
   } catch (err) {
