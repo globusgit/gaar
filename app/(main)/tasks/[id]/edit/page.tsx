@@ -804,9 +804,11 @@ export default function EditTaskPage() {
                   </div>
                 ) : (
                   <>
+                    {/* [COMMENTED OUT - Project No field hidden for now]
                     <div className="grid grid-cols-1 gap-6 border-t border-gray-100 pt-6 md:grid-cols-3">
                       <ReadOnlyField label="Project No" value={task.projectNo?.number || ""} />
                     </div>
+                    */}
                     <div className="flex justify-end border-t border-gray-100 pt-6">
                       <Button variant="outline" onClick={() => router.push("/tasks")}>Back</Button>
                     </div>

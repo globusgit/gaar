@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { compressFundRequestDocument, DocumentCompressionError, MAX_SOURCE_BYTES } from "@/lib/fundRequestCompression";
 import FundRequest from "@/models/FundRequest";
 import FundRequestDocument from "@/models/FundRequestDocument";
+import FundRequestDocumentFile from "@/models/FundRequestDocumentFile";
 import { requireAuth } from "@/lib/apiGuard";
 import { FR_DOCUMENT_UPLOAD_DIR } from "@/lib/uploadConfig";
 import fs from "fs";
@@ -39,39 +40,53 @@ export async function POST(req) {
     const buffer = result.buffer;
 
     const orgId = token.orgId;
-    const orgDir = FR_DOCUMENT_UPLOAD_DIR(orgId);
-
-    const requestDir = path.join(/* turbopackIgnore: true */ orgDir, requestNo);
-
-    if (!fs.existsSync(/* turbopackIgnore: true */ requestDir)) {
-      fs.mkdirSync(/* turbopackIgnore: true */ requestDir, { recursive: true });
-    }
 
     const timestamp = randomUUID();
     const originalName = result.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const storedName = `${timestamp}-${originalName}`;
-    const filePath = path.join(/* turbopackIgnore: true */ requestDir, storedName);
 
-    fs.writeFileSync(/* turbopackIgnore: true */ filePath, buffer);
+    // 1) Save the file bytes in MongoDB. This is the source of truth: it works on
+    //    any host (including read-only / ephemeral servers) and the document can be
+    //    opened from production and localhost alike.
+    await FundRequestDocumentFile.create({
+      orgId,
+      requestNo,
+      storedName,
+      contentType: result.type,
+      data: buffer,
+    });
 
     let doc;
     try {
       doc = await FundRequestDocument.create({
-      requestNo,
-      fileName: result.name,
-      originalFileName: file.name,
-      originalSize: file.size,
-      fileSize: buffer.length,
-      compressed: result.compressed,
-      filePath: `/api/files/${orgId}/fund-requests/${requestNo}/${storedName}`,
-      fileType: result.type,
-      invoiceNo: typeof invoiceNo === "string" ? invoiceNo.trim() : "",
-      uploadedBy: token.username,
-      orgId,
+        requestNo,
+        fileName: result.name,
+        originalFileName: file.name,
+        originalSize: file.size,
+        fileSize: buffer.length,
+        compressed: result.compressed,
+        filePath: `/api/files/${orgId}/fund-requests/${requestNo}/${storedName}`,
+        fileType: result.type,
+        invoiceNo: typeof invoiceNo === "string" ? invoiceNo.trim() : "",
+        uploadedBy: token.username,
+        orgId,
       });
     } catch (error) {
-      fs.unlinkSync(/* turbopackIgnore: true */ filePath);
+      await FundRequestDocumentFile.deleteOne({ orgId, requestNo, storedName }).catch(() => {});
       throw error;
+    }
+
+    // 2) Keep a copy on disk as well (best effort only). A missing, read-only or
+    //    full upload folder must never make the upload fail.
+    try {
+      const orgDir = FR_DOCUMENT_UPLOAD_DIR(orgId);
+      const requestDir = path.join(/* turbopackIgnore: true */ orgDir, requestNo);
+      if (!fs.existsSync(/* turbopackIgnore: true */ requestDir)) {
+        fs.mkdirSync(/* turbopackIgnore: true */ requestDir, { recursive: true });
+      }
+      fs.writeFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ requestDir, storedName), buffer);
+    } catch (diskError) {
+      console.warn("Fund request document disk copy skipped:", diskError?.message || diskError);
     }
 
     return NextResponse.json(
