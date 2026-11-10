@@ -34,6 +34,16 @@ class DashboardProvider extends ChangeNotifier {
     try {
       final response = await _client.get('/api/mobile/stats');
       final data = ApiResponse.decodeMap(response.body);
+
+      // Scoped count check for fund requests (non-admins see only their own FRs)
+      try {
+        final frRes = await _client.get('/api/fund-request', query: {'limit': '1'});
+        final frDecoded = ApiResponse.decodeMap(frRes.body);
+        if (frDecoded['total'] is num) {
+          data['totalFundRequests'] = (frDecoded['total'] as num).toInt();
+        }
+      } catch (_) {}
+
       _stats = DashboardStats.fromJson(data);
     } on ApiException catch (e) {
       _error = e.message;

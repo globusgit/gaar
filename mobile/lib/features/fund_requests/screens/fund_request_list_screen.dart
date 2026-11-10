@@ -1,10 +1,15 @@
 library mobile.features.fund_requests.screens.fund_request_list_screen;
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:mobile/core/api/api_client.dart';
+import 'package:mobile/core/storage/token_storage.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
@@ -135,6 +140,21 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
     final isAuthorized = request.isAuthorized == true;
     final isApproved = request.isApproved == true;
     final isRejected = request.status == 'Rejected';
+
+    List<Map<String, dynamic>> docs = [];
+    try {
+      final docsRes = await context.read<ApiClient>().get(
+        '/api/fund-request/documents',
+        query: {'requestNo': request.frNo},
+      );
+      final decodedDocs = jsonDecode(docsRes.body);
+      final rawDocs = decodedDocs is Map ? decodedDocs['data'] : decodedDocs;
+      if (rawDocs is List) {
+        docs = rawDocs.whereType<Map>().map((d) => Map<String, dynamic>.from(d)).toList();
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -315,6 +335,62 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                           ),
                         ),
                       ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Attached Documents',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (docs.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          'No document attachments uploaded yet.',
+                          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                        ),
+                      )
+                    else
+                      for (final doc in docs)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceVariant,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.insert_drive_file_outlined, color: AppTheme.primary, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      doc['fileName']?.toString() ?? 'Attachment',
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    if (doc['invoiceNo'] != null && doc['invoiceNo'].toString().isNotEmpty)
+                                      Text(
+                                        'Invoice: ${doc['invoiceNo']}',
+                                        style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => _openAttachmentFile(doc),
+                                icon: const Icon(Icons.visibility_outlined, size: 16),
+                                label: const Text('View'),
+                              ),
+                            ],
+                          ),
+                        ),
                   ],
                 ),
               ),
@@ -323,6 +399,30 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openAttachmentFile(Map<String, dynamic> doc) async {
+    try {
+      final rawPath = doc['filePath']?.toString() ?? '';
+      final fileName = doc['fileName']?.toString() ?? 'attachment';
+      final path = rawPath.startsWith('/') ? rawPath : '/$rawPath';
+
+      final response = await context.read<ApiClient>().get(path);
+      final tempDir = await getTemporaryDirectory();
+      final file = File('${tempDir.path}/$fileName');
+      await file.writeAsBytes(response.bodyBytes);
+
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: fileName,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open file: $e')),
+        );
+      }
+    }
   }
 
   @override

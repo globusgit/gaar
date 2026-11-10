@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
@@ -273,6 +274,16 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
                                 .join(' · ');
                         return Card(
                           child: ListTile(
+                            leading: _isUsers
+                                ? EmployeeAvatar(
+                                    name: _title(row),
+                                    photo: row['photo']?.toString() ??
+                                        row['photoUrl']?.toString() ??
+                                        row['avatar']?.toString() ??
+                                        row['image']?.toString(),
+                                    radius: 20,
+                                  )
+                                : null,
                             title: Text(
                               _title(row),
                               maxLines: 1,

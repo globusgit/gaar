@@ -300,32 +300,75 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   Future<void> _createTask() async {
     final description = TextEditingController();
-    final vertical = TextEditingController();
-    final subType = TextEditingController();
-    final projectNo = TextEditingController();
-    final workOrderNo = TextEditingController();
-    final tenderNo = TextEditingController();
     final endDate = TextEditingController();
     final endTime = TextEditingController();
+    final projectNo = TextEditingController();
+
     var taskType = 'Internal';
+    var selectedVertical = '';
+    var selectedSubVertical = '';
+    var selectedWorkOrder = '';
+    var selectedTender = '';
     var selectedEmployee = '';
     final selectedEmployees = <String>{};
+
+    List<String> dynamicSubVerticals = [];
+    List<String> workOrderOptions = [];
+    List<String> tenderOptions = [];
     List<Map<String, dynamic>> employees = [];
-    if (_canManage) {
-      try {
-        final response = await context.read<ApiClient>().get(
-          '/api/employee/search',
-          query: {'page': '1', 'limit': '100'},
-        );
-        final payload = jsonDecode(response.body) as Map<String, dynamic>;
-        employees =
-            (payload['data'] is List ? payload['data'] as List : const [])
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .where((e) => e['empId'] != null)
-                .toList();
-      } catch (_) {}
-    }
+
+    final user = context.read<AuthProvider>().user;
+    final selfEmpId = user?.username ?? '';
+
+    final client = context.read<ApiClient>();
+
+    // Load initial dropdown data in parallel
+    try {
+      final results = await Future.wait([
+        if (_canManage)
+          client.get('/api/employee/search', query: {'page': '1', 'limit': '100'}),
+        client.get('/api/work-order', query: {'limit': '100'}),
+        client.get('/api/tender', query: {'limit': '100'}),
+      ]);
+
+      var resultIndex = 0;
+      if (_canManage) {
+        final empRes = results[resultIndex++];
+        final payload = jsonDecode(empRes.body) as Map<String, dynamic>;
+        employees = (payload['data'] is List ? payload['data'] as List : const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where((e) => e['empId'] != null)
+            .toList();
+      }
+
+      final woRes = results[resultIndex++];
+      final woDecoded = jsonDecode(woRes.body);
+      final woRaw = woDecoded is List ? woDecoded : (woDecoded is Map ? woDecoded['data'] : null);
+      if (woRaw is List) {
+        workOrderOptions = woRaw
+            .map((e) => e is Map ? e['woNo']?.toString() : e?.toString())
+            .whereType<String>()
+            .where((e) => e.isNotEmpty)
+            .toSet()
+            .toList();
+      }
+
+      final tenderRes = results[resultIndex++];
+      final tenderDecoded = jsonDecode(tenderRes.body);
+      final tenderRaw = tenderDecoded is List ? tenderDecoded : (tenderDecoded is Map ? tenderDecoded['data'] : null);
+      if (tenderRaw is List) {
+        tenderOptions = tenderRaw
+            .map((e) => e is Map ? e['tenderNo']?.toString() : e?.toString())
+            .whereType<String>()
+            .where((e) => e.isNotEmpty)
+            .toSet()
+            .toList();
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -337,6 +380,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
                     controller: description,
@@ -352,31 +396,55 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     initialValue: taskType,
                     decoration: const InputDecoration(labelText: 'Task type'),
                     items: const [
-                      DropdownMenuItem(
-                        value: 'Internal',
-                        child: Text('Internal'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Project',
-                        child: Text('Project'),
-                      ),
+                      DropdownMenuItem(value: 'Internal', child: Text('Internal')),
+                      DropdownMenuItem(value: 'Project', child: Text('Project')),
                     ],
-                    onChanged: (value) =>
-                        refresh(() => taskType = value ?? 'Internal'),
+                    onChanged: (value) => refresh(() {
+                      taskType = value ?? 'Internal';
+                      if (taskType != 'Project') {
+                        selectedWorkOrder = '';
+                        selectedTender = '';
+                      }
+                    }),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: vertical,
-                    style: const TextStyle(color: AppTheme.textPrimary),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedVertical.isEmpty ? null : selectedVertical,
                     decoration: const InputDecoration(labelText: 'Vertical'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('Select vertical...')),
+                      ..._verticalOptions.map(
+                        (v) => DropdownMenuItem(value: v, child: Text(v)),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      refresh(() {
+                        selectedVertical = value ?? '';
+                        selectedSubVertical = '';
+                        dynamicSubVerticals = [];
+                      });
+                      if (selectedVertical.isNotEmpty) {
+                        _loadMasterList(selectedVertical).then((subList) {
+                          refresh(() {
+                            dynamicSubVerticals = subList;
+                          });
+                        });
+                      }
+                    },
                   ),
-                  TextField(
-                    controller: subType,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'Sub-vertical',
-                    ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedSubVertical.isEmpty ? null : selectedSubVertical,
+                    decoration: const InputDecoration(labelText: 'Sub-vertical'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('Select sub-vertical...')),
+                      ...dynamicSubVerticals.map(
+                        (sv) => DropdownMenuItem(value: sv, child: Text(sv)),
+                      ),
+                    ],
+                    onChanged: (value) => refresh(() => selectedSubVertical = value ?? ''),
                   ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: endDate,
                     style: const TextStyle(color: AppTheme.textPrimary),
@@ -384,6 +452,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       labelText: 'End date (YYYY-MM-DD)',
                     ),
                   ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: endTime,
                     style: const TextStyle(color: AppTheme.textPrimary),
@@ -391,63 +460,114 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       labelText: 'End time (e.g. 17:00)',
                     ),
                   ),
-                  if (_canManage && employees.isNotEmpty) ...[
+                  if (_canManage) ...[
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedEmployee.isEmpty ? null : selectedEmployee,
-                      decoration: const InputDecoration(labelText: 'Assign to'),
-                      items: employees
-                          .map(
-                            (e) => DropdownMenuItem(
-                              value: e['empId'].toString(),
-                              child: Text(
-                                '${e['name'] ?? e['empId']} (${e['empId']})',
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                    Row(
+                      children: [
+                        const Text(
+                          'Assign to',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (selfEmpId.isNotEmpty)
+                          TextButton.icon(
+                            onPressed: () => refresh(() {
+                              if (selectedEmployees.contains(selfEmpId)) {
+                                selectedEmployees.remove(selfEmpId);
+                              } else {
+                                selectedEmployees.add(selfEmpId);
+                              }
+                            }),
+                            icon: Icon(
+                              selectedEmployees.contains(selfEmpId)
+                                  ? Icons.check_circle_rounded
+                                  : Icons.person_rounded,
+                              size: 16,
                             ),
-                          )
-                          .toList(),
-                      onChanged: (value) => refresh(() {
-                        selectedEmployee = value ?? '';
-                        if (selectedEmployee.isNotEmpty) {
-                          selectedEmployees.add(selectedEmployee);
-                        }
-                      }),
+                            label: const Text('Self Task'),
+                          ),
+                      ],
                     ),
-                    if (selectedEmployees.isNotEmpty)
-                      Wrap(
-                        spacing: 4,
-                        children: selectedEmployees
+                    if (employees.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedEmployee.isEmpty ? null : selectedEmployee,
+                        decoration: const InputDecoration(hintText: 'Select employee to add...'),
+                        items: employees
                             .map(
-                              (id) => InputChip(
-                                label: Text(id),
-                                onDeleted: () =>
-                                    refresh(() => selectedEmployees.remove(id)),
+                              (e) => DropdownMenuItem(
+                                value: e['empId'].toString(),
+                                child: Text(
+                                  '${e['name'] ?? e['empId']} (${e['empId']})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             )
                             .toList(),
+                        onChanged: (value) => refresh(() {
+                          selectedEmployee = value ?? '';
+                          if (selectedEmployee.isNotEmpty) {
+                            selectedEmployees.add(selectedEmployee);
+                          }
+                        }),
+                      ),
+                    if (selectedEmployees.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: selectedEmployees
+                              .map(
+                                (id) => InputChip(
+                                  label: Text(id),
+                                  onDeleted: () =>
+                                      refresh(() => selectedEmployees.remove(id)),
+                                ),
+                              )
+                              .toList(),
+                        ),
                       ),
                   ],
-                  const SizedBox(height: 8),
+                  if (taskType == 'Project') ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedWorkOrder.isEmpty ? null : selectedWorkOrder,
+                      decoration: const InputDecoration(
+                        labelText: 'Work order number (optional)',
+                      ),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('None / Select work order...')),
+                        ...workOrderOptions.map(
+                          (wo) => DropdownMenuItem(value: wo, child: Text(wo)),
+                        ),
+                      ],
+                      onChanged: (value) => refresh(() => selectedWorkOrder = value ?? ''),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedTender.isEmpty ? null : selectedTender,
+                      decoration: const InputDecoration(
+                        labelText: 'Tender number (optional)',
+                      ),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('None / Select tender...')),
+                        ...tenderOptions.map(
+                          (t) => DropdownMenuItem(value: t, child: Text(t)),
+                        ),
+                      ],
+                      onChanged: (value) => refresh(() => selectedTender = value ?? ''),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   TextField(
                     controller: projectNo,
                     style: const TextStyle(color: AppTheme.textPrimary),
                     decoration: const InputDecoration(
                       labelText: 'Project number (optional)',
-                    ),
-                  ),
-                  TextField(
-                    controller: workOrderNo,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'Work order number (optional)',
-                    ),
-                  ),
-                  TextField(
-                    controller: tenderNo,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'Tender number (optional)',
                     ),
                   ),
                 ],
@@ -467,6 +587,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
         ),
       ),
     );
+
     if (result != true || description.text.trim().isEmpty || !mounted) return;
     try {
       await context.read<ApiClient>().post(
@@ -474,13 +595,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
         body: {
           'description': description.text.trim(),
           'taskType': taskType,
-          'taskVertical': vertical.text.trim(),
-          'subTaskType': subType.text.trim(),
+          if (selectedVertical.isNotEmpty) 'taskVertical': selectedVertical,
+          if (selectedSubVertical.isNotEmpty) 'subTaskType': selectedSubVertical,
           if (endDate.text.trim().isNotEmpty) 'endDate': endDate.text.trim(),
           if (endTime.text.trim().isNotEmpty) 'endTime': endTime.text.trim(),
-          'projectNo': projectNo.text.trim(),
-          'workOrderNo': workOrderNo.text.trim(),
-          'tenderNo': tenderNo.text.trim(),
+          if (projectNo.text.trim().isNotEmpty) 'projectNo': projectNo.text.trim(),
+          if (selectedWorkOrder.isNotEmpty) 'workOrderNo': selectedWorkOrder,
+          if (selectedTender.isNotEmpty) 'tenderNo': selectedTender,
           if (_canManage) 'assignedToEmpIds': selectedEmployees.toList(),
         },
       );
@@ -496,13 +617,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
       }
     } finally {
       description.dispose();
-      vertical.dispose();
-      subType.dispose();
       endDate.dispose();
       endTime.dispose();
       projectNo.dispose();
-      workOrderNo.dispose();
-      tenderNo.dispose();
     }
   }
 
