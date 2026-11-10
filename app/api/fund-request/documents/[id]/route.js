@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import FundRequestDocument from "@/models/FundRequestDocument";
+import FundRequestDocumentFile from "@/models/FundRequestDocumentFile";
 import { requireAuth } from "@/lib/apiGuard";
 import fs from "fs";
 import path from "path";
@@ -76,9 +77,21 @@ export async function DELETE(req, { params }) {
 
     const relativeFilePath = doc.filePath.replace(/^\/(api\/files|uploads)\//, "");
     const resolvedFilePath = path.resolve(/* turbopackIgnore: true */ UPLOAD_DIR, relativeFilePath);
-    if (resolvedFilePath.startsWith(path.resolve(/* turbopackIgnore: true */ UPLOAD_DIR)) && fs.existsSync(/* turbopackIgnore: true */ resolvedFilePath)) {
-      fs.unlinkSync(/* turbopackIgnore: true */ resolvedFilePath);
+    try {
+      if (resolvedFilePath.startsWith(path.resolve(/* turbopackIgnore: true */ UPLOAD_DIR)) && fs.existsSync(/* turbopackIgnore: true */ resolvedFilePath)) {
+        fs.unlinkSync(/* turbopackIgnore: true */ resolvedFilePath);
+      }
+    } catch (diskError) {
+      // A read-only / missing upload folder must not block deleting the record.
+      console.warn("Fund request document disk delete skipped:", diskError?.message || diskError);
     }
+
+    // Remove the copy stored in MongoDB too
+    await FundRequestDocumentFile.deleteOne({
+      orgId: doc.orgId,
+      requestNo: doc.requestNo,
+      storedName: relativeFilePath.split("/").pop(),
+    });
 
     await FundRequestDocument.findByIdAndDelete(id);
 

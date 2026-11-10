@@ -7,6 +7,8 @@ import { UPLOAD_DIR } from "@/lib/uploadConfig";
 import Employee from "@/models/Employee";
 import User from "@/models/User";
 import EmployeePhoto from "@/models/EmployeePhoto";
+import FundRequestDocument from "@/models/FundRequestDocument";
+import FundRequestDocumentFile from "@/models/FundRequestDocumentFile";
 import connectDB from "@/lib/mongoose";
 import { requireAuth } from "@/lib/apiGuard";
 
@@ -38,6 +40,9 @@ export async function GET(req, context) {
     const decodedPath = fileParts.map((p) => decodeURIComponent(p));
     const isSystemAdmin = token.role === "SYS_ADMIN";
     let photoOrgId = null;
+    // Set for fund request documents that are not in MongoDB yet (uploaded earlier,
+    // only present on disk). They are copied into MongoDB when first opened.
+    let fundRequestFile = null;
 
     if (decodedPath[0] === "employees") {
       const fileName = decodedPath[1];
@@ -86,6 +91,35 @@ export async function GET(req, context) {
       if (!isSystemAdmin && decodedPath[0] !== token.orgId) {
         return new Response("Forbidden", { status: 403 });
       }
+
+      // Fund request documents are kept in MongoDB, so they open on every
+      // environment even when the local upload folder does not have the file.
+      if (decodedPath[1] === "fund-requests" && decodedPath.length === 4) {
+        await connectDB();
+        const [frOrgId, , frRequestNo, frStoredName] = decodedPath;
+        const storedDoc = await FundRequestDocumentFile.findOne({
+          orgId: frOrgId,
+          requestNo: frRequestNo,
+          storedName: frStoredName,
+        })
+          .select("+data contentType")
+          .lean();
+
+        if (storedDoc?.data) {
+          // .lean() returns a BSON Binary wrapper for Buffer fields; unwrap it
+          // (see the employee photo note above) so we never send an empty file.
+          const docBytes = Buffer.isBuffer(storedDoc.data)
+            ? storedDoc.data
+            : Buffer.from(storedDoc.data.buffer ?? storedDoc.data);
+          return new Response(new Uint8Array(docBytes), {
+            headers: {
+              "Content-Type": storedDoc.contentType || "application/octet-stream",
+              "Cache-Control": "private, no-store",
+            },
+          });
+        }
+        fundRequestFile = { orgId: frOrgId, requestNo: frRequestNo, storedName: frStoredName };
+      }
     } else {
       return new Response("Forbidden", { status: 403 });
     }
@@ -120,13 +154,39 @@ export async function GET(req, context) {
       );
     }
 
+    let contentType = MIME_TYPES[ext] || "application/octet-stream";
+
+    if (fundRequestFile) {
+      // Prefer the type saved with the document record; then make the file durable
+      // by copying it into MongoDB so it opens from every environment from now on.
+      try {
+        const original = await FundRequestDocument.findOne({
+          orgId: fundRequestFile.orgId,
+          requestNo: fundRequestFile.requestNo,
+          filePath: { $in: [`/api/files/${decodedPath.join("/")}`, `/uploads/${decodedPath.join("/")}`] },
+        })
+          .select("fileType")
+          .lean();
+        if (original?.fileType) contentType = original.fileType;
+
+        await FundRequestDocumentFile.findOneAndUpdate(
+          fundRequestFile,
+          { $set: { contentType, data: fileBuffer } },
+          { upsert: true },
+        );
+      } catch (backfillError) {
+        console.warn("Fund request document backfill skipped:", backfillError?.message || backfillError);
+      }
+    }
+
     return new Response(fileBuffer, {
       headers: {
-        "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+        "Content-Type": contentType,
         "Cache-Control": "private, no-store",
       },
     });
   } catch (err) {
+    console.error("File serve error:", err);
     return new Response("Internal Server Error", { status: 500 });
   }
 }
