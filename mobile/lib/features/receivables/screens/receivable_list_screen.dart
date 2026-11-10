@@ -30,8 +30,25 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
       title: 'New Receivable',
       endpoint: '/api/receivable',
       fields: const [
-        RecordField('paymentFrom', 'Payment From', required: true, entityEndpoint: '/api/client', optionLabelKey: 'client'),
-        RecordField('type', 'Receivable Type', required: true, systemListName: 'receivable type', staticOptions: ['Invoice Payment', 'EMD Refund', 'Document Fee Refund', 'Security Deposit']),
+        RecordField(
+          'paymentFrom',
+          'Payment From',
+          required: true,
+          entityEndpoint: '/api/client',
+          optionLabelKey: 'client',
+        ),
+        RecordField(
+          'type',
+          'Receivable Type',
+          required: true,
+          systemListName: 'receivable type',
+          staticOptions: [
+            'Invoice Payment',
+            'EMD Refund',
+            'Document Fee Refund',
+            'Security Deposit',
+          ],
+        ),
         RecordField('baseAmount', 'Base Amount', required: true, numeric: true),
         RecordField('gstAmount', 'GST Amount', numeric: true),
         RecordField('gstDeduction', 'GST Deduction', numeric: true),
@@ -39,17 +56,37 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
         RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
         RecordField('otherDeduction', 'Other Deduction', numeric: true),
         RecordField('description', 'Description', multiline: true),
-        RecordField('woNo', 'Work Order Number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
+        RecordField(
+          'woNo',
+          'Work Order Number',
+          entityEndpoint: '/api/work-order',
+          optionLabelKey: 'woNo',
+        ),
         RecordField('woTitle', 'Work Order Title'),
-        RecordField('tenderNo', 'Tender Number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+        RecordField(
+          'tenderNo',
+          'Tender Number',
+          entityEndpoint: '/api/tender',
+          optionLabelKey: 'tenderNo',
+        ),
         RecordField('tenderDesc', 'Tender Description'),
         RecordField('invoiceNo', 'Invoice Number'),
         RecordField('invoiceDate', 'Invoice Date (YYYY-MM-DD)'),
         RecordField('dueDate', 'Due Date (YYYY-MM-DD)'),
         RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
         RecordField('subVertical', 'Sub-Vertical', required: true),
-        RecordField('owner', 'Owner', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-        RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
+        RecordField(
+          'owner',
+          'Owner',
+          entityEndpoint: '/api/employee',
+          optionLabelKey: 'name',
+        ),
+        RecordField(
+          'state',
+          'State',
+          entityEndpoint: '/api/country-info/states?country=India',
+          optionLabelKey: 'state',
+        ),
       ],
     );
     if (saved && mounted) {
@@ -74,8 +111,25 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
           recordId: receivable.id,
           initialValues: details,
           fields: const [
-            RecordField('paymentFrom', 'Payment From', required: true, entityEndpoint: '/api/client', optionLabelKey: 'client'),
-            RecordField('type', 'Receivable Type', required: true, systemListName: 'receivable type', staticOptions: ['Invoice Payment', 'EMD Refund', 'Document Fee Refund', 'Security Deposit']),
+            RecordField(
+              'paymentFrom',
+              'Payment From',
+              required: true,
+              entityEndpoint: '/api/client',
+              optionLabelKey: 'client',
+            ),
+            RecordField(
+              'type',
+              'Receivable Type',
+              required: true,
+              systemListName: 'receivable type',
+              staticOptions: [
+                'Invoice Payment',
+                'EMD Refund',
+                'Document Fee Refund',
+                'Security Deposit',
+              ],
+            ),
             RecordField(
               'receivableAmount',
               'Receivable Amount',
@@ -89,20 +143,48 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
             RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
             RecordField('otherDeduction', 'Other Deduction', numeric: true),
             RecordField('receivedAmount', 'Received Amount', numeric: true),
-            RecordField('balanceReceivableAmount', 'Balance Amount', numeric: true),
+            RecordField(
+              'balanceReceivableAmount',
+              'Balance Amount',
+              numeric: true,
+            ),
             RecordField('description', 'Description', multiline: true),
-            RecordField('woNo', 'Work Order Number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
+            RecordField(
+              'woNo',
+              'Work Order Number',
+              entityEndpoint: '/api/work-order',
+              optionLabelKey: 'woNo',
+            ),
             RecordField('woTitle', 'Work Order Title'),
-            RecordField('tenderNo', 'Tender Number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+            RecordField(
+              'tenderNo',
+              'Tender Number',
+              entityEndpoint: '/api/tender',
+              optionLabelKey: 'tenderNo',
+            ),
             RecordField('tenderDesc', 'Tender Description'),
             RecordField('invoiceNo', 'Invoice Number'),
             RecordField('invoiceDate', 'Invoice Date'),
             RecordField('dueDate', 'Due Date'),
             RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
             RecordField('subVertical', 'Sub-Vertical'),
-            RecordField('owner', 'Owner', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-            RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
-            RecordField('status', 'Status', staticOptions: ['Pending', 'Received', 'Partial', 'Cancelled']),
+            RecordField(
+              'owner',
+              'Owner',
+              entityEndpoint: '/api/employee',
+              optionLabelKey: 'name',
+            ),
+            RecordField(
+              'state',
+              'State',
+              entityEndpoint: '/api/country-info/states?country=India',
+              optionLabelKey: 'state',
+            ),
+            RecordField(
+              'status',
+              'Status',
+              staticOptions: ['Pending', 'Received', 'Partial', 'Cancelled'],
+            ),
           ],
         );
         if (saved && mounted) {
@@ -221,10 +303,8 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                 if (r.error != null && r.receivables.isEmpty) {
                   return AppError(
                     message: r.error!,
-                    onRetry: () => r.loadReceivables(
-                      refresh: true,
-                      search: _search,
-                    ),
+                    onRetry: () =>
+                        r.loadReceivables(refresh: true, search: _search),
                   );
                 }
                 final list = r.receivables;
@@ -236,10 +316,8 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () => r.loadReceivables(
-                    refresh: true,
-                    search: _search,
-                  ),
+                  onRefresh: () =>
+                      r.loadReceivables(refresh: true, search: _search),
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -254,111 +332,144 @@ class _ReceivableListScreenState extends State<ReceivableListScreen> {
                         );
                       }
                       final rec = list[i];
-                final statusColor = _statusColor(rec.status);
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.divider, width: 1),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.03),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => _openReceivable(rec),
-                    child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            EmployeeAvatar(
-                              name: rec.paymentFrom.isNotEmpty ? rec.paymentFrom : 'Receivable',
-                              photo: rec.raw['ownerPhoto']?.toString(),
-                              radius: 22,
+                      final statusColor = _statusColor(rec.status);
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppTheme.divider, width: 1),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.03),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                  rec.paymentFrom,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                    color: AppTheme.textPrimary,
+                          ],
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => _openReceivable(rec),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 22,
+                                      backgroundColor: AppTheme.receivableColor
+                                          .withValues(alpha: .12),
+                                      child: const Icon(
+                                        Icons.account_balance_wallet_rounded,
+                                        color: AppTheme.receivableColor,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        rec.paymentFrom,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                          color: AppTheme.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '₹${rec.amount.toStringAsFixed(0)}',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppTheme.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if ((rec.raw['owner']
+                                        ?.toString()
+                                        .trim()
+                                        .isNotEmpty ??
+                                    false)) ...[
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      EmployeeAvatar(
+                                        name: rec.raw['owner'].toString(),
+                                        photo: rec.raw['ownerPhoto']
+                                            ?.toString(),
+                                        radius: 14,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Expanded(
+                                        child: Text(
+                                          'Owner: ${rec.raw['owner']}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppTheme.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                              ),
-                            ),
-                            Text(
-                              '₹${rec.amount.toStringAsFixed(0)}',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: statusColor.withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                rec.status,
-                                style: TextStyle(
-                                  color: statusColor,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                ],
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withOpacity(0.12),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        rec.status,
+                                        style: TextStyle(
+                                          color: statusColor,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    if (rec.dueDate != null) ...[
+                                      const Icon(
+                                        Icons.calendar_today_rounded,
+                                        size: 12,
+                                        color: AppTheme.textTertiary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Due: ${DateFormatUtils.formatDate(rec.dueDate)}',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppTheme.textTertiary,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                              ),
+                              ],
                             ),
-                            const Spacer(),
-                            if (rec.dueDate != null) ...[
-                              const Icon(
-                                Icons.calendar_today_rounded,
-                                size: 12,
-                                color: AppTheme.textTertiary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Due: ${DateFormatUtils.formatDate(rec.dueDate)}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppTheme.textTertiary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        );
-      },
-    ),
-  ),
-],
-),
-);
+        ],
+      ),
+    );
   }
 
   Color _statusColor(String status) {

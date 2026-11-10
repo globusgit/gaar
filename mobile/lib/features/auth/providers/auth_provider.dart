@@ -1,6 +1,7 @@
 library mobile.features.auth.providers.auth_provider;
 
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mobile/core/api/api_client.dart';
@@ -11,8 +12,8 @@ import 'package:mobile/features/auth/models/auth_models.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider({ApiClient? client, TokenStorage? storage})
-      : _client = client ?? ApiClient(),
-        _storage = storage ?? TokenStorage();
+    : _client = client ?? ApiClient(),
+      _storage = storage ?? TokenStorage();
 
   final ApiClient _client;
   final TokenStorage _storage;
@@ -35,10 +36,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final response = await _client.post(
         Endpoints.signIn,
-        body: LoginRequest(
-          username: username,
-          password: password,
-        ).toJson(),
+        body: LoginRequest(username: username, password: password).toJson(),
       );
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -52,6 +50,7 @@ class AuthProvider extends ChangeNotifier {
       _orgId = loginResp.orgId;
       _isAuthenticated = true;
       notifyListeners();
+      unawaited(_loadEmployeeProfile());
       return true;
     } on ApiException catch (e) {
       _error = e.message;
@@ -85,6 +84,7 @@ class AuthProvider extends ChangeNotifier {
       _orgId = orgId;
       _isAuthenticated = true;
       notifyListeners();
+      unawaited(_loadEmployeeProfile());
       return true;
     } catch (_) {
       _isAuthenticated = false;
@@ -103,6 +103,33 @@ class AuthProvider extends ChangeNotifier {
     _isAuthenticated = false;
     _clearError();
     notifyListeners();
+  }
+
+  Future<void> _loadEmployeeProfile() async {
+    final current = _user;
+    if (current == null || current.username.isEmpty) return;
+    try {
+      final response = await _client.get(
+        '/api/employee/profile',
+        query: {'empId': current.username},
+      );
+      final decoded = jsonDecode(response.body);
+      final profile = decoded is Map && decoded['data'] is Map
+          ? Map<String, dynamic>.from(decoded['data'] as Map)
+          : null;
+      if (profile == null) return;
+      final hydrated = AuthUser.fromJson({
+        ...current.toJson(),
+        'employeeName': profile['name'] ?? current.employeeName,
+        'photo': profile['photo'] ?? current.photo,
+        'orgName': profile['orgName'] ?? current.orgName,
+      });
+      _user = hydrated;
+      await _storage.saveUser(hydrated.toJson());
+      notifyListeners();
+    } catch (_) {
+      // Keep the locally stored login profile if profile lookup is unavailable.
+    }
   }
 
   void _setLoading(bool value) {

@@ -56,18 +56,21 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
     if (refresh) {
       _page = 1;
     }
-    return context.read<PaymentProvider>().loadPayments(
-      refresh: refresh,
-      search: _search,
-      status: _status,
-      page: _page,
-      limit: _limit,
-      sortField: _sortField,
-      sortOrder: _sortOrder,
-    ).then((_) {
-      if (!mounted) return;
-      // sync page if provider advanced
-    });
+    return context
+        .read<PaymentProvider>()
+        .loadPayments(
+          refresh: refresh,
+          search: _search,
+          status: _status,
+          page: _page,
+          limit: _limit,
+          sortField: _sortField,
+          sortOrder: _sortOrder,
+        )
+        .then((_) {
+          if (!mounted) return;
+          // sync page if provider advanced
+        });
   }
 
   void _onSearchChanged(String value) {
@@ -115,7 +118,10 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
     final title = requestNo == null || requestNo.isEmpty
         ? payment.type
         : requestNo;
-    final statusStr = (details['status'] ?? payment.status ?? '').toString().toLowerCase().trim();
+    final statusStr = (details['status'] ?? payment.status ?? '')
+        .toString()
+        .toLowerCase()
+        .trim();
     final isPaid = statusStr == 'paid' || statusStr == 'completed';
 
     await showRecordDetails(
@@ -132,34 +138,96 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
                 recordId: payment.id,
                 initialValues: details,
                 fields: const [
-                  RecordField('paymentType', 'Payment type', required: true, systemListName: 'payment type'),
+                  RecordField(
+                    'paymentType',
+                    'Payment type',
+                    required: true,
+                    systemListName: 'payment type',
+                  ),
                   RecordField('frType', 'FR type', systemListName: 'fr type'),
                   RecordField('requestNo', 'Request number'),
                   RecordField('description', 'Description', multiline: true),
-                  RecordField('paymentPriority', 'Priority', staticOptions: ['Low', 'Medium', 'High']),
-                  RecordField('paymentTo', 'Payee', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-                  RecordField('requestedBy', 'Requested by', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-                  RecordField('requestAmount', 'Requested amount', numeric: true),
+                  RecordField(
+                    'paymentPriority',
+                    'Priority',
+                    staticOptions: ['Low', 'Medium', 'High'],
+                  ),
+                  RecordField(
+                    'paymentTo',
+                    'Payee',
+                    entityEndpoint: '/api/employee',
+                    optionLabelKey: 'name',
+                  ),
+                  RecordField(
+                    'requestedBy',
+                    'Requested by',
+                    entityEndpoint: '/api/employee',
+                    optionLabelKey: 'name',
+                  ),
+                  RecordField(
+                    'requestAmount',
+                    'Requested amount',
+                    numeric: true,
+                  ),
                   RecordField('paidAmount', 'Paid amount', numeric: true),
                   RecordField('balanceAmount', 'Balance amount', numeric: true),
                   RecordField('baseAmount', 'Base amount', numeric: true),
                   RecordField('gstAmount', 'GST amount', numeric: true),
                   RecordField('gstDeduction', 'GST deduction', numeric: true),
                   RecordField('tdsDeduction', 'TDS deduction', numeric: true),
-                  RecordField('penaltyDeduction', 'Penalty deduction', numeric: true),
-                  RecordField('otherDeduction', 'Other deduction', numeric: true),
+                  RecordField(
+                    'penaltyDeduction',
+                    'Penalty deduction',
+                    numeric: true,
+                  ),
+                  RecordField(
+                    'otherDeduction',
+                    'Other deduction',
+                    numeric: true,
+                  ),
                   RecordField('dueDate', 'Due date'),
                   RecordField('paidDate', 'Paid date'),
                   RecordField('invoiceNo', 'Invoice number'),
                   RecordField('invoiceDate', 'Invoice date'),
-                  RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
+                  RecordField(
+                    'vertical',
+                    'Vertical',
+                    systemListName: 'VERTICAL',
+                  ),
                   RecordField('subVertical', 'Sub-vertical'),
-                  RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
-                  RecordField('woNo', 'Work order number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
+                  RecordField(
+                    'state',
+                    'State',
+                    entityEndpoint: '/api/country-info/states?country=India',
+                    optionLabelKey: 'state',
+                  ),
+                  RecordField(
+                    'woNo',
+                    'Work order number',
+                    entityEndpoint: '/api/work-order',
+                    optionLabelKey: 'woNo',
+                  ),
                   RecordField('woTitle', 'Work order title'),
-                  RecordField('tenderNo', 'Tender number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+                  RecordField(
+                    'tenderNo',
+                    'Tender number',
+                    entityEndpoint: '/api/tender',
+                    optionLabelKey: 'tenderNo',
+                  ),
                   RecordField('tenderDesc', 'Tender description'),
-                  RecordField('status', 'Status', staticOptions: ['Pending Payment', 'Pending', 'Paid', 'Partially Paid', 'Partial', 'Cheque Issued', 'Cancelled']),
+                  RecordField(
+                    'status',
+                    'Status',
+                    staticOptions: [
+                      'Pending Payment',
+                      'Pending',
+                      'Paid',
+                      'Partially Paid',
+                      'Partial',
+                      'Cheque Issued',
+                      'Cancelled',
+                    ],
+                  ),
                 ],
               );
               if (saved && mounted) await _load(refresh: true);
@@ -319,7 +387,10 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
                             vertical: 8,
                           ),
                         ),
-                        style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                         items: [
                           const DropdownMenuItem(
                             value: '',
@@ -360,7 +431,10 @@ class _PaymentListScreenState extends State<PaymentListScreen> {
                             vertical: 8,
                           ),
                         ),
-                        style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                         items: _sortFields.entries
                             .map(
                               (entry) => DropdownMenuItem(
@@ -627,13 +701,37 @@ class _PaymentCard extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _StatusChip(label: payment.status, color: statusColor),
-                      Text(
-                        'To: ${_text('paymentTo')}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.textSecondary,
+                      if (payment.raw['paymentTo'] != null &&
+                          payment.raw['paymentTo'].toString().trim().isNotEmpty)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (payment.raw['paymentToIsPerson'] == true) ...[
+                              EmployeeAvatar(
+                                name: payment.raw['paymentTo'].toString(),
+                                photo: payment.raw['paymentToPhoto']
+                                    ?.toString(),
+                                radius: 10,
+                              ),
+                              const SizedBox(width: 5),
+                            ],
+                            Text(
+                              'To: ${_text('paymentTo')}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Text(
+                          'To: ${_text('paymentTo')}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppTheme.textSecondary,
+                          ),
                         ),
-                      ),
                       Text(
                         'Due: ${DateFormatUtils.formatDate(_text('dueDate', ''))}',
                         style: const TextStyle(

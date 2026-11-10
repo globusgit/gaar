@@ -11,8 +11,8 @@ import 'package:mobile/features/dashboard/models/dashboard_models.dart';
 
 class DashboardProvider extends ChangeNotifier {
   DashboardProvider({ApiClient? client, TokenStorage? storage})
-      : _client = client ?? ApiClient(),
-        _storage = storage ?? TokenStorage();
+    : _client = client ?? ApiClient(),
+      _storage = storage ?? TokenStorage();
 
   final ApiClient _client;
   final TokenStorage _storage;
@@ -37,7 +37,10 @@ class DashboardProvider extends ChangeNotifier {
 
       // Scoped count check for fund requests (non-admins see only their own FRs)
       try {
-        final frRes = await _client.get('/api/fund-request', query: {'limit': '1'});
+        final frRes = await _client.get(
+          '/api/fund-request',
+          query: {'limit': '1'},
+        );
         final frDecoded = ApiResponse.decodeMap(frRes.body);
         if (frDecoded['total'] is num) {
           data['totalFundRequests'] = (frDecoded['total'] as num).toInt();
@@ -61,11 +64,7 @@ class DashboardProvider extends ChangeNotifier {
       final orgId = await _storage.getOrgId();
       final response = await _client.get(
         '/api/activity-log',
-        query: {
-          'orgId': orgId ?? '',
-          'page': '1',
-          'limit': '10',
-        },
+        query: {'orgId': orgId ?? '', 'page': '1', 'limit': '10'},
       );
       _activities = ApiResponse.decodeList(response.body)
           .map(RecentActivity.fromJson)

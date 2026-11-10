@@ -6,10 +6,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:mobile/core/api/api_client.dart';
-import 'package:mobile/core/storage/token_storage.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
@@ -34,6 +35,9 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
   Timer? _debounce;
   String _scope = 'all';
   String _status = '';
+  PlatformFile? _selectedAttachment;
+  bool _uploadingAttachment = false;
+  final _invoiceNumberController = TextEditingController();
 
   Future<void> _createFundRequest() async {
     final user = context.read<AuthProvider>().user;
@@ -44,9 +48,25 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
       endpoint: '/api/fund-request',
       initialValues: {'requestedBy': defaultRequester},
       fields: const [
-        RecordField('frType', 'Request type', required: true, systemListName: 'fr type'),
-        RecordField('paymentType', 'Payment type', required: true, systemListName: 'payment type'),
-        RecordField('requestedBy', 'Requested By', required: true, entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+        RecordField(
+          'frType',
+          'Request type',
+          required: true,
+          systemListName: 'fr type',
+        ),
+        RecordField(
+          'paymentType',
+          'Payment type',
+          required: true,
+          systemListName: 'payment type',
+        ),
+        RecordField(
+          'requestedBy',
+          'Requested By',
+          required: true,
+          entityEndpoint: '/api/employee',
+          optionLabelKey: 'name',
+        ),
         RecordField('amount', 'Gross Amount', required: true, numeric: true),
         RecordField('baseAmount', 'Base Amount', numeric: true),
         RecordField('gstAmount', 'GST Amount', numeric: true),
@@ -54,26 +74,55 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
         RecordField('tdsDeduction', 'TDS Deduction', numeric: true),
         RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
         RecordField('otherDeduction', 'Other Deduction', numeric: true),
-        RecordField('paymentTo', 'Pay to', required: true, entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-        RecordField('paymentToType', 'Payee type', staticOptions: ['Employee', 'Client', 'Vendor']),
-        RecordField('paymentPriority', 'Priority', staticOptions: ['Low', 'Medium', 'High']),
+        RecordField(
+          'paymentTo',
+          'Pay to',
+          required: true,
+          entityEndpoint: '/api/employee',
+          optionLabelKey: 'name',
+        ),
+        RecordField(
+          'paymentToType',
+          'Payee type',
+          staticOptions: ['Employee', 'Client', 'Vendor'],
+        ),
+        RecordField(
+          'paymentPriority',
+          'Priority',
+          staticOptions: ['Low', 'Medium', 'High'],
+        ),
         RecordField(
           'description',
           'Description',
           required: true,
           multiline: true,
         ),
-        RecordField('woNo', 'Work order number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
+        RecordField(
+          'woNo',
+          'Work order number',
+          entityEndpoint: '/api/work-order',
+          optionLabelKey: 'woNo',
+        ),
         RecordField('woTitle', 'Work order title'),
         RecordField('woDepartment', 'Department'),
-        RecordField('tenderNo', 'Tender number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+        RecordField(
+          'tenderNo',
+          'Tender number',
+          entityEndpoint: '/api/tender',
+          optionLabelKey: 'tenderNo',
+        ),
         RecordField('tenderDesc', 'Tender description'),
         RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
         RecordField('subVertical', 'Sub-vertical'),
         RecordField('dueDate', 'Due date (YYYY-MM-DD)'),
         RecordField('invoiceNo', 'Invoice number'),
         RecordField('invoiceDate', 'Invoice date (YYYY-MM-DD)'),
-        RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
+        RecordField(
+          'state',
+          'State',
+          entityEndpoint: '/api/country-info/states?country=India',
+          optionLabelKey: 'state',
+        ),
         RecordField('bgMaturityDate', 'BG Maturity Date (YYYY-MM-DD)'),
       ],
     );
@@ -116,27 +165,26 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
     }
 
     try {
-      await client.put(
-        '/api/fund-request/${request.id}',
-        body: body,
-      );
+      await client.put('/api/fund-request/${request.id}', body: body);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(successMsg)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(successMsg)));
       context.read<FundRequestProvider>().loadFundRequests(refresh: true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed: $e')));
     }
   }
 
   Future<void> _openFundRequest(dynamic request) async {
     final details = request.toJson();
     final user = context.read<AuthProvider>().user;
-    final isDirector = user?.role == 'ADMIN' || user?.role == 'SYS_ADMIN' || user?.role == 'MANAGER' || user?.role == 'DIRECTOR';
+    final isDirector =
+        user?.role == 'ADMIN' ||
+        user?.role == 'SYS_ADMIN' ||
+        user?.role == 'MANAGER' ||
+        user?.role == 'DIRECTOR';
     final isAuthorized = request.isAuthorized == true;
     final isApproved = request.isApproved == true;
     final isRejected = request.status == 'Rejected';
@@ -150,7 +198,10 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
       final decodedDocs = jsonDecode(docsRes.body);
       final rawDocs = decodedDocs is Map ? decodedDocs['data'] : decodedDocs;
       if (rawDocs is List) {
-        docs = rawDocs.whereType<Map>().map((d) => Map<String, dynamic>.from(d)).toList();
+        docs = rawDocs
+            .whereType<Map>()
+            .map((d) => Map<String, dynamic>.from(d))
+            .toList();
       }
     } catch (_) {}
 
@@ -201,40 +252,134 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                             recordId: request.id,
                             initialValues: details,
                             fields: const [
-                              RecordField('frType', 'Request type', systemListName: 'fr type'),
-                              RecordField('paymentType', 'Payment type', systemListName: 'payment type'),
-                              RecordField('requestedBy', 'Requested By', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-                              RecordField('amount', 'Gross Amount', required: true, numeric: true),
-                              RecordField('baseAmount', 'Base Amount', numeric: true),
-                              RecordField('gstAmount', 'GST Amount', numeric: true),
-                              RecordField('gstDeduction', 'GST Deduction', numeric: true),
-                              RecordField('tdsDeduction', 'TDS Deduction', numeric: true),
-                              RecordField('penaltyDeduction', 'Penalty Deduction', numeric: true),
-                              RecordField('otherDeduction', 'Other Deduction', numeric: true),
-                              RecordField('paymentTo', 'Pay to', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
-                              RecordField('paymentToType', 'Payee type', staticOptions: ['Employee', 'Client', 'Vendor']),
-                              RecordField('paymentPriority', 'Priority', staticOptions: ['Low', 'Medium', 'High']),
-                              RecordField('description', 'Description', multiline: true),
-                              RecordField('woNo', 'Work order number', entityEndpoint: '/api/work-order', optionLabelKey: 'woNo'),
+                              RecordField(
+                                'frType',
+                                'Request type',
+                                systemListName: 'fr type',
+                              ),
+                              RecordField(
+                                'paymentType',
+                                'Payment type',
+                                systemListName: 'payment type',
+                              ),
+                              RecordField(
+                                'requestedBy',
+                                'Requested By',
+                                entityEndpoint: '/api/employee',
+                                optionLabelKey: 'name',
+                              ),
+                              RecordField(
+                                'amount',
+                                'Gross Amount',
+                                required: true,
+                                numeric: true,
+                              ),
+                              RecordField(
+                                'baseAmount',
+                                'Base Amount',
+                                numeric: true,
+                              ),
+                              RecordField(
+                                'gstAmount',
+                                'GST Amount',
+                                numeric: true,
+                              ),
+                              RecordField(
+                                'gstDeduction',
+                                'GST Deduction',
+                                numeric: true,
+                              ),
+                              RecordField(
+                                'tdsDeduction',
+                                'TDS Deduction',
+                                numeric: true,
+                              ),
+                              RecordField(
+                                'penaltyDeduction',
+                                'Penalty Deduction',
+                                numeric: true,
+                              ),
+                              RecordField(
+                                'otherDeduction',
+                                'Other Deduction',
+                                numeric: true,
+                              ),
+                              RecordField(
+                                'paymentTo',
+                                'Pay to',
+                                entityEndpoint: '/api/employee',
+                                optionLabelKey: 'name',
+                              ),
+                              RecordField(
+                                'paymentToType',
+                                'Payee type',
+                                staticOptions: ['Employee', 'Client', 'Vendor'],
+                              ),
+                              RecordField(
+                                'paymentPriority',
+                                'Priority',
+                                staticOptions: ['Low', 'Medium', 'High'],
+                              ),
+                              RecordField(
+                                'description',
+                                'Description',
+                                multiline: true,
+                              ),
+                              RecordField(
+                                'woNo',
+                                'Work order number',
+                                entityEndpoint: '/api/work-order',
+                                optionLabelKey: 'woNo',
+                              ),
                               RecordField('woTitle', 'Work order title'),
                               RecordField('woDepartment', 'Department'),
-                              RecordField('tenderNo', 'Tender number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+                              RecordField(
+                                'tenderNo',
+                                'Tender number',
+                                entityEndpoint: '/api/tender',
+                                optionLabelKey: 'tenderNo',
+                              ),
                               RecordField('tenderDesc', 'Tender description'),
-                              RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
+                              RecordField(
+                                'vertical',
+                                'Vertical',
+                                systemListName: 'VERTICAL',
+                              ),
                               RecordField('subVertical', 'Sub-vertical'),
                               RecordField('dueDate', 'Due date'),
                               RecordField('invoiceNo', 'Invoice number'),
                               RecordField('invoiceDate', 'Invoice date'),
-                              RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
+                              RecordField(
+                                'state',
+                                'State',
+                                entityEndpoint:
+                                    '/api/country-info/states?country=India',
+                                optionLabelKey: 'state',
+                              ),
                               RecordField('bgMaturityDate', 'BG Maturity Date'),
-                              RecordField('status', 'Status', staticOptions: ['Pending Approval', 'Pending Authorization', 'Pending Payment', 'Authorized', 'Rejected']),
+                              RecordField(
+                                'status',
+                                'Status',
+                                staticOptions: [
+                                  'Pending Approval',
+                                  'Pending Authorization',
+                                  'Pending Payment',
+                                  'Authorized',
+                                  'Rejected',
+                                ],
+                              ),
                             ],
                           );
                           if (saved && mounted) {
-                            await context.read<FundRequestProvider>().loadFundRequests(refresh: true);
+                            await context
+                                .read<FundRequestProvider>()
+                                .loadFundRequests(refresh: true);
                           }
                         },
-                        icon: const Icon(Icons.edit_outlined, color: AppTheme.primary),
+                        icon: const Icon(
+                          Icons.edit_outlined,
+                          color: AppTheme.primary,
+                        ),
                       ),
                   ],
                 ),
@@ -242,7 +387,10 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
               if (isDirector && !isAuthorized && !isRejected)
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   color: AppTheme.surfaceVariant,
                   child: Wrap(
                     spacing: 8,
@@ -253,26 +401,45 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                         FilledButton.icon(
                           onPressed: () {
                             Navigator.pop(sheetContext);
-                            _handleDirectorAction('approve', request, user?.employeeName ?? user?.username ?? '');
+                            _handleDirectorAction(
+                              'approve',
+                              request,
+                              user?.employeeName ?? user?.username ?? '',
+                            );
                           },
-                          style: FilledButton.styleFrom(backgroundColor: AppTheme.success),
-                          icon: const Icon(Icons.check_circle_outline, size: 16),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.success,
+                          ),
+                          icon: const Icon(
+                            Icons.check_circle_outline,
+                            size: 16,
+                          ),
                           label: const Text('Approve'),
                         ),
                       if (isApproved && !isAuthorized) ...[
                         FilledButton.icon(
                           onPressed: () {
                             Navigator.pop(sheetContext);
-                            _handleDirectorAction('authorize', request, user?.employeeName ?? user?.username ?? '');
+                            _handleDirectorAction(
+                              'authorize',
+                              request,
+                              user?.employeeName ?? user?.username ?? '',
+                            );
                           },
-                          style: FilledButton.styleFrom(backgroundColor: AppTheme.success),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.success,
+                          ),
                           icon: const Icon(Icons.verified_outlined, size: 16),
                           label: const Text('Authorize'),
                         ),
                         OutlinedButton.icon(
                           onPressed: () {
                             Navigator.pop(sheetContext);
-                            _handleDirectorAction('unapprove', request, user?.employeeName ?? user?.username ?? '');
+                            _handleDirectorAction(
+                              'unapprove',
+                              request,
+                              user?.employeeName ?? user?.username ?? '',
+                            );
                           },
                           icon: const Icon(Icons.undo, size: 16),
                           label: const Text('Unapprove'),
@@ -282,9 +449,15 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                         OutlinedButton.icon(
                           onPressed: () {
                             Navigator.pop(sheetContext);
-                            _handleDirectorAction('reject', request, user?.employeeName ?? user?.username ?? '');
+                            _handleDirectorAction(
+                              'reject',
+                              request,
+                              user?.employeeName ?? user?.username ?? '',
+                            );
                           },
-                          style: OutlinedButton.styleFrom(foregroundColor: AppTheme.danger),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.danger,
+                          ),
                           icon: const Icon(Icons.cancel_outlined, size: 16),
                           label: const Text('Reject'),
                         ),
@@ -296,13 +469,106 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
+                    for (final person in [
+                      ('Requested by', 'requestedBy', 'requestedByPhoto', true),
+                      (
+                        'Pay to',
+                        'paymentTo',
+                        'paymentToPhoto',
+                        details['paymentToIsPerson'] == true,
+                      ),
+                      ('Approved by', 'approvedBy', 'approvedByPhoto', true),
+                      (
+                        'Authorized by',
+                        'authorizedBy',
+                        'authorizedByPhoto',
+                        true,
+                      ),
+                      ('Rejected by', 'rejectedBy', 'rejectedByPhoto', true),
+                    ])
+                      if ((details[person.$2]?.toString().trim().isNotEmpty ??
+                              false) &&
+                          details[person.$2]?.toString() != 'null')
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceVariant,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              if (person.$4) ...[
+                                EmployeeAvatar(
+                                  name: details[person.$2].toString(),
+                                  photo: details[person.$3]?.toString(),
+                                  radius: 20,
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      person.$1,
+                                      style: const TextStyle(
+                                        color: AppTheme.textSecondary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      details[person.$2].toString(),
+                                      style: const TextStyle(
+                                        color: AppTheme.textPrimary,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     for (final entry in details.entries.where(
-                      (e) => !['_id', 'id', 'orgId', '__v', 'requestedById', 'approvedById', 'authorizedById'].contains(e.key),
+                      (e) => ![
+                        '_id',
+                        'id',
+                        'orgId',
+                        '__v',
+                        'requestedById',
+                        'approvedById',
+                        'authorizedById',
+                        'requestedBy',
+                        'requestedByPhoto',
+                        'requestedByIsPerson',
+                        'paymentTo',
+                        'paymentToPhoto',
+                        'paymentToIsPerson',
+                        'approvedBy',
+                        'approvedByPhoto',
+                        'approvedByIsPerson',
+                        'authorizedBy',
+                        'authorizedByPhoto',
+                        'authorizedByIsPerson',
+                        'rejectedBy',
+                        'rejectedByPhoto',
+                        'rejectedByIsPerson',
+                      ].contains(e.key),
                     ))
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: AppTheme.surfaceVariant,
                             borderRadius: BorderRadius.circular(12),
@@ -344,13 +610,86 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                         color: AppTheme.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppTheme.divider),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Upload an attachment',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _invoiceNumberController,
+                            decoration: const InputDecoration(
+                              labelText: 'Invoice number (optional)',
+                              prefixIcon: Icon(Icons.receipt_long_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: _uploadingAttachment
+                                ? null
+                                : _pickAttachment,
+                            icon: const Icon(Icons.attach_file),
+                            label: Text(
+                              _selectedAttachment?.name ?? 'Choose file',
+                            ),
+                          ),
+                          if (_selectedAttachment != null)
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _uploadingAttachment
+                                    ? null
+                                    : () => _uploadAttachment(
+                                        request,
+                                        sheetContext,
+                                      ),
+                                icon: _uploadingAttachment
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(Icons.cloud_upload_outlined),
+                                label: Text(
+                                  _uploadingAttachment
+                                      ? 'Uploading…'
+                                      : 'Upload file',
+                                ),
+                              ),
+                            ),
+                          const Text(
+                            'Files up to 20 MB.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     if (docs.isEmpty)
                       const Padding(
                         padding: EdgeInsets.only(bottom: 12),
                         child: Text(
                           'No document attachments uploaded yet.',
-                          style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                          style: TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
                       )
                     else
@@ -364,29 +703,65 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.insert_drive_file_outlined, color: AppTheme.primary, size: 20),
+                              _attachmentThumbnail(doc),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      doc['fileName']?.toString() ?? 'Attachment',
-                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                      doc['fileName']?.toString() ??
+                                          'Attachment',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                    if (doc['invoiceNo'] != null && doc['invoiceNo'].toString().isNotEmpty)
+                                    if (doc['invoiceNo'] != null &&
+                                        doc['invoiceNo'].toString().isNotEmpty)
                                       Text(
                                         'Invoice: ${doc['invoiceNo']}',
-                                        style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppTheme.textSecondary,
+                                        ),
                                       ),
                                   ],
                                 ),
                               ),
-                              TextButton.icon(
-                                onPressed: () => _openAttachmentFile(doc),
-                                icon: const Icon(Icons.visibility_outlined, size: 16),
-                                label: const Text('View'),
+                              Wrap(
+                                spacing: 0,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Preview attachment',
+                                    onPressed: () => _previewAttachment(doc),
+                                    icon: const Icon(
+                                      Icons.visibility_outlined,
+                                      color: AppTheme.primary,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Download',
+                                    onPressed: () => _saveAttachment(doc),
+                                    icon: const Icon(
+                                      Icons.download_outlined,
+                                      color: AppTheme.primary,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete attachment',
+                                    onPressed: () => _deleteAttachment(
+                                      doc,
+                                      request,
+                                      sheetContext,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      color: AppTheme.danger,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -401,27 +776,287 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
     );
   }
 
-  Future<void> _openAttachmentFile(Map<String, dynamic> doc) async {
+  Future<void> _saveAttachment(Map<String, dynamic> doc) async {
     try {
-      final rawPath = doc['filePath']?.toString() ?? '';
-      final fileName = doc['fileName']?.toString() ?? 'attachment';
-      final path = rawPath.startsWith('/') ? rawPath : '/$rawPath';
-
-      final response = await context.read<ApiClient>().get(path);
-      final tempDir = await getTemporaryDirectory();
-      final file = File('${tempDir.path}/$fileName');
-      await file.writeAsBytes(response.bodyBytes);
-
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: fileName,
+      final file = await _downloadAttachment(doc);
+      final saved = await FilePicker.saveFile(
+        fileName: doc['fileName']?.toString() ?? 'attachment',
+        bytes: await file.readAsBytes(),
+        mimeType: doc['fileType']?.toString() ?? 'application/octet-stream',
       );
-    } catch (e) {
-      if (mounted) {
+      if (saved != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open file: $e')),
+          const SnackBar(content: Text('File saved successfully.')),
         );
       }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not save file: $error')));
+      }
+    }
+  }
+
+  Future<void> _deleteAttachment(
+    Map<String, dynamic> doc,
+    dynamic request,
+    BuildContext sheetContext,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete attachment?'),
+        content: Text('Delete ${doc['fileName'] ?? 'this file'}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await context.read<ApiClient>().delete(
+        '/api/fund-request/documents/${doc['_id']}',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Attachment deleted.')));
+      Navigator.of(sheetContext).pop();
+      await _openFundRequest(request);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not delete attachment: $error')),
+        );
+    }
+  }
+
+  Future<void> _pickAttachment() async {
+    try {
+      final file = await FilePicker.pickFile(type: FileType.any);
+      if (file == null) return;
+      if ((await file.length() ?? 0) > 20 * 1024 * 1024) {
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Choose a file smaller than 20 MB.')),
+          );
+        return;
+      }
+      setState(() => _selectedAttachment = file);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not select file: $error')),
+        );
+    }
+  }
+
+  Future<void> _uploadAttachment(
+    dynamic request,
+    BuildContext sheetContext,
+  ) async {
+    final file = _selectedAttachment;
+    if (file == null) return;
+    setState(() => _uploadingAttachment = true);
+    try {
+      await context.read<ApiClient>().postMultipart(
+        '/api/fund-request/upload',
+        fields: {
+          'requestNo': request.frNo.toString(),
+          'invoiceNo': _invoiceNumberController.text.trim(),
+        },
+        files: {
+          'file': [
+            MultipartUploadFile(
+              fileName: file.name,
+              bytes: await file.readAsBytes(),
+            ),
+          ],
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedAttachment = null;
+        _invoiceNumberController.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('File uploaded successfully.')),
+      );
+      Navigator.of(sheetContext).pop();
+      await _openFundRequest(request);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Upload failed: $error')));
+    } finally {
+      if (mounted) setState(() => _uploadingAttachment = false);
+    }
+  }
+
+  Future<File> _downloadAttachment(Map<String, dynamic> doc) async {
+    final rawPath = doc['filePath']?.toString() ?? '';
+    final fileName = doc['fileName']?.toString() ?? 'attachment';
+    final path = rawPath.startsWith('/') ? rawPath : '/$rawPath';
+    final response = await context.read<ApiClient>().get(path);
+    final tempDir = await getTemporaryDirectory();
+    final file = File('${tempDir.path}/$fileName');
+    await file.writeAsBytes(response.bodyBytes);
+    return file;
+  }
+
+  Widget _attachmentThumbnail(Map<String, dynamic> doc) {
+    final type = doc['fileType']?.toString().toLowerCase() ?? '';
+    if (type.startsWith('image/')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: FutureBuilder<File>(
+            future: _downloadAttachment(doc),
+            builder: (context, snapshot) => snapshot.hasData
+                ? Image.file(snapshot.data!, fit: BoxFit.cover)
+                : Container(
+                    color: AppTheme.primary.withValues(alpha: .08),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.image_outlined,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
+    final icon = type == 'application/pdf'
+        ? Icons.picture_as_pdf_outlined
+        : Icons.insert_drive_file_outlined;
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: AppTheme.primary.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, color: AppTheme.primary),
+    );
+  }
+
+  Future<void> _previewAttachment(Map<String, dynamic> doc) async {
+    final fileType = doc['fileType']?.toString().toLowerCase() ?? '';
+    final fileName = doc['fileName']?.toString() ?? 'Attachment';
+    if (fileType.startsWith('image/')) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(
+                fileName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              leading: IconButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(Icons.close),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: 'Download',
+                  onPressed: () => _saveAttachment(doc),
+                  icon: const Icon(Icons.download_outlined),
+                ),
+              ],
+            ),
+            body: Center(
+              child: InteractiveViewer(
+                minScale: .5,
+                maxScale: 5,
+                child: FutureBuilder<File>(
+                  future: _downloadAttachment(doc),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError)
+                      return const Text('Could not load image preview.');
+                    if (!snapshot.hasData)
+                      return const CircularProgressIndicator();
+                    return Image.file(snapshot.data!, fit: BoxFit.contain);
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    try {
+      final file = await _downloadAttachment(doc);
+      if (!mounted) return;
+      if (fileType == 'application/pdf') {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => Dialog.fullscreen(
+            child: Scaffold(
+              appBar: AppBar(
+                title: Text(
+                  fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                leading: IconButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close),
+                ),
+                actions: [
+                  IconButton(
+                    tooltip: 'Download',
+                    onPressed: () => _saveAttachment(doc),
+                    icon: const Icon(Icons.download_outlined),
+                  ),
+                ],
+              ),
+              body: PdfViewer.file(file.path),
+            ),
+          ),
+        );
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(fileName, maxLines: 2, overflow: TextOverflow.ellipsis),
+          content: const Text(
+            'Inline preview is unavailable for this file type. Open or share the downloaded file.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                await Share.shareXFiles([XFile(file.path)], text: fileName);
+              },
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('Open file'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Could not open file: $e')));
     }
   }
 
@@ -453,6 +1088,7 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
     _scrollController.dispose();
     _debounce?.cancel();
     _search.dispose();
+    _invoiceNumberController.dispose();
     super.dispose();
   }
 
@@ -484,10 +1120,12 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
     final lines = <String>[
       keys.map((field) => cell(field.$1)).join(','),
       ...fundRequests.map(
-        (fr) => keys.map((field) {
-          final raw = fr.toJson();
-          return cell(raw[field.$2]);
-        }).join(','),
+        (fr) => keys
+            .map((field) {
+              final raw = fr.toJson();
+              return cell(raw[field.$2]);
+            })
+            .join(','),
       ),
     ];
     await Clipboard.setData(ClipboardData(text: lines.join('\n')));
@@ -519,9 +1157,8 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
             icon: const Icon(Icons.refresh),
           ),
           IconButton(
-            onPressed: () => _copyCsv(
-              context.read<FundRequestProvider>().fundRequests,
-            ),
+            onPressed: () =>
+                _copyCsv(context.read<FundRequestProvider>().fundRequests),
             tooltip: 'Copy page as CSV',
             icon: const Icon(Icons.file_download_outlined),
           ),
@@ -543,9 +1180,7 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                   style: const TextStyle(color: Colors.white),
                   decoration: InputDecoration(
                     hintText: 'Search FR No, description, payee...',
-                    hintStyle: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
-                    ),
+                    hintStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
                     prefixIcon: Icon(
                       Icons.search,
                       color: Colors.white.withOpacity(0.85),
@@ -589,7 +1224,10 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                             vertical: 8,
                           ),
                         ),
-                        style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                         items: const [
                           DropdownMenuItem(
                             value: 'all',
@@ -628,7 +1266,10 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                             vertical: 8,
                           ),
                         ),
-                        style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                         items: const [
                           DropdownMenuItem(
                             value: '',
@@ -692,7 +1333,8 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    itemCount: fr.fundRequests.length + (fr.loadingMore ? 1 : 0),
+                    itemCount:
+                        fr.fundRequests.length + (fr.loadingMore ? 1 : 0),
                     itemBuilder: (_, i) {
                       if (i >= fr.fundRequests.length) {
                         return const Padding(
@@ -728,15 +1370,40 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    EmployeeAvatar(
-                                      name: (f.raw['paymentTo'] ?? f.raw['requestedBy'] ?? f.frNo).toString(),
-                                      photo: f.raw['paymentToPhoto']?.toString() ?? f.raw['requestedByPhoto']?.toString(),
-                                      radius: 22,
-                                    ),
+                                    if (f.raw['requestedBy'] != null &&
+                                        f.raw['requestedBy']
+                                            .toString()
+                                            .isNotEmpty)
+                                      EmployeeAvatar(
+                                        name: f.raw['requestedBy'].toString(),
+                                        photo: f.raw['requestedByPhoto']
+                                            ?.toString(),
+                                        radius: 22,
+                                      )
+                                    else if (f.raw['paymentToIsPerson'] == true)
+                                      EmployeeAvatar(
+                                        name:
+                                            f.raw['paymentTo']?.toString() ??
+                                            f.frNo,
+                                        photo: f.raw['paymentToPhoto']
+                                            ?.toString(),
+                                        radius: 22,
+                                      )
+                                    else
+                                      CircleAvatar(
+                                        radius: 22,
+                                        backgroundColor: AppTheme.fundReqColor
+                                            .withValues(alpha: .12),
+                                        child: const Icon(
+                                          Icons.request_quote_rounded,
+                                          color: AppTheme.fundReqColor,
+                                        ),
+                                      ),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             f.frNo,
@@ -802,7 +1469,9 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      f.isAuthorized ? 'Authorized' : 'Pending Auth',
+                                      f.isAuthorized
+                                          ? 'Authorized'
+                                          : 'Pending Auth',
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: f.isAuthorized

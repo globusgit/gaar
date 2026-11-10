@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:provider/provider.dart';
 
 class RecordField {
@@ -130,63 +131,78 @@ Future<bool> showRecordForm(
           Future.wait(
             fields.map((f) => loadOptionsForField(client, f, refresh)),
           ).then((_) {
-            final vertVal = (controllers['vertical']?.text.trim().isNotEmpty == true)
+            final vertVal =
+                (controllers['vertical']?.text.trim().isNotEmpty == true)
                 ? controllers['vertical']!.text.trim()
                 : controllers['taskVertical']?.text.trim();
             if (vertVal != null && vertVal.isNotEmpty) {
-              client.get(
-                '/api/system-list',
-                query: {'listName': vertVal},
-              ).then((res) {
-                try {
-                  final decoded = jsonDecode(res.body);
-                  final raw = decoded is Map ? decoded['data'] : null;
-                  if (raw is List) {
-                    final subItems = raw
-                        .map((item) => item is Map ? item['listItem'] : item)
-                        .whereType<Object>()
-                        .map((item) => item.toString())
-                        .where((item) => item.isNotEmpty)
-                        .toList();
-                    refresh(() {
-                      optionsMap['subVertical'] = subItems;
-                      optionsMap['subTaskType'] = subItems;
-                    });
-                  }
-                } catch (_) {}
-              });
+              client.get('/api/system-list', query: {'listName': vertVal}).then(
+                (res) {
+                  try {
+                    final decoded = jsonDecode(res.body);
+                    final raw = decoded is Map ? decoded['data'] : null;
+                    if (raw is List) {
+                      final subItems = raw
+                          .map((item) => item is Map ? item['listItem'] : item)
+                          .whereType<Object>()
+                          .map((item) => item.toString())
+                          .where((item) => item.isNotEmpty)
+                          .toList();
+                      refresh(() {
+                        optionsMap['subVertical'] = subItems;
+                        optionsMap['subTaskType'] = subItems;
+                      });
+                    }
+                  } catch (_) {}
+                },
+              );
             }
 
             final countryVal = controllers['country']?.text.trim();
             if (countryVal != null && countryVal.isNotEmpty) {
-              client.get(
-                '/api/country-info/states',
-                query: {'country': countryVal},
-              ).then((res) {
-                try {
-                  final decoded = jsonDecode(res.body);
-                  if (decoded is List) {
-                    final stateItems = decoded
-                        .map((item) => item is Map ? (item['state'] ?? item['name']) : item)
-                        .whereType<Object>()
-                        .map((item) => item.toString())
-                        .where((item) => item.isNotEmpty)
-                        .toList();
-                    refresh(() {
-                      optionsMap['state'] = stateItems;
-                    });
-                  }
-                } catch (_) {}
-              });
+              client
+                  .get(
+                    '/api/country-info/states',
+                    query: {'country': countryVal},
+                  )
+                  .then((res) {
+                    try {
+                      final decoded = jsonDecode(res.body);
+                      if (decoded is List) {
+                        final stateItems = decoded
+                            .map(
+                              (item) => item is Map
+                                  ? (item['state'] ?? item['name'])
+                                  : item,
+                            )
+                            .whereType<Object>()
+                            .map((item) => item.toString())
+                            .where((item) => item.isNotEmpty)
+                            .toList();
+                        refresh(() {
+                          optionsMap['state'] = stateItems;
+                        });
+                      }
+                    } catch (_) {}
+                  });
             }
             if (dialogContext.mounted) refresh(() {});
           });
         }
 
+        final screenSize = MediaQuery.sizeOf(context);
         return AlertDialog(
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: screenSize.width < 600 ? 12 : 40,
+            vertical: screenSize.height < 700 ? 12 : 24,
+          ),
+          constraints: BoxConstraints(
+            maxWidth: 560,
+            maxHeight: screenSize.height * .94,
+          ),
           title: Text(title),
           content: SizedBox(
-            width: 480,
+            width: screenSize.width < 600 ? screenSize.width : 480,
             child: SingleChildScrollView(
               child: Form(
                 key: formKey,
@@ -198,18 +214,23 @@ Future<bool> showRecordForm(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Builder(
                           builder: (context) {
-                            final fieldOptions = optionsMap[field.key] ?? field.staticOptions;
-                            final hasDropdown = fieldOptions != null && fieldOptions.isNotEmpty;
+                            final fieldOptions =
+                                optionsMap[field.key] ?? field.staticOptions;
+                            final hasDropdown =
+                                fieldOptions != null && fieldOptions.isNotEmpty;
 
                             if (hasDropdown) {
-                              final currentValue = controllers[field.key]!.text.trim();
+                              final currentValue = controllers[field.key]!.text
+                                  .trim();
                               final dropdownItems = <String>{
                                 if (currentValue.isNotEmpty) currentValue,
                                 ...fieldOptions,
                               }.toList();
 
                               return DropdownButtonFormField<String>(
-                                initialValue: currentValue.isEmpty ? null : currentValue,
+                                initialValue: currentValue.isEmpty
+                                    ? null
+                                    : currentValue,
                                 dropdownColor: AppTheme.surface,
                                 style: const TextStyle(
                                   color: AppTheme.textPrimary,
@@ -243,7 +264,8 @@ Future<bool> showRecordForm(
                                   final client = context.read<ApiClient>();
 
                                   // Dynamic cascading for Vertical -> Sub-Vertical
-                                  if (field.key == 'vertical' || field.key == 'taskVertical') {
+                                  if (field.key == 'vertical' ||
+                                      field.key == 'taskVertical') {
                                     final selectedVertical = val ?? '';
                                     if (controllers['subVertical'] != null) {
                                       controllers['subVertical']!.text = '';
@@ -256,27 +278,45 @@ Future<bool> showRecordForm(
                                     refresh(() {});
 
                                     if (selectedVertical.isNotEmpty) {
-                                      client.get(
-                                        '/api/system-list',
-                                        query: {'listName': selectedVertical},
-                                      ).then((res) {
-                                        try {
-                                          final decoded = jsonDecode(res.body);
-                                          final raw = decoded is Map ? decoded['data'] : null;
-                                          if (raw is List) {
-                                            final subItems = raw
-                                                .map((item) => item is Map ? item['listItem'] : item)
-                                                .whereType<Object>()
-                                                .map((item) => item.toString())
-                                                .where((item) => item.isNotEmpty)
-                                                .toList();
-                                            refresh(() {
-                                              optionsMap['subVertical'] = subItems;
-                                              optionsMap['subTaskType'] = subItems;
-                                            });
-                                          }
-                                        } catch (_) {}
-                                      });
+                                      client
+                                          .get(
+                                            '/api/system-list',
+                                            query: {
+                                              'listName': selectedVertical,
+                                            },
+                                          )
+                                          .then((res) {
+                                            try {
+                                              final decoded = jsonDecode(
+                                                res.body,
+                                              );
+                                              final raw = decoded is Map
+                                                  ? decoded['data']
+                                                  : null;
+                                              if (raw is List) {
+                                                final subItems = raw
+                                                    .map(
+                                                      (item) => item is Map
+                                                          ? item['listItem']
+                                                          : item,
+                                                    )
+                                                    .whereType<Object>()
+                                                    .map(
+                                                      (item) => item.toString(),
+                                                    )
+                                                    .where(
+                                                      (item) => item.isNotEmpty,
+                                                    )
+                                                    .toList();
+                                                refresh(() {
+                                                  optionsMap['subVertical'] =
+                                                      subItems;
+                                                  optionsMap['subTaskType'] =
+                                                      subItems;
+                                                });
+                                              }
+                                            } catch (_) {}
+                                          });
                                     }
                                   }
 
@@ -290,31 +330,48 @@ Future<bool> showRecordForm(
                                     refresh(() {});
 
                                     if (selectedCountry.isNotEmpty) {
-                                      client.get(
-                                        '/api/country-info/states',
-                                        query: {'country': selectedCountry},
-                                      ).then((res) {
-                                        try {
-                                          final decoded = jsonDecode(res.body);
-                                          if (decoded is List) {
-                                            final stateItems = decoded
-                                                .map((item) => item is Map ? (item['state'] ?? item['name']) : item)
-                                                .whereType<Object>()
-                                                .map((item) => item.toString())
-                                                .where((item) => item.isNotEmpty)
-                                                .toList();
-                                            refresh(() {
-                                              optionsMap['state'] = stateItems;
-                                            });
-                                          }
-                                        } catch (_) {}
-                                      });
+                                      client
+                                          .get(
+                                            '/api/country-info/states',
+                                            query: {'country': selectedCountry},
+                                          )
+                                          .then((res) {
+                                            try {
+                                              final decoded = jsonDecode(
+                                                res.body,
+                                              );
+                                              if (decoded is List) {
+                                                final stateItems = decoded
+                                                    .map(
+                                                      (item) => item is Map
+                                                          ? (item['state'] ??
+                                                                item['name'])
+                                                          : item,
+                                                    )
+                                                    .whereType<Object>()
+                                                    .map(
+                                                      (item) => item.toString(),
+                                                    )
+                                                    .where(
+                                                      (item) => item.isNotEmpty,
+                                                    )
+                                                    .toList();
+                                                refresh(() {
+                                                  optionsMap['state'] =
+                                                      stateItems;
+                                                });
+                                              }
+                                            } catch (_) {}
+                                          });
                                     }
                                   }
                                 },
                                 validator: (value) {
-                                  final text = value?.trim() ?? controllers[field.key]!.text.trim();
-                                  if (field.required && text.isEmpty) return 'Required';
+                                  final text =
+                                      value?.trim() ??
+                                      controllers[field.key]!.text.trim();
+                                  if (field.required && text.isEmpty)
+                                    return 'Required';
                                   return null;
                                 },
                               );
@@ -322,7 +379,9 @@ Future<bool> showRecordForm(
 
                             return TextFormField(
                               controller: controllers[field.key],
-                              style: const TextStyle(color: AppTheme.textPrimary),
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                              ),
                               cursorColor: AppTheme.primary,
                               maxLines: field.multiline ? 3 : 1,
                               keyboardType: field.numeric
@@ -340,7 +399,8 @@ Future<bool> showRecordForm(
                               ),
                               validator: (value) {
                                 final text = value?.trim() ?? '';
-                                if (field.required && text.isEmpty) return 'Required';
+                                if (field.required && text.isEmpty)
+                                  return 'Required';
                                 if (field.numeric &&
                                     text.isNotEmpty &&
                                     double.tryParse(text) == null) {
@@ -365,94 +425,98 @@ Future<bool> showRecordForm(
               ),
             ),
           ),
+          actionsOverflowDirection: VerticalDirection.down,
+          actionsAlignment: MainAxisAlignment.end,
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           actions: [
-          TextButton(
-            onPressed: saving
-                ? null
-                : () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: saving
-                ? null
-                : () async {
-                    if (!formKey.currentState!.validate()) return;
-                    refresh(() {
-                      saving = true;
-                      error = null;
-                    });
-                    try {
-                      final body = <String, dynamic>{};
-                      for (final field in fields) {
-                        final value = controllers[field.key]!.text.trim();
-                        if (value.isEmpty) continue;
-                        body[field.key] = field.commaSeparated
-                            ? value
-                                  .split(',')
-                                  .map((item) => item.trim())
-                                  .where((item) => item.isNotEmpty)
-                                  .toList()
-                            : field.numeric
-                            ? double.parse(value)
-                            : value;
-                      }
-                      if (recordId == null) {
-                        await context.read<ApiClient>().post(
-                          endpoint,
-                          body: body,
-                        );
-                      } else {
-                        body['id'] = recordId;
-                        body['_id'] = recordId;
-                        if (endpoint == '/api/client' || endpoint == '/api/work-order') {
-                          try {
-                            await context.read<ApiClient>().patch(
-                              endpoint,
-                              body: body,
-                            );
-                          } catch (_) {
-                            await context.read<ApiClient>().put(
-                              '$endpoint/$recordId',
-                              body: body,
-                            );
-                          }
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      refresh(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        final body = <String, dynamic>{};
+                        for (final field in fields) {
+                          final value = controllers[field.key]!.text.trim();
+                          if (value.isEmpty) continue;
+                          body[field.key] = field.commaSeparated
+                              ? value
+                                    .split(',')
+                                    .map((item) => item.trim())
+                                    .where((item) => item.isNotEmpty)
+                                    .toList()
+                              : field.numeric
+                              ? double.parse(value)
+                              : value;
+                        }
+                        if (recordId == null) {
+                          await context.read<ApiClient>().post(
+                            endpoint,
+                            body: body,
+                          );
                         } else {
-                          try {
-                            await context.read<ApiClient>().put(
-                              '$endpoint/$recordId',
-                              body: body,
-                            );
-                          } catch (_) {
-                            await context.read<ApiClient>().put(
-                              endpoint,
-                              body: body,
-                            );
+                          body['id'] = recordId;
+                          body['_id'] = recordId;
+                          if (endpoint == '/api/client' ||
+                              endpoint == '/api/work-order') {
+                            try {
+                              await context.read<ApiClient>().patch(
+                                endpoint,
+                                body: body,
+                              );
+                            } catch (_) {
+                              await context.read<ApiClient>().put(
+                                '$endpoint/$recordId',
+                                body: body,
+                              );
+                            }
+                          } else {
+                            try {
+                              await context.read<ApiClient>().put(
+                                '$endpoint/$recordId',
+                                body: body,
+                              );
+                            } catch (_) {
+                              await context.read<ApiClient>().put(
+                                endpoint,
+                                body: body,
+                              );
+                            }
                           }
                         }
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext, true);
+                        }
+                      } catch (e) {
+                        refresh(() {
+                          saving = false;
+                          error = e.toString();
+                        });
                       }
-                      if (dialogContext.mounted) {
-                        Navigator.pop(dialogContext, true);
-                      }
-                    } catch (e) {
-                      refresh(() {
-                        saving = false;
-                        error = e.toString();
-                      });
-                    }
-                  },
-            child: saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Save'),
-          ),
-        ],
-      );
-    },
-  ),
-);
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
   for (final controller in controllers.values) {
     controller.dispose();
   }
@@ -465,6 +529,7 @@ Future<void> showRecordDetails(
   Map<String, dynamic> values, {
   VoidCallback? onEdit,
   VoidCallback? onDelete,
+  Widget? extraContent,
 }) async {
   final visible = values.entries
       .where(
@@ -477,7 +542,9 @@ Future<void> showRecordDetails(
             entry.key != 'updatedById' &&
             entry.key != 'requestedById' &&
             entry.key != 'approvedById' &&
-            entry.key != 'authorizedById',
+            entry.key != 'authorizedById' &&
+            !entry.key.endsWith('Photo') &&
+            !entry.key.endsWith('IsPerson'),
       )
       .toList();
 
@@ -508,7 +575,10 @@ Future<void> showRecordDetails(
                         Navigator.pop(sheetContext);
                         onEdit();
                       },
-                      icon: const Icon(Icons.edit_outlined, color: AppTheme.primary),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: AppTheme.primary,
+                      ),
                     ),
                   if (onDelete != null)
                     IconButton(
@@ -517,61 +587,91 @@ Future<void> showRecordDetails(
                         Navigator.pop(sheetContext);
                         onDelete();
                       },
-                      icon: const Icon(Icons.delete_outline, color: AppTheme.danger),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: AppTheme.danger,
+                      ),
                     ),
                 ],
               ),
             ),
             const Divider(height: 1),
             Expanded(
-              child: visible.isEmpty
+              child: visible.isEmpty && extraContent == null
                   ? const Center(child: Text('No details available.'))
-                  : ListView.separated(
+                  : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                      itemCount: visible.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, index) {
-                        final entry = visible[index];
-                        final label = _formatRecordLabel(entry.key);
-                        final value = _formatRecordValue(entry.key, entry.value);
+                      children: [
+                        ...visible.map((entry) {
+                          final label = _formatRecordLabel(entry.key);
+                          final value = _formatRecordValue(
+                            entry.key,
+                            entry.value,
+                          );
 
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surfaceVariant,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                width: 130,
-                                child: Text(
-                                  label,
-                                  style: const TextStyle(
-                                    color: AppTheme.textSecondary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceVariant,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: 130,
+                                  child: Text(
+                                    label,
+                                    style: const TextStyle(
+                                      color: AppTheme.textSecondary,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                child: SelectableText(
-                                  value,
-                                  style: const TextStyle(
-                                    color: AppTheme.textPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                Expanded(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (_hasPersonAvatar(
+                                        entry.key,
+                                        entry.value,
+                                        values,
+                                      )) ...[
+                                        EmployeeAvatar(
+                                          name: entry.value.toString(),
+                                          photo: values['${entry.key}Photo']
+                                              ?.toString(),
+                                          radius: 14,
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Expanded(
+                                        child: SelectableText(
+                                          value,
+                                          style: const TextStyle(
+                                            color: AppTheme.textPrimary,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                              ],
+                            ),
+                          );
+                        }),
+                        if (extraContent != null) ...[
+                          const SizedBox(height: 16),
+                          extraContent,
+                        ],
+                      ],
                     ),
             ),
           ],
@@ -579,6 +679,28 @@ Future<void> showRecordDetails(
       ),
     ),
   );
+}
+
+bool _hasPersonAvatar(String key, dynamic value, Map<String, dynamic> values) {
+  const personKeys = {
+    'requestedBy',
+    'paymentTo',
+    'owner',
+    'createdBy',
+    'createdByName',
+    'assignedBy',
+    'assignedByName',
+    'approvedBy',
+    'authorizedBy',
+    'rejectedBy',
+  };
+  if (!personKeys.contains(key) ||
+      value == null ||
+      value.toString().trim().isEmpty) {
+    return false;
+  }
+  if (key == 'paymentTo' && values['paymentToIsPerson'] != true) return false;
+  return true;
 }
 
 String _formatRecordValue(String key, dynamic value) {
@@ -691,6 +813,9 @@ String _formatRecordLabel(String key) {
       return key
           .replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match[1]}')
           .replaceAll('_', ' ')
-          .replaceFirstMapped(RegExp(r'^.'), (match) => match[0]!.toUpperCase());
+          .replaceFirstMapped(
+            RegExp(r'^.'),
+            (match) => match[0]!.toUpperCase(),
+          );
   }
 }

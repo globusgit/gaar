@@ -8,6 +8,7 @@ import 'package:mobile/core/widgets/app_error.dart';
 import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/features/dashboard/providers/dashboard_provider.dart';
@@ -23,6 +24,9 @@ import 'package:mobile/features/tasks/screens/task_list_screen.dart';
 import 'package:mobile/features/tasks/screens/task_dashboard_screen.dart';
 import 'package:mobile/features/reports/screens/reports_screen.dart';
 import 'package:mobile/features/admin/screens/admin_data_screen.dart';
+import 'package:mobile/features/admin/screens/director_dashboard_screen.dart';
+import 'package:mobile/features/admin/screens/ai_assistant_screen.dart';
+import 'package:mobile/features/admin/screens/management_screens.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -45,7 +49,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _handleBack() {
     if (_selectedIndex != 0 || _modulePage != null) {
-      setState(() { _selectedIndex = 0; _modulePage = null; });
+      setState(() {
+        _selectedIndex = 0;
+        _modulePage = null;
+      });
       return;
     }
     showDialog<void>(
@@ -54,8 +61,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: const Text('Exit GAAR?'),
         content: const Text('Would you like to close the app?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Stay')),
-          FilledButton(onPressed: () { Navigator.pop(dialogContext); SystemNavigator.pop(); }, child: const Text('Exit')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Stay'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              SystemNavigator.pop();
+            },
+            child: const Text('Exit'),
+          ),
         ],
       ),
     );
@@ -92,48 +108,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return DashboardNavigationScope(
       onBack: _handleBack,
       child: PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) { if (!didPop) _handleBack(); },
-      child: Scaffold(
-      backgroundColor: AppTheme.background,
-      body: _selectedIndex == 0
-          ? const _OverviewTab()
-          : _selectedIndex == 1
-          ? const TenderListScreen()
-          : _selectedIndex == 2
-          ? const PaymentListScreen()
-          : _selectedIndex == 3
-          ? const EmployeeListScreen()
-          : _selectedIndex == 4
-          ? const SettingsScreen()
-          : _modulePage ?? const _OverviewTab(),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppTheme.surface,
-          border: Border(top: BorderSide(color: AppTheme.divider, width: 1)),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: navigation
-              .indexWhere((entry) => entry.key == _selectedIndex)
-              .clamp(0, navigation.length - 1),
-          onTap: (i) => setState(() {
-            _selectedIndex = navigation[i].key;
-            _visitedTabs.add(navigation[i].key);
-            _modulePage = null;
-          }),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          items: navigation
-              .map(
-                (entry) => BottomNavigationBarItem(
-                  icon: Icon(entry.icon),
-                  label: entry.label,
-                ),
-              )
-              .toList(),
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) _handleBack();
+        },
+        child: Scaffold(
+          backgroundColor: AppTheme.background,
+          body: _selectedIndex == 0
+              ? const _OverviewTab()
+              : _selectedIndex == 1
+              ? const TenderListScreen()
+              : _selectedIndex == 2
+              ? const PaymentListScreen()
+              : _selectedIndex == 3
+              ? const EmployeeListScreen()
+              : _selectedIndex == 4
+              ? const SettingsScreen()
+              : _modulePage ?? const _OverviewTab(),
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(
+              color: AppTheme.surface,
+              border: Border(
+                top: BorderSide(color: AppTheme.divider, width: 1),
+              ),
+            ),
+            child: BottomNavigationBar(
+              currentIndex: navigation
+                  .indexWhere((entry) => entry.key == _selectedIndex)
+                  .clamp(0, navigation.length - 1),
+              onTap: (i) => setState(() {
+                _selectedIndex = navigation[i].key;
+                _visitedTabs.add(navigation[i].key);
+                _modulePage = null;
+              }),
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              items: navigation
+                  .map(
+                    (entry) => BottomNavigationBarItem(
+                      icon: Icon(entry.icon),
+                      label: entry.label,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
         ),
       ),
-    )));
+    );
   }
 }
 
@@ -186,6 +208,9 @@ class _OverviewTab extends StatelessWidget {
               'system-settings',
               'master-lists',
               'ai',
+              'director-dashboard',
+              'organization-settings',
+              'director-dashboard',
               'tasks',
               'task-dashboard',
               'reports',
@@ -244,8 +269,8 @@ class _OverviewTab extends StatelessWidget {
     AuthProvider auth,
     DashboardProvider dashboard,
   ) {
-    final displayName = (auth.user?.employeeName != null &&
-            auth.user!.employeeName!.isNotEmpty)
+    final displayName =
+        (auth.user?.employeeName != null && auth.user!.employeeName!.isNotEmpty)
         ? auth.user!.employeeName!
         : (auth.user?.username ?? 'User');
     final companyName = auth.user?.orgName;
@@ -278,13 +303,27 @@ class _OverviewTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                displayName,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                children: [
+                  EmployeeAvatar(
+                    name: displayName,
+                    photo: auth.user?.photo,
+                    radius: 17,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      displayName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
               if (companyName != null && companyName.isNotEmpty) ...[
                 const SizedBox(height: 2),
@@ -411,91 +450,93 @@ class _StatsGrid extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppTheme.divider),
       ),
-      child: Column(children: [
-        SizedBox(
-          height: 230,
-          child: Row(
-            children: [
-              Expanded(
-                child: CustomPaint(
-                  painter: _StatsDonutPainter(
-                    values,
-                    items.map((e) => e.color).toList(),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${values.fold<int>(0, (a, b) => a + b)}',
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.textPrimary,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 230,
+            child: Row(
+              children: [
+                Expanded(
+                  child: CustomPaint(
+                    painter: _StatsDonutPainter(
+                      values,
+                      items.map((e) => e.color).toList(),
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${values.fold<int>(0, (a, b) => a + b)}',
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.textPrimary,
+                            ),
                           ),
-                        ),
-                        const Text(
-                          'Records',
-                          style: TextStyle(color: AppTheme.textSecondary),
-                        ),
-                      ],
+                          const Text(
+                            'Records',
+                            style: TextStyle(color: AppTheme.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ListView(
-                  shrinkWrap: true,
-                  physics: const ClampingScrollPhysics(),
-                  children: [
-                    for (var i = 0; i < items.length; i++)
-                      InkWell(
-                        onTap: () => context
-                            .findAncestorStateOfType<_DashboardScreenState>()
-                            ?._openModule(items[i].page),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: items[i].color,
-                                  shape: BoxShape.circle,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ListView(
+                    shrinkWrap: true,
+                    physics: const ClampingScrollPhysics(),
+                    children: [
+                      for (var i = 0; i < items.length; i++)
+                        InkWell(
+                          onTap: () => context
+                              .findAncestorStateOfType<_DashboardScreenState>()
+                              ?._openModule(items[i].page),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: items[i].color,
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  items[i].title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    items[i].title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  items[i].value,
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                     color: AppTheme.textPrimary,
                                   ),
                                 ),
-                              ),
-                              Text(
-                                items[i].value,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.textPrimary,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -507,21 +548,45 @@ class _StatsDonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final total = values.fold<int>(0, (a, b) => a + b);
-    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: size.shortestSide * .38);
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: size.shortestSide * .38,
+    );
     if (total == 0) {
-      canvas.drawArc(rect, 0, 6.2832, false, Paint()..color = AppTheme.divider..style = PaintingStyle.stroke..strokeWidth = 18);
+      canvas.drawArc(
+        rect,
+        0,
+        6.2832,
+        false,
+        Paint()
+          ..color = AppTheme.divider
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 18,
+      );
       return;
     }
     var start = -1.5708;
     for (var i = 0; i < values.length; i++) {
       if (values[i] == 0) continue;
       final sweep = 6.2832 * values[i] / total;
-      canvas.drawArc(rect, start, sweep, false, Paint()..color = colors[i]..style = PaintingStyle.stroke..strokeWidth = 18..strokeCap = StrokeCap.butt);
+      canvas.drawArc(
+        rect,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..color = colors[i]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 18
+          ..strokeCap = StrokeCap.butt,
+      );
       start += sweep;
     }
   }
+
   @override
-  bool shouldRepaint(_StatsDonutPainter old) => old.values != values || old.colors != colors;
+  bool shouldRepaint(_StatsDonutPainter old) =>
+      old.values != values || old.colors != colors;
 }
 
 class _StatItem {
@@ -661,11 +726,40 @@ class _ModuleGrid extends StatelessWidget {
           'System Settings',
           Icons.tune_rounded,
           AppTheme.secondary,
-          const AdminDataScreen(
-            title: 'System Settings',
-            endpoint: '/api/system-settings',
-          ),
+          const SystemSettingsScreen(),
           'system-settings',
+        ),
+      if (allowedModules.contains('master-lists'))
+        _ModuleItem(
+          'Master Lists',
+          Icons.list_alt_rounded,
+          AppTheme.info,
+          const MasterListsScreen(),
+          'master-lists',
+        ),
+      if (allowedModules.contains('organization-settings'))
+        _ModuleItem(
+          'Organization Settings',
+          Icons.apartment_rounded,
+          AppTheme.teal,
+          const OrganizationSettingsScreen(),
+          'organization-settings',
+        ),
+      if (allowedModules.contains('director-dashboard'))
+        _ModuleItem(
+          'Director Dashboard',
+          Icons.insights_rounded,
+          AppTheme.primary,
+          const DirectorDashboardScreen(),
+          'director-dashboard',
+        ),
+      if (allowedModules.contains('ai'))
+        _ModuleItem(
+          'AI Assistant',
+          Icons.auto_awesome_rounded,
+          AppTheme.secondary,
+          const AiAssistantScreen(),
+          'ai',
         ),
     ];
     final modules = allModules
@@ -719,7 +813,10 @@ class _ModuleCard extends StatelessWidget {
           if (dashboardState != null) {
             dashboardState._openModule(item.page);
           } else {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => item.page));
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => item.page),
+            );
           }
         },
         child: Container(

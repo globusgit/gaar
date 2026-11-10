@@ -227,12 +227,18 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   void _onSearchChanged(String _) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () => _load(refresh: true));
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 350),
+      () => _load(refresh: true),
+    );
   }
 
   void _onReferenceChanged(String _) {
     _referenceDebounce?.cancel();
-    _referenceDebounce = Timer(const Duration(milliseconds: 350), () => _load(refresh: true));
+    _referenceDebounce = Timer(
+      const Duration(milliseconds: 350),
+      () => _load(refresh: true),
+    );
   }
 
   Future<void> _setVertical(String? value) async {
@@ -326,7 +332,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
     try {
       final results = await Future.wait([
         if (_canManage)
-          client.get('/api/employee/search', query: {'page': '1', 'limit': '100'}),
+          client.get(
+            '/api/employee/search',
+            query: {'page': '1', 'limit': '100'},
+          ),
         client.get('/api/work-order', query: {'limit': '100'}),
         client.get('/api/tender', query: {'limit': '100'}),
       ]);
@@ -335,16 +344,19 @@ class _TaskListScreenState extends State<TaskListScreen> {
       if (_canManage) {
         final empRes = results[resultIndex++];
         final payload = jsonDecode(empRes.body) as Map<String, dynamic>;
-        employees = (payload['data'] is List ? payload['data'] as List : const [])
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .where((e) => e['empId'] != null)
-            .toList();
+        employees =
+            (payload['data'] is List ? payload['data'] as List : const [])
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .where((e) => e['empId'] != null)
+                .toList();
       }
 
       final woRes = results[resultIndex++];
       final woDecoded = jsonDecode(woRes.body);
-      final woRaw = woDecoded is List ? woDecoded : (woDecoded is Map ? woDecoded['data'] : null);
+      final woRaw = woDecoded is List
+          ? woDecoded
+          : (woDecoded is Map ? woDecoded['data'] : null);
       if (woRaw is List) {
         workOrderOptions = woRaw
             .map((e) => e is Map ? e['woNo']?.toString() : e?.toString())
@@ -356,7 +368,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
       final tenderRes = results[resultIndex++];
       final tenderDecoded = jsonDecode(tenderRes.body);
-      final tenderRaw = tenderDecoded is List ? tenderDecoded : (tenderDecoded is Map ? tenderDecoded['data'] : null);
+      final tenderRaw = tenderDecoded is List
+          ? tenderDecoded
+          : (tenderDecoded is Map ? tenderDecoded['data'] : null);
       if (tenderRaw is List) {
         tenderOptions = tenderRaw
             .map((e) => e is Map ? e['tenderNo']?.toString() : e?.toString())
@@ -396,8 +410,14 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     initialValue: taskType,
                     decoration: const InputDecoration(labelText: 'Task type'),
                     items: const [
-                      DropdownMenuItem(value: 'Internal', child: Text('Internal')),
-                      DropdownMenuItem(value: 'Project', child: Text('Project')),
+                      DropdownMenuItem(
+                        value: 'Internal',
+                        child: Text('Internal'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Project',
+                        child: Text('Project'),
+                      ),
                     ],
                     onChanged: (value) => refresh(() {
                       taskType = value ?? 'Internal';
@@ -409,10 +429,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    initialValue: selectedVertical.isEmpty ? null : selectedVertical,
+                    initialValue: selectedVertical.isEmpty
+                        ? null
+                        : selectedVertical,
                     decoration: const InputDecoration(labelText: 'Vertical'),
                     items: [
-                      const DropdownMenuItem(value: '', child: Text('Select vertical...')),
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('Select vertical...'),
+                      ),
                       ..._verticalOptions.map(
                         (v) => DropdownMenuItem(value: v, child: Text(v)),
                       ),
@@ -434,15 +459,23 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    initialValue: selectedSubVertical.isEmpty ? null : selectedSubVertical,
-                    decoration: const InputDecoration(labelText: 'Sub-vertical'),
+                    initialValue: selectedSubVertical.isEmpty
+                        ? null
+                        : selectedSubVertical,
+                    decoration: const InputDecoration(
+                      labelText: 'Sub-vertical',
+                    ),
                     items: [
-                      const DropdownMenuItem(value: '', child: Text('Select sub-vertical...')),
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('Select sub-vertical...'),
+                      ),
                       ...dynamicSubVerticals.map(
                         (sv) => DropdownMenuItem(value: sv, child: Text(sv)),
                       ),
                     ],
-                    onChanged: (value) => refresh(() => selectedSubVertical = value ?? ''),
+                    onChanged: (value) =>
+                        refresh(() => selectedSubVertical = value ?? ''),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -494,8 +527,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     ),
                     if (employees.isNotEmpty)
                       DropdownButtonFormField<String>(
-                        initialValue: selectedEmployee.isEmpty ? null : selectedEmployee,
-                        decoration: const InputDecoration(hintText: 'Select employee to add...'),
+                        initialValue: selectedEmployee.isEmpty
+                            ? null
+                            : selectedEmployee,
+                        decoration: const InputDecoration(
+                          hintText: 'Select employee to add...',
+                        ),
                         items: employees
                             .map(
                               (e) => DropdownMenuItem(
@@ -524,8 +561,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
                               .map(
                                 (id) => InputChip(
                                   label: Text(id),
-                                  onDeleted: () =>
-                                      refresh(() => selectedEmployees.remove(id)),
+                                  onDeleted: () => refresh(
+                                    () => selectedEmployees.remove(id),
+                                  ),
                                 ),
                               )
                               .toList(),
@@ -535,31 +573,43 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   if (taskType == 'Project') ...[
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      initialValue: selectedWorkOrder.isEmpty ? null : selectedWorkOrder,
+                      initialValue: selectedWorkOrder.isEmpty
+                          ? null
+                          : selectedWorkOrder,
                       decoration: const InputDecoration(
                         labelText: 'Work order number (optional)',
                       ),
                       items: [
-                        const DropdownMenuItem(value: '', child: Text('None / Select work order...')),
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('None / Select work order...'),
+                        ),
                         ...workOrderOptions.map(
                           (wo) => DropdownMenuItem(value: wo, child: Text(wo)),
                         ),
                       ],
-                      onChanged: (value) => refresh(() => selectedWorkOrder = value ?? ''),
+                      onChanged: (value) =>
+                          refresh(() => selectedWorkOrder = value ?? ''),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      initialValue: selectedTender.isEmpty ? null : selectedTender,
+                      initialValue: selectedTender.isEmpty
+                          ? null
+                          : selectedTender,
                       decoration: const InputDecoration(
                         labelText: 'Tender number (optional)',
                       ),
                       items: [
-                        const DropdownMenuItem(value: '', child: Text('None / Select tender...')),
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('None / Select tender...'),
+                        ),
                         ...tenderOptions.map(
                           (t) => DropdownMenuItem(value: t, child: Text(t)),
                         ),
                       ],
-                      onChanged: (value) => refresh(() => selectedTender = value ?? ''),
+                      onChanged: (value) =>
+                          refresh(() => selectedTender = value ?? ''),
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -596,10 +646,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
           'description': description.text.trim(),
           'taskType': taskType,
           if (selectedVertical.isNotEmpty) 'taskVertical': selectedVertical,
-          if (selectedSubVertical.isNotEmpty) 'subTaskType': selectedSubVertical,
+          if (selectedSubVertical.isNotEmpty)
+            'subTaskType': selectedSubVertical,
           if (endDate.text.trim().isNotEmpty) 'endDate': endDate.text.trim(),
           if (endTime.text.trim().isNotEmpty) 'endTime': endTime.text.trim(),
-          if (projectNo.text.trim().isNotEmpty) 'projectNo': projectNo.text.trim(),
+          if (projectNo.text.trim().isNotEmpty)
+            'projectNo': projectNo.text.trim(),
           if (selectedWorkOrder.isNotEmpty) 'workOrderNo': selectedWorkOrder,
           if (selectedTender.isNotEmpty) 'tenderNo': selectedTender,
           if (_canManage) 'assignedToEmpIds': selectedEmployees.toList(),
@@ -776,9 +828,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to add note: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to add note: $e')));
       }
     }
   }
@@ -799,6 +850,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
             .map((e) => e['name']?.toString() ?? e['empId']?.toString() ?? '')
             .where((e) => e.isNotEmpty)
             .join(', ');
+    final assignedPeople =
+        (task['assignedToNames'] is List
+                ? task['assignedToNames'] as List
+                : const [])
+            .whereType<Map>()
+            .map((person) => Map<String, dynamic>.from(person))
+            .toList();
     final assignedToMe =
         (task['assignedToEmpIds'] is List
                 ? task['assignedToEmpIds'] as List
@@ -834,9 +892,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: _statusColor(
-                          task['status']?.toString() ?? 'New',
-                        ).withValues(alpha: 0.15),
+                        color: _statusColor(task['status']?.toString() ?? 'New')
+                            .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: _statusColor(
@@ -863,32 +920,92 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 const SizedBox(height: 16),
                 _detail(
                   'Type',
-                  task['taskType']?.toString() ?? task['taskSource']?.toString(),
+                  task['taskType']?.toString() ??
+                      task['taskSource']?.toString(),
                 ),
                 if (task['taskSource'] != null &&
                     task['taskSource'] != task['taskType'])
                   _detail('Task source', task['taskSource']?.toString()),
                 _detail('Vertical', task['taskVertical']?.toString()),
                 _detail('Sub-type', task['subTaskType']?.toString()),
-                _detail(
-                  'Created by',
-                  task['createdByName']?.toString() ??
-                      task['createdByEmpId']?.toString(),
+                Row(
+                  children: [
+                    EmployeeAvatar(
+                      name:
+                          task['createdByName']?.toString() ??
+                          task['createdByEmpId']?.toString() ??
+                          'User',
+                      photo: task['createdByPhoto']?.toString(),
+                      radius: 14,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Created by: ${task['createdByName'] ?? task['createdByEmpId'] ?? 'User'}',
+                      ),
+                    ),
+                  ],
                 ),
                 _detail(
                   'Created on',
                   DateFormatUtils.formatDateTime(task['createdAt']),
                 ),
-                _detail('Assigned by', task['assignedByName']?.toString()),
-                _detail(
-                  'Assigned to',
-                  assignees.isEmpty
-                      ? (task['assignedToEmpIds'] is List
-                                ? task['assignedToEmpIds'] as List
-                                : const [])
-                            .join(', ')
-                      : assignees,
-                ),
+                if ((task['assignedByName']?.toString().trim().isNotEmpty ??
+                    false))
+                  Row(
+                    children: [
+                      EmployeeAvatar(
+                        name: task['assignedByName'].toString(),
+                        photo: task['assignedByPhoto']?.toString(),
+                        radius: 14,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('Assigned by: ${task['assignedByName']}'),
+                      ),
+                    ],
+                  ),
+                if (assignedPeople.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Assigned to',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: assignedPeople.map((person) {
+                      final name =
+                          person['name']?.toString() ??
+                          person['empId']?.toString() ??
+                          '';
+                      return Chip(
+                        avatar: EmployeeAvatar(
+                          name: name,
+                          photo: person['photo']?.toString(),
+                          radius: 13,
+                        ),
+                        label: Text(name),
+                        backgroundColor: AppTheme.surfaceVariant,
+                        side: BorderSide.none,
+                      );
+                    }).toList(),
+                  ),
+                ] else if (assignees.isNotEmpty)
+                  _detail('Assigned to', assignees)
+                else
+                  _detail(
+                    'Assigned to',
+                    (task['assignedToEmpIds'] is List
+                            ? task['assignedToEmpIds'] as List
+                            : const [])
+                        .join(', '),
+                  ),
                 _detail(
                   'End date',
                   DateFormatUtils.formatDate(task['endDate']),
@@ -946,7 +1063,11 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         OutlinedButton(
                           onPressed: () {
                             Navigator.pop(sheetContext);
-                            _setTaskAction(task, 'update_status', status: status);
+                            _setTaskAction(
+                              task,
+                              'update_status',
+                              status: status,
+                            );
                           },
                           child: Text(status),
                         ),
@@ -964,7 +1085,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 if (notesList.isEmpty)
                   const Text(
                     'No notes added yet.',
-                    style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 12,
+                    ),
                   )
                 else
                   for (final note in notesList)
@@ -980,7 +1104,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           EmployeeAvatar(
-                            name: note['authorName']?.toString() ?? note['authorEmpId']?.toString() ?? 'User',
+                            name:
+                                note['authorName']?.toString() ??
+                                note['authorEmpId']?.toString() ??
+                                'User',
                             photo: note['authorPhoto']?.toString(),
                             radius: 14,
                           ),
@@ -1087,7 +1214,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final statusColor = _statusColor(status);
     final taskId = task['taskId']?.toString() ?? 'Task';
     final description = task['description']?.toString() ?? '';
-    final vertical = task['taskVertical']?.toString() ?? task['taskType']?.toString() ?? '';
+    final vertical =
+        task['taskVertical']?.toString() ?? task['taskType']?.toString() ?? '';
     final endDate = task['endDate']?.toString();
 
     return Container(
@@ -1116,7 +1244,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   EmployeeAvatar(
-                    name: task['createdByName']?.toString() ?? task['createdByEmpId']?.toString() ?? taskId,
+                    name:
+                        task['createdByName']?.toString() ??
+                        task['createdByEmpId']?.toString() ??
+                        taskId,
                     photo: task['createdByPhoto']?.toString(),
                     radius: 20,
                   ),
@@ -1146,7 +1277,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: statusColor.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(8),
@@ -1198,10 +1332,16 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   if (_canManage && status == 'New')
                     TextButton.icon(
                       onPressed: () => _assignTask(task),
-                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                      icon: const Icon(
+                        Icons.person_add_alt_1_rounded,
+                        size: 16,
+                      ),
                       label: const Text('Assign'),
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -1272,8 +1412,14 @@ class _TaskListScreenState extends State<TaskListScreen> {
               children: [
                 OutlinedButton.icon(
                   onPressed: () => setState(() => _showFilters = !_showFilters),
-                  icon: Icon(_showFilters ? Icons.filter_list_off : Icons.filter_list),
-                  label: Text(_activeFilterCount > 0 ? 'Filters ($_activeFilterCount)' : 'Filters'),
+                  icon: Icon(
+                    _showFilters ? Icons.filter_list_off : Icons.filter_list,
+                  ),
+                  label: Text(
+                    _activeFilterCount > 0
+                        ? 'Filters ($_activeFilterCount)'
+                        : 'Filters',
+                  ),
                 ),
                 if (_activeFilterCount > 0) ...[
                   const SizedBox(width: 8),
@@ -1407,7 +1553,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         if (index >= items.length) {
                           return const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16),
-                            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                            child: Center(
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
                           );
                         }
                         final task = items[index];

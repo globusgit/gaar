@@ -51,7 +51,8 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
-    final displayName = (user?.employeeName != null && user!.employeeName!.isNotEmpty)
+    final displayName =
+        (user?.employeeName != null && user!.employeeName!.isNotEmpty)
         ? user.employeeName!
         : (user?.username ?? 'User');
     final role = user?.role ?? 'USER';
@@ -90,6 +91,7 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 EmployeeAvatar(
                   name: displayName,
+                  photo: user?.photo,
                   radius: 28,
                 ),
                 const SizedBox(width: 16),

@@ -9,6 +9,7 @@ import 'package:mobile/core/widgets/app_loading.dart';
 import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/features/work_orders/providers/work_order_provider.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
+import 'package:mobile/features/work_orders/widgets/work_order_documents_section.dart';
 
 class WorkOrderListScreen extends StatefulWidget {
   const WorkOrderListScreen({super.key});
@@ -30,7 +31,12 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
       fields: const [
         RecordField('woNo', 'Work Order Number', required: true),
         RecordField('woTitle', 'Title', required: true),
-        RecordField('tenderNo', 'Tender Number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+        RecordField(
+          'tenderNo',
+          'Tender Number',
+          entityEndpoint: '/api/tender',
+          optionLabelKey: 'tenderNo',
+        ),
         RecordField('tenderDesc', 'Tender Description'),
         RecordField('woDate', 'Work Order Date (YYYY-MM-DD)'),
         RecordField('woType', 'Work Order Type', systemListName: 'wo type'),
@@ -39,19 +45,47 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
         RecordField('projectCompletionDate', 'Completion Date (YYYY-MM-DD)'),
         RecordField('actualStartDate', 'Start Date (YYYY-MM-DD)'),
         RecordField('actualEndDate', 'End Date (YYYY-MM-DD)'),
-        RecordField('client', 'Client Name', entityEndpoint: '/api/client', optionLabelKey: 'client'),
-        RecordField('woValue', 'Work Order Value', required: true, numeric: true),
+        RecordField(
+          'client',
+          'Client Name',
+          entityEndpoint: '/api/client',
+          optionLabelKey: 'client',
+        ),
+        RecordField(
+          'woValue',
+          'Work Order Value',
+          required: true,
+          numeric: true,
+        ),
         RecordField('bgAmount', 'BG Amount', numeric: true),
         RecordField('bgMaturityDate', 'BG Maturity Date (YYYY-MM-DD)'),
-        RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
-        RecordField('country', 'Country', entityEndpoint: '/api/country-info', optionLabelKey: 'country'),
+        RecordField(
+          'state',
+          'State',
+          entityEndpoint: '/api/country-info/states?country=India',
+          optionLabelKey: 'state',
+        ),
+        RecordField(
+          'country',
+          'Country',
+          entityEndpoint: '/api/country-info',
+          optionLabelKey: 'country',
+        ),
         RecordField('clientId', 'Client ID'),
-        RecordField('projectManager', 'Project Manager', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+        RecordField(
+          'projectManager',
+          'Project Manager',
+          entityEndpoint: '/api/employee',
+          optionLabelKey: 'name',
+        ),
         RecordField('scm', 'SCM'),
       ],
     );
     if (saved && mounted) {
-      await context.read<WorkOrderProvider>().loadWorkOrders(refresh: true, search: _search);
+      await context.read<WorkOrderProvider>().loadWorkOrders(
+        refresh: true,
+        search: _search,
+      );
     }
   }
 
@@ -62,6 +96,10 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
       context,
       order.woNo,
       details,
+      extraContent: WorkOrderDocumentsSection(
+        workOrderId: order.id,
+        readOnly: isCompleted,
+      ),
       onEdit: isCompleted
           ? null
           : () async {
@@ -74,32 +112,80 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                 fields: const [
                   RecordField('woNo', 'Work Order Number', required: true),
                   RecordField('woTitle', 'Title', required: true),
-                  RecordField('tenderNo', 'Tender Number', entityEndpoint: '/api/tender', optionLabelKey: 'tenderNo'),
+                  RecordField(
+                    'tenderNo',
+                    'Tender Number',
+                    entityEndpoint: '/api/tender',
+                    optionLabelKey: 'tenderNo',
+                  ),
                   RecordField('tenderDesc', 'Tender Description'),
                   RecordField('woDate', 'Work Order Date'),
-                  RecordField('woType', 'Work Order Type', systemListName: 'wo type'),
-                  RecordField('vertical', 'Vertical', systemListName: 'VERTICAL'),
+                  RecordField(
+                    'woType',
+                    'Work Order Type',
+                    systemListName: 'wo type',
+                  ),
+                  RecordField(
+                    'vertical',
+                    'Vertical',
+                    systemListName: 'VERTICAL',
+                  ),
                   RecordField('subVertical', 'Sub-Vertical'),
-                  RecordField('client', 'Client Name', entityEndpoint: '/api/client', optionLabelKey: 'client'),
+                  RecordField(
+                    'client',
+                    'Client Name',
+                    entityEndpoint: '/api/client',
+                    optionLabelKey: 'client',
+                  ),
                   RecordField('woValue', 'Value', numeric: true),
                   RecordField('bgAmount', 'BG Amount', numeric: true),
                   RecordField('bgMaturityDate', 'BG Maturity Date'),
-                  RecordField('bgReceivedStatus', 'BG Status', systemListName: 'bg status'),
+                  RecordField(
+                    'bgReceivedStatus',
+                    'BG Status',
+                    systemListName: 'bg status',
+                  ),
                   RecordField('actualStartDate', 'Start Date'),
                   RecordField('actualEndDate', 'End Date'),
                   RecordField('projectCompletionDate', 'Completion Date'),
-                  RecordField('state', 'State', entityEndpoint: '/api/country-info/states?country=India', optionLabelKey: 'state'),
-                  RecordField('country', 'Country', entityEndpoint: '/api/country-info', optionLabelKey: 'country'),
+                  RecordField(
+                    'state',
+                    'State',
+                    entityEndpoint: '/api/country-info/states?country=India',
+                    optionLabelKey: 'state',
+                  ),
+                  RecordField(
+                    'country',
+                    'Country',
+                    entityEndpoint: '/api/country-info',
+                    optionLabelKey: 'country',
+                  ),
                   RecordField('clientId', 'Client ID'),
-                  RecordField('projectManager', 'Project Manager', entityEndpoint: '/api/employee', optionLabelKey: 'name'),
+                  RecordField(
+                    'projectManager',
+                    'Project Manager',
+                    entityEndpoint: '/api/employee',
+                    optionLabelKey: 'name',
+                  ),
                   RecordField('scm', 'SCM'),
-                  RecordField('status', 'Status', staticOptions: ['Live', 'Active', 'Completed', 'On Hold', 'Cancelled']),
+                  RecordField(
+                    'status',
+                    'Status',
+                    staticOptions: [
+                      'Live',
+                      'Active',
+                      'Completed',
+                      'On Hold',
+                      'Cancelled',
+                    ],
+                  ),
                 ],
               );
               if (saved && mounted) {
-                await context
-                    .read<WorkOrderProvider>()
-                    .loadWorkOrders(refresh: true, search: _search);
+                await context.read<WorkOrderProvider>().loadWorkOrders(
+                  refresh: true,
+                  search: _search,
+                );
               }
             },
     );
@@ -110,7 +196,10 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
     super.initState();
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<WorkOrderProvider>().loadWorkOrders(refresh: true, search: _search);
+      context.read<WorkOrderProvider>().loadWorkOrders(
+        refresh: true,
+        search: _search,
+      );
     });
   }
 
@@ -125,7 +214,10 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
 
   void _onSearchChanged(String value) {
     setState(() => _search = value);
-    context.read<WorkOrderProvider>().loadWorkOrders(refresh: true, search: value);
+    context.read<WorkOrderProvider>().loadWorkOrders(
+      refresh: true,
+      search: value,
+    );
   }
 
   @override
@@ -204,7 +296,8 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                 if (wo.error != null && wo.workOrders.isEmpty) {
                   return AppError(
                     message: wo.error!,
-                    onRetry: () => wo.loadWorkOrders(refresh: true, search: _search),
+                    onRetry: () =>
+                        wo.loadWorkOrders(refresh: true, search: _search),
                   );
                 }
                 final list = wo.workOrders;
@@ -216,7 +309,8 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () => wo.loadWorkOrders(refresh: true, search: _search),
+                  onRefresh: () =>
+                      wo.loadWorkOrders(refresh: true, search: _search),
                   child: ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -225,12 +319,16 @@ class _WorkOrderListScreenState extends State<WorkOrderListScreen> {
                       if (i >= list.length) {
                         return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                          child: Center(
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
                         );
                       }
                       final w = list[i];
                       final statusColor = _statusColor(w.status);
-                      final raw = w.raw is Map ? w.raw as Map<String, dynamic> : <String, dynamic>{};
+                      final raw = w.raw is Map
+                          ? w.raw as Map<String, dynamic>
+                          : <String, dynamic>{};
                       final clientName = raw['client']?.toString() ?? '';
 
                       return Container(

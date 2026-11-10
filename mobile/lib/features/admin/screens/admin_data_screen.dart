@@ -28,6 +28,7 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
 
   bool get _isUsers => widget.endpoint == '/api/user';
   bool get _isOrganizations => widget.endpoint == '/api/organization';
+  bool get _isMasterLists => widget.endpoint == '/api/system-list';
 
   Future<void> _createRecord() async {
     final fields = _isUsers
@@ -134,7 +135,9 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
     try {
       final response = await context.read<ApiClient>().get(
         widget.endpoint,
-        query: {'page': '1', 'limit': '100'},
+        query: _isMasterLists
+            ? {'listName': 'VERTICAL'}
+            : {'page': '1', 'limit': '100'},
       );
       final decoded = jsonDecode(response.body);
       final raw = decoded is List
@@ -204,7 +207,7 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
           IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
         ],
       ),
-      floatingActionButton: (_isUsers || _isOrganizations)
+      floatingActionButton: (_isUsers || _isOrganizations || _isMasterLists)
           ? FloatingActionButton(
               onPressed: _createRecord,
               child: const Icon(Icons.add),
@@ -277,7 +280,8 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
                             leading: _isUsers
                                 ? EmployeeAvatar(
                                     name: _title(row),
-                                    photo: row['photo']?.toString() ??
+                                    photo:
+                                        row['photo']?.toString() ??
                                         row['photoUrl']?.toString() ??
                                         row['avatar']?.toString() ??
                                         row['image']?.toString(),

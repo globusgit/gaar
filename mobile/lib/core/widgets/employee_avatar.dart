@@ -36,19 +36,11 @@ class _EmployeeAvatarState extends State<EmployeeAvatar> {
   }
 
   Widget _initials() {
-    final trimmedName = widget.name.trim();
-    final letter = trimmedName.isEmpty ? '?' : trimmedName[0].toUpperCase();
     return CircleAvatar(
       radius: widget.radius,
-      backgroundColor: AppTheme.employeeColor.withOpacity(.15),
-      child: Text(
-        letter,
-        style: TextStyle(
-          color: AppTheme.employeeColor,
-          fontSize: widget.radius * .72,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+      backgroundColor: AppTheme.surfaceVariant,
+      backgroundImage: const AssetImage('assets/default-avatar.jpg'),
+      child: null,
     );
   }
 
@@ -70,9 +62,8 @@ class _EmployeeAvatarState extends State<EmployeeAvatar> {
   @override
   Widget build(BuildContext context) {
     final filename = _cleanFilename(widget.photo);
-    if (filename.isEmpty || filename == 'default-avatar.jpg') {
+    if (filename.isEmpty || filename == 'default-avatar.jpg')
       return _initials();
-    }
 
     return FutureBuilder<String?>(
       future: _token,

@@ -69,6 +69,7 @@ class ApiClient {
     String path, {
     required Map<String, String> fields,
     Map<String, List<String>> repeatedFields = const {},
+    Map<String, List<MultipartUploadFile>> files = const {},
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
     final request = http.MultipartRequest('POST', uri);
@@ -78,6 +79,17 @@ class ApiClient {
     for (final entry in repeatedFields.entries) {
       for (final value in entry.value) {
         request.files.add(http.MultipartFile.fromString(entry.key, value));
+      }
+    }
+    for (final entry in files.entries) {
+      for (final file in entry.value) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            entry.key,
+            file.bytes,
+            filename: file.fileName,
+          ),
+        );
       }
     }
     final streamed = await _client
@@ -180,4 +192,11 @@ class ApiClient {
   void dispose() {
     _client.close();
   }
+}
+
+class MultipartUploadFile {
+  const MultipartUploadFile({required this.fileName, required this.bytes});
+
+  final String fileName;
+  final List<int> bytes;
 }
