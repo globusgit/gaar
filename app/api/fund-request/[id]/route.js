@@ -14,10 +14,13 @@ import { logActivity } from "@/lib/activityLog";
 import { emailRequesterForFundRequestStatus } from "@/lib/email";
 import { ensurePaymentForFundRequest } from "@/lib/authorizedPayments";
 import { buildPersonPhotoMap, attachPersonPhotos, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
+import { VENDOR_TYPE, cleanVendorBank, validateVendorBank, normalizeVendorName } from "@/lib/vendorBank";
+import { upsertVendor } from "@/lib/vendorServer";
 
 const SAFE_FR_UPDATE_FIELDS = [
   "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","paymentToType","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","invoiceNo","invoiceDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
   "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
+  "vendorBankName","vendorAccountNo","vendorBranchName","vendorIfsc",
 ];
 
 function getStatusEvent(before, after) {
@@ -158,6 +161,69 @@ export async function PUT(req, { params }) {
       if (body[f] !== undefined) update[f] = body[f];
     }
 
+    // Vendors: validate + normalise bank details, but only when the vendor
+    // details were actually changed in this request (so approve / authorize /
+    // reject, which resend the whole form, never overwrite a vendor's newer
+    // saved details with an older snapshot).
+    let vendorToSave = null;
+    const effectivePaymentToType = update.paymentToType ?? existingFR.paymentToType;
+    if (effectivePaymentToType === VENDOR_TYPE) {
+      const vendorName = normalizeVendorName(update.paymentTo ?? existingFR.paymentTo);
+      const bank = cleanVendorBank({
+        bankName: update.vendorBankName ?? existingFR.vendorBankName,
+        accountNo: update.vendorAccountNo ?? existingFR.vendorAccountNo,
+        branchName: update.vendorBranchName ?? existingFR.vendorBranchName,
+        ifsc: update.vendorIfsc ?? existingFR.vendorIfsc,
+      });
+      const existingBank = cleanVendorBank({
+        bankName: existingFR.vendorBankName,
+        accountNo: existingFR.vendorAccountNo,
+        branchName: existingFR.vendorBranchName,
+        ifsc: existingFR.vendorIfsc,
+      });
+      const vendorChanged =
+        existingFR.paymentToType !== VENDOR_TYPE ||
+        normalizeVendorName(existingFR.paymentTo) !== vendorName ||
+        bank.bankName !== existingBank.bankName ||
+        bank.accountNo !== existingBank.accountNo ||
+        bank.branchName !== existingBank.branchName ||
+        bank.ifsc !== existingBank.ifsc;
+
+      if (vendorChanged) {
+        if (!vendorName) {
+          return NextResponse.json({ message: "Vendor Name is required" }, { status: 400 });
+        }
+        const bankError = validateVendorBank(bank);
+        if (bankError) {
+          return NextResponse.json({ message: bankError }, { status: 400 });
+        }
+        update.paymentTo = vendorName;
+        update.vendorBankName = bank.bankName;
+        update.vendorAccountNo = bank.accountNo;
+        update.vendorBranchName = bank.branchName;
+        update.vendorIfsc = bank.ifsc;
+        vendorToSave = { name: vendorName, bank };
+      } else {
+        // nothing changed: keep the stored (already normalised) values
+        delete update.vendorBankName;
+        delete update.vendorAccountNo;
+        delete update.vendorBranchName;
+        delete update.vendorIfsc;
+      }
+    } else if (existingFR.paymentToType === VENDOR_TYPE) {
+      // switched away from "Vendors": clear the stored bank details
+      update.vendorBankName = "";
+      update.vendorAccountNo = "";
+      update.vendorBranchName = "";
+      update.vendorIfsc = "";
+    } else {
+      // not a vendor request: never store vendor bank fields
+      delete update.vendorBankName;
+      delete update.vendorAccountNo;
+      delete update.vendorBranchName;
+      delete update.vendorIfsc;
+    }
+
     if (body.status === "Rejected") {
       if (token.designation !== "Director") {
         return NextResponse.json(
@@ -202,6 +268,14 @@ export async function PUT(req, { params }) {
         { message: "Failed to update fund request" },
         { status: 500 },
       );
+    }
+
+    if (vendorToSave) {
+      try {
+        await upsertVendor(token.orgId, vendorToSave.name, vendorToSave.bank);
+      } catch (vendorError) {
+        console.error("Vendor save error:", vendorError);
+      }
     }
 
     const statusEvent = getStatusEvent(existingFR, fr);

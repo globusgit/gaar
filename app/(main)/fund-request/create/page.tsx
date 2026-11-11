@@ -17,6 +17,8 @@ import WorkOrderSearch from "@/app/_components/searches/WorkOrderSearch";
 import PaymentToSearch from "@/app/_components/searches/PaymentToSearch";
 import { Upload, FileText, Image as ImageIcon, Percent } from "lucide-react";
 import { validMoney, money } from "@/lib/receivableCalculation";
+import VendorFields from "@/app/_components/VendorFields";
+import { VENDOR_TYPE, cleanVendorBank, validateVendorBank } from "@/lib/vendorBank";
 
 type ListItem = {
   _id: string;
@@ -54,6 +56,10 @@ type FRForm = {
   tdsDeduction: string;
   penaltyDeduction: string;
   otherDeduction: string;
+  vendorBankName: string;
+  vendorAccountNo: string;
+  vendorBranchName: string;
+  vendorIfsc: string;
 };
 
 async function safeJson(res: Response, fallback: unknown = null): Promise<unknown> {
@@ -105,6 +111,10 @@ export default function CreateFR() {
     tdsDeduction: "",
     penaltyDeduction: "",
     otherDeduction: "",
+    vendorBankName: "",
+    vendorAccountNo: "",
+    vendorBranchName: "",
+    vendorIfsc: "",
   });
 
   const [files, setFiles] = useState<{ file: File; invoiceNo: string }[]>([]);
@@ -233,8 +243,23 @@ export default function CreateFR() {
     }
 
     if (!form.paymentTo.trim()) {
-      alert("Payment To is required");
+      alert(form.paymentToType === VENDOR_TYPE ? "Vendor Name is required" : "Payment To is required");
       return;
+    }
+
+    if (form.paymentToType === VENDOR_TYPE) {
+      const bankError = validateVendorBank(
+        cleanVendorBank({
+          bankName: form.vendorBankName,
+          accountNo: form.vendorAccountNo,
+          branchName: form.vendorBranchName,
+          ifsc: form.vendorIfsc,
+        }),
+      );
+      if (bankError) {
+        alert(bankError);
+        return;
+      }
     }
 
     if (!form.state) {
@@ -666,36 +691,66 @@ export default function CreateFR() {
               paymentTo: "",
               paymentToId: "",
               paymentToPhoto: null,
+              vendorBankName: "",
+              vendorAccountNo: "",
+              vendorBranchName: "",
+              vendorIfsc: "",
             })
           }
           options={[
             { value: "Employee", label: "Employee" },
             { value: "Client", label: "Client" },
+            { value: "Vendors", label: "Vendors" },
           ]}
           placeholder="Select"
         />
 
-        {/* PAYMENT TO */}
-        <FormField label="Payment To">
-          <PaymentToSearch
+        {/* PAYMENT TO  (Vendors: Vendor Name + Vendor Bank Details) */}
+        {form.paymentToType === VENDOR_TYPE ? (
+          <VendorFields
             orgId={orgId}
-            value={form.paymentTo}
-            valuePhoto={form.paymentToPhoto}
-            valueType={form.paymentToType as "Employee" | "Client" | ""}
-            restrictType={form.paymentToType as "Employee" | "Client" | ""}
-            disabled={!form.paymentToType}
-            placeholder={form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}
-            onSelect={(item) => {
-              setForm({
-                ...form,
-                paymentTo: item.name,
-                paymentToId: item._id,
-                paymentToType: item.type,
-                paymentToPhoto: item.photo || null,
-              });
+            vendorName={form.paymentTo}
+            bank={{
+              bankName: form.vendorBankName,
+              accountNo: form.vendorAccountNo,
+              branchName: form.vendorBranchName,
+              ifsc: form.vendorIfsc,
             }}
+            onChange={({ vendorName, bank }) =>
+              setForm((prev) => ({
+                ...prev,
+                paymentTo: vendorName,
+                paymentToId: "",
+                paymentToPhoto: null,
+                vendorBankName: bank.bankName,
+                vendorAccountNo: bank.accountNo,
+                vendorBranchName: bank.branchName,
+                vendorIfsc: bank.ifsc,
+              }))
+            }
           />
-        </FormField>
+        ) : (
+          <FormField label="Payment To">
+            <PaymentToSearch
+              orgId={orgId}
+              value={form.paymentTo}
+              valuePhoto={form.paymentToPhoto}
+              valueType={form.paymentToType as "Employee" | "Client" | ""}
+              restrictType={form.paymentToType as "Employee" | "Client" | ""}
+              disabled={!form.paymentToType}
+              placeholder={form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}
+              onSelect={(item) => {
+                setForm({
+                  ...form,
+                  paymentTo: item.name,
+                  paymentToId: item._id,
+                  paymentToType: item.type,
+                  paymentToPhoto: item.photo || null,
+                });
+              }}
+            />
+          </FormField>
+        )}
 
         {/* PRIORITY */}
         <FormSelect

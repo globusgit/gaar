@@ -23,6 +23,8 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { validMoney, money } from "@/lib/receivableCalculation";
 import PaymentToSearch from "@/app/_components/searches/PaymentToSearch";
+import VendorFields from "@/app/_components/VendorFields";
+import { VENDOR_TYPE, cleanVendorBank, validateVendorBank } from "@/lib/vendorBank";
 import { PersonAvatar } from "@/app/_components/PersonAvatar";
 import WorkOrderSearch from "@/app/_components/searches/WorkOrderSearch";
 import {
@@ -253,6 +255,24 @@ export default function EditFR() {
   };
 
   const handleSave = async () => {
+    if (form.paymentToType === VENDOR_TYPE) {
+      if (!String(form.paymentTo ?? "").trim()) {
+        alert("Vendor Name is required");
+        return;
+      }
+      const bankError = validateVendorBank(
+        cleanVendorBank({
+          bankName: form.vendorBankName,
+          accountNo: form.vendorAccountNo,
+          branchName: form.vendorBranchName,
+          ifsc: form.vendorIfsc,
+        }),
+      );
+      if (bankError) {
+        alert(bankError);
+        return;
+      }
+    }
        for (const field of ["baseAmount", "gstAmount", "gstDeduction", "tdsDeduction", "penaltyDeduction", "otherDeduction"] as const) {
       const value = form[field];
       if (value !== undefined && value !== null && value !== "" && !validMoney(value as string)) {
@@ -816,15 +836,44 @@ export default function EditFR() {
                       paymentToType: e.target.value,
                       paymentTo: "",
                       paymentToPhoto: null,
+                      vendorBankName: "",
+                      vendorAccountNo: "",
+                      vendorBranchName: "",
+                      vendorIfsc: "",
                     })
                   }
                 >
                   <option value="">Select</option>
                   <option value="Employee">Employee</option>
                   <option value="Client">Client</option>
+                  <option value="Vendors">Vendors</option>
                 </select>
               </div>
 
+              {form.paymentToType === VENDOR_TYPE ? (
+                <VendorFields
+                  orgId={session?.user?.orgId || ""}
+                  disabled={isPageReadOnly}
+                  vendorName={String(form.paymentTo ?? "")}
+                  bank={{
+                    bankName: String(form.vendorBankName ?? ""),
+                    accountNo: String(form.vendorAccountNo ?? ""),
+                    branchName: String(form.vendorBranchName ?? ""),
+                    ifsc: String(form.vendorIfsc ?? ""),
+                  }}
+                  onChange={({ vendorName, bank }) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      paymentTo: vendorName,
+                      paymentToPhoto: null,
+                      vendorBankName: bank.bankName,
+                      vendorAccountNo: bank.accountNo,
+                      vendorBranchName: bank.branchName,
+                      vendorIfsc: bank.ifsc,
+                    }))
+                  }
+                />
+              ) : (
               <div>
                 <label className="text-sm font-medium">Payment To</label>
                 <PaymentToSearch
@@ -845,6 +894,7 @@ export default function EditFR() {
                   }}
                 />
               </div>
+              )}
               <div>
                 <label className="text-sm font-medium">State</label>
 

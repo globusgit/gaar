@@ -9,10 +9,13 @@ import { notifyOrg } from "@/lib/notification";
 import { emailApproversForNewFundRequest } from "@/lib/email";
 import { requireAuth, sanitizeSortField, buildSearchOr } from "@/lib/apiGuard";
 import { buildPersonPhotoMap, attachPersonPhotosToList, FUND_REQUEST_PERSON_FIELDS } from "@/lib/personPhoto";
+import { VENDOR_TYPE, cleanVendorBank, validateVendorBank, normalizeVendorName } from "@/lib/vendorBank";
+import { upsertVendor } from "@/lib/vendorServer";
 
 const SAFE_FR_CREATE_FIELDS = [
   "frType","paymentType","woNo","woTitle","amount","vertical","subVertical","paymentTo","paymentToType","requestedBy","isApproved","approvedBy","approvalDate","isAuthorized","authorizedBy","authorizationDate","requestedDate","paymentPriority","dueDate","invoiceNo","invoiceDate","state","tenderNo","tenderDesc","woDepartment","bgMaturityDate","description",
   "baseAmount","gstAmount","gstDeduction","tdsDeduction","penaltyDeduction","otherDeduction",
+  "vendorBankName","vendorAccountNo","vendorBranchName","vendorIfsc",
 ];
 
 const FR_SEARCH_FIELDS = {
@@ -127,6 +130,34 @@ export async function POST(req) {
     for (const f of SAFE_FR_CREATE_FIELDS) {
       if (body[f] !== undefined) data[f] = body[f];
     }
+    // Vendors: validate + normalise the bank details (otherwise never store them)
+    let vendorBank = null;
+    if (data.paymentToType === VENDOR_TYPE) {
+      data.paymentTo = normalizeVendorName(data.paymentTo);
+      if (!data.paymentTo) {
+        return NextResponse.json({ message: "Vendor Name is required" }, { status: 400 });
+      }
+      vendorBank = cleanVendorBank({
+        bankName: data.vendorBankName,
+        accountNo: data.vendorAccountNo,
+        branchName: data.vendorBranchName,
+        ifsc: data.vendorIfsc,
+      });
+      const bankError = validateVendorBank(vendorBank);
+      if (bankError) {
+        return NextResponse.json({ message: bankError }, { status: 400 });
+      }
+      data.vendorBankName = vendorBank.bankName;
+      data.vendorAccountNo = vendorBank.accountNo;
+      data.vendorBranchName = vendorBank.branchName;
+      data.vendorIfsc = vendorBank.ifsc;
+    } else {
+      delete data.vendorBankName;
+      delete data.vendorAccountNo;
+      delete data.vendorBranchName;
+      delete data.vendorIfsc;
+    }
+
     data.orgId = token.orgId;
     data.frNo = frNo;
     data.status = "Pending Approval";
@@ -145,6 +176,15 @@ export async function POST(req) {
     }
 
     const fr = await FundRequest.create(data);
+
+    // Save the vendor (name + bank details) so it can be fetched next time
+    if (fr && vendorBank) {
+      try {
+        await upsertVendor(token.orgId, data.paymentTo, vendorBank);
+      } catch (vendorError) {
+        console.error("Vendor save error:", vendorError);
+      }
+    }
 
     if (fr) {
       let frCount = parseInt(config.value, 10) + 1;

@@ -47,9 +47,14 @@ const FundRequestSchema = new mongoose.Schema(
     },
     paymentToType: {
       type: String,
-      enum: ["Employee", "Client"],
+      enum: ["Employee", "Client", "Vendors"],
       required: false,
     },
+    // Bank details snapshot - only used when paymentToType is "Vendors"
+    vendorBankName: { type: String },
+    vendorAccountNo: { type: String },
+    vendorBranchName: { type: String },
+    vendorIfsc: { type: String },
     requestedBy: {
       type: String,
       required: true,
@@ -137,4 +142,3 @@ FundRequestSchema.index({ orgId: 1, createdAt: -1 });
 
 export default mongoose.models.FundRequest ||
   mongoose.model("FundRequest", FundRequestSchema);
-  
