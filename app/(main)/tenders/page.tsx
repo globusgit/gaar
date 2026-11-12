@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -29,11 +30,11 @@ export default function TenderListingPage() {
   const router = useRouter();
   const [data, setData] = useState<Tender[]>([]);
   const [loading, setLoading] = useState(false);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [page, setPage] = usePersistedState("tenders:page", 1);
+  const [limit, setLimit] = usePersistedState("tenders:limit", 10);
   const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = usePersistedState("tenders:search", "");
 
   async function fetchTenders() {
     try {

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -43,12 +44,12 @@ export default function ClientsPage() {
   const { data: session } = useSession();
   const router = useRouter();
 
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [search, setSearch] = usePersistedState("clients:search", "");
+  const [page, setPage] = usePersistedState("clients:page", 1);
+  const [pageSize, setPageSize] = usePersistedState("clients:pageSize", 10);
 
-  const [sortField, setSortField] = useState<SortField>("createdAt");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [sortField, setSortField] = usePersistedState<SortField>("clients:sortField", "createdAt");
+  const [sortOrder, setSortOrder] = usePersistedState<"asc" | "desc">("clients:sortOrder", "desc");
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {

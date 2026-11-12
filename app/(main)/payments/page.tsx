@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -62,17 +63,17 @@ export default function PaymentList() {
   const router = useRouter();
 
   const [data, setData] = useState<PaymentRow[]>([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = usePersistedState("payments:search", "");
+  const [statusFilter, setStatusFilter] = usePersistedState("payments:statusFilter", "");
+  const [page, setPage] = usePersistedState("payments:page", 1);
   const [total, setTotal] = useState(0);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = usePersistedState("payments:limit", 10);
   const [totalRecords, setTotalRecords] = useState(0);
   const [loading, setLoading] = useState(false);
   const [clearingChequeId, setClearingChequeId] = useState<string | null>(null);
 
-  const [sortField, setSortField] = useState("createdAt");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [sortField, setSortField] = usePersistedState("payments:sortField", "createdAt");
+  const [sortOrder, setSortOrder] = usePersistedState<"asc" | "desc">("payments:sortOrder", "desc");
 
   const fetchData = async () => {
     try {

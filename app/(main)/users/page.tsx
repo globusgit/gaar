@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -23,10 +24,10 @@ export default function UserList() {
   const router = useRouter();
 
   const [data, setData] = useState<UserRow[]>([]);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = usePersistedState("users:search", "");
+  const [page, setPage] = usePersistedState("users:page", 1);
   const [total, setTotal] = useState(0);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = usePersistedState("users:limit", 10);
 
   const orgId = session?.user?.orgId;
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -68,15 +69,15 @@ export default function FundRequestList() {
   const { data: session } = useSession();
   const router = useRouter();
 
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [search, setSearch] = usePersistedState("fund-request:search", "");
+  const [page, setPage] = usePersistedState("fund-request:page", 1);
+  const [limit, setLimit] = usePersistedState("fund-request:limit", 10);
   const isAdmin = session?.user?.role === "ADMIN" || session?.user?.role === "SYS_ADMIN";
-  const [scope, setScope] = useState<"all" | "mine">(isAdmin ? "all" : "mine");
+  const [scope, setScope] = usePersistedState<"all" | "mine">("fund-request:scope", isAdmin ? "all" : "mine");
 
-  const [sortField, setSortField] = useState("createdAt");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [sortField, setSortField] = usePersistedState("fund-request:sortField", "createdAt");
+  const [sortOrder, setSortOrder] = usePersistedState<"asc" | "desc">("fund-request:sortOrder", "desc");
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [previewRows, setPreviewRows] = useState<Record<string, FundRequestRow>>({});
   const orgId = session?.user?.orgId;
 
@@ -94,13 +95,17 @@ export default function FundRequestList() {
     }
   };
 
+  // Only reset to page 1 when the search text really changed - not on the
+  // first render, otherwise a restored page would be thrown away.
   useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
     }, 400);
 
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
   const handleSort = (field: string) => {

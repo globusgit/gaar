@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -38,9 +39,9 @@ export default function OrganizationPage() {
 
   const [data, setData] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(false);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [search, setSearch] = usePersistedState("organizations:search", "");
+  const [page, setPage] = usePersistedState("organizations:page", 1);
+  const [limit, setLimit] = usePersistedState("organizations:limit", 10);
   const [totalRecords, setTotalRecords] = useState(0);
 
   const fetchOrganizations = async () => {

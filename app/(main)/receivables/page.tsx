@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -48,13 +49,13 @@ export default function ReceivablesPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const [data, setData] = useState<ReceivableRow[]>([]);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = usePersistedState("receivables:search", "");
+  const [page, setPage] = usePersistedState("receivables:page", 1);
   const [total, setTotal] = useState(0);
   const sortField = "dueDate";
   const sortOrder = "desc";
   const [totalRecords, setTotalRecords] = useState(0);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = usePersistedState("receivables:limit", 10);
   const [loading, setLoading] = useState(false);
 
   const fetchData = async () => {

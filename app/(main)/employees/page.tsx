@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -24,9 +25,9 @@ export default function EmployeeList() {
   const { data: session } = useSession();
   const router = useRouter();
 
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [search, setSearch] = usePersistedState("employees:search", "");
+  const [page, setPage] = usePersistedState("employees:page", 1);
+  const [limit, setLimit] = usePersistedState("employees:limit", 10);
 
   const orgId = session?.user?.orgId;
 

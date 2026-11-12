@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistedState } from "@/lib/usePersistedState";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -271,9 +272,9 @@ export default function TasksPage() {
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [employees, setEmployees] = useState<{ _id: string; empId: string; name: string }[]>([]);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [size, setSize] = useState(10);
+  const [search, setSearch] = usePersistedState("tasks:search", "");
+  const [page, setPage] = usePersistedState("tasks:page", 1);
+  const [size, setSize] = usePersistedState("tasks:size", 10);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -282,35 +283,43 @@ export default function TasksPage() {
 
   // Filters: Task Type (Internal / Project), Vertical and Sub-vertical.
   // The Sub-vertical is stored on the task as `subTaskType`.
-  const [taskTypeFilter, setTaskTypeFilter] = useState("");
-  const [taskVerticalFilter, setTaskVerticalFilter] = useState("");
-  const [subVerticalFilter, setSubVerticalFilter] = useState("");
+  const [taskTypeFilter, setTaskTypeFilter] = usePersistedState("tasks:taskTypeFilter", "");
+  const [taskVerticalFilter, setTaskVerticalFilter] = usePersistedState("tasks:taskVerticalFilter", "");
+  const [subVerticalFilter, setSubVerticalFilter] = usePersistedState("tasks:subVerticalFilter", "");
   const [verticalOptions, setVerticalOptions] = useState<string[]>([]);
   const [subVerticalOptions, setSubVerticalOptions] = useState<string[]>([]);
 
-  const [projectNoSearch, setProjectNoSearch] = useState("");
-  const [projectNoQuery, setProjectNoQuery] = useState("");
-  const [workOrderNoSearch, setWorkOrderNoSearch] = useState("");
-  const [workOrderNoQuery, setWorkOrderNoQuery] = useState("");
-  const [tenderNoSearch, setTenderNoSearch] = useState("");
-  const [tenderNoQuery, setTenderNoQuery] = useState("");
+  const [projectNoSearch, setProjectNoSearch] = usePersistedState("tasks:projectNoSearch", "");
+  const [projectNoQuery, setProjectNoQuery] = useState(projectNoSearch);
+  const [workOrderNoSearch, setWorkOrderNoSearch] = usePersistedState("tasks:workOrderNoSearch", "");
+  const [workOrderNoQuery, setWorkOrderNoQuery] = useState(workOrderNoSearch);
+  const [tenderNoSearch, setTenderNoSearch] = usePersistedState("tasks:tenderNoSearch", "");
+  const [tenderNoQuery, setTenderNoQuery] = useState(tenderNoSearch);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
+  // The debounced queries only reset the page when the typed value really
+  // changed - not on the first render, otherwise a restored page would be lost.
   useEffect(() => {
+    if (projectNoSearch === projectNoQuery) return;
     const timer = window.setTimeout(() => { setProjectNoQuery(projectNoSearch); setPage(1); }, 350);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectNoSearch]);
   useEffect(() => {
+    if (workOrderNoSearch === workOrderNoQuery) return;
     const timer = window.setTimeout(() => { setWorkOrderNoQuery(workOrderNoSearch); setPage(1); }, 350);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workOrderNoSearch]);
   useEffect(() => {
+    if (tenderNoSearch === tenderNoQuery) return;
     const timer = window.setTimeout(() => { setTenderNoQuery(tenderNoSearch); setPage(1); }, 350);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenderNoSearch]);
 
   // Verticals come from the master list.
