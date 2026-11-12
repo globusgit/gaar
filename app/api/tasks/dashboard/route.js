@@ -2,6 +2,7 @@ import { connectDB } from "@/lib/mongoose";
 import Employee from "@/models/Employee";
 import Task from "@/models/Task";
 import { requireAuth, requireOrgScope, hasModuleAccess } from "@/lib/apiGuard";
+import { excludeInactiveEmployees } from "@/lib/activeEmployees";
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -107,6 +108,9 @@ export async function GET(request) {
       const pattern = new RegExp(escapeRegex(search), "i");
       employeeQuery.$or = [{ name: pattern }, { empId: pattern }];
     }
+
+    // Inactive employees (Employee or User status "Inactive") are not listed.
+    await excludeInactiveEmployees(employeeQuery, identity.orgId);
 
     const employees = await Employee.find(employeeQuery)
       .select("empId name photo")

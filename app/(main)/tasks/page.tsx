@@ -392,7 +392,7 @@ export default function TasksPage() {
     if (!canManage) return;
     (async () => {
       try {
-        const response = await fetch("/api/employee/search?limit=200", { cache: "no-store" });
+        const response = await fetch("/api/employee/search?limit=200&activeOnly=true", { cache: "no-store" });
         if (response.ok) {
           const json = await response.json();
           setEmployees(Array.isArray(json?.data) ? json.data : Array.isArray(json?.employees) ? json.employees : []);

@@ -58,6 +58,7 @@ export default function OwnerSearch({
         const url = new URL("/api/employee/search", window.location.origin);
         url.searchParams.set("search", search);
         url.searchParams.set("orgId", orgId);
+        url.searchParams.set("activeOnly", "true");
 
         const res = await fetch(url.toString());
 

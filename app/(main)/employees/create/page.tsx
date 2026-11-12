@@ -104,7 +104,7 @@ export default function CreateEmployee() {
   const fetchManagerUrl = useMemo(() => {
   const targetOrgId = form.orgId || orgId;
   return (query: string) =>
-    `/api/employee?search=${encodeURIComponent(query)}&limit=20&isManager=true${
+    `/api/employee?search=${encodeURIComponent(query)}&limit=20&isManager=true&activeOnly=true${
       targetOrgId ? `&orgId=${encodeURIComponent(targetOrgId)}` : ""
     }`;
 }, [form.orgId, orgId]);

@@ -8,6 +8,7 @@ import { getPhotoUploadMessage, saveEmployeePhoto } from "@/lib/employeePhoto";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, hasModuleAccess, canAssignRole } from "@/lib/apiGuard";
+import { excludeInactiveEmployees } from "@/lib/activeEmployees";
 import { ADMIN_MODULES, ADMINISTRATOR_MODULES, ORG_USER_MODULES, sanitizeUserModules, filterModulesForDesignation } from "@/lib/userModules";
 
 const ALL_MODULES = [
@@ -88,6 +89,12 @@ export async function GET(req) {
     // every employee.
     if (searchParams.get("isManager") === "true") {
       query.isManager = true;
+    }
+
+    // The Reporting Manager picker passes ?activeOnly=true so inactive
+    // employees are not offered; the default listing still shows everybody.
+    if (searchParams.get("activeOnly") === "true") {
+      await excludeInactiveEmployees(query, orgId);
     }
 
     if (search) {

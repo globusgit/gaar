@@ -3,6 +3,7 @@ import connectDB from "@/lib/mongoose"
 import Employee from "@/models/Employee"
 import User from "@/models/User"
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, canAccessOrg } from "@/lib/apiGuard"
+import { excludeInactiveUsers } from "@/lib/activeEmployees"
 
 export async function GET(req) {
   const token = await requireAuth(req);
@@ -37,6 +38,12 @@ export async function GET(req) {
           ],
         }
       : {}),
+  }
+
+  // Pickers pass ?activeOnly=true so inactive users are not offered.
+  // The Users list page does not, so it still shows everybody.
+  if (searchParams.get("activeOnly") === "true") {
+    await excludeInactiveUsers(query, orgId)
   }
 
   const [users, total] = await Promise.all([

@@ -3,6 +3,7 @@ import connectDB from "@/lib/mongoose";
 import Employee from "@/models/Employee";
 import Client from "@/models/Client";
 import { requireAuth, sanitizeRegex } from "@/lib/apiGuard";
+import { excludeInactiveEmployees } from "@/lib/activeEmployees";
 
 export async function GET(req) {
   try {
@@ -19,13 +20,16 @@ export async function GET(req) {
     const escapedQ = sanitizeRegex(q);
     const regex = new RegExp(escapedQ, "i");
 
+    // Inactive employees are not offered in the Payment To picker.
+    const employeeQuery = await excludeInactiveEmployees(
+      { orgId: token.orgId, name: regex },
+      token.orgId,
+    );
+
     const [employees, clients] = await Promise.all([
       type === "Client"
         ? Promise.resolve([])
-        : Employee.find({
-            orgId: token.orgId,
-            name: regex,
-          })
+        : Employee.find(employeeQuery)
             .sort({ name: 1 })
             .lean(),
 

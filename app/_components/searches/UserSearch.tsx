@@ -56,6 +56,7 @@ export default function UserSearch({ orgId, value, valuePhoto, onSelect, placeho
 
         const params = new URLSearchParams({
           limit: "200",
+          activeOnly: "true",
         });
 
         if (search) {
@@ -66,7 +67,7 @@ export default function UserSearch({ orgId, value, valuePhoto, onSelect, placeho
           params.set("orgId", orgId);
         }
 
-        const userParams = new URLSearchParams({ limit: "200" });
+        const userParams = new URLSearchParams({ limit: "200", activeOnly: "true" });
         if (search) {
           userParams.set("search", search);
         }

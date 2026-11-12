@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import Employee from "@/models/Employee";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, canAccessOrg } from "@/lib/apiGuard";
+import { excludeInactiveEmployees } from "@/lib/activeEmployees";
 
 export async function GET(req) {
   const token = await requireAuth(req);
@@ -29,6 +30,12 @@ export async function GET(req) {
         { phone: { $regex: search, $options: "i" } },
         { designation: { $regex: search, $options: "i" } }
       ]
+    }
+
+    // Pickers pass ?activeOnly=true so inactive employees are not offered.
+    // The Employees list page does not, so it still shows everybody.
+    if (searchParams.get("activeOnly") === "true") {
+      await excludeInactiveEmployees(query, orgId);
     }
 
     const skip = (page - 1) * limit;
