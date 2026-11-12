@@ -127,9 +127,25 @@ export default function CreateTaskPage() {
 
   // "Self Task": assign the task to the logged-in user (replaces any other
   // selection). Clicking again clears it.
+  // A self task has no Vertical / Sub-vertical, so selecting it clears and
+  // blocks both fields (see the Vertical / Sub-vertical inputs below).
   const handleSelfTask = () => {
     if (!selfEmpId) return;
+    if (!isSelfTask) {
+      setTaskVertical("");
+      setSubTaskType("");
+    }
     setAssignedToEmpIds(isSelfTask ? [] : [selfEmpId]);
+  };
+
+  // Picking only yourself in the Assign To list is also a self task, so it
+  // blocks Vertical / Sub-vertical exactly like the "Self Task" button does.
+  const handleAssigneeChange = (empIds: string[]) => {
+    if (empIds.length === 1 && empIds[0] === selfEmpId) {
+      setTaskVertical("");
+      setSubTaskType("");
+    }
+    setAssignedToEmpIds(empIds);
   };
 
   // Switching away from "Project" clears the Tender / Work-Order cards (they only
@@ -179,8 +195,8 @@ export default function CreateTaskPage() {
           endDate: endDate || undefined,
           endTime: endTime || undefined,
           taskType,
-          taskVertical: taskVertical.trim() || undefined,
-          subTaskType: subTaskType.trim() || undefined,
+          taskVertical: isSelfTask ? undefined : taskVertical.trim() || undefined,
+          subTaskType: isSelfTask ? undefined : subTaskType.trim() || undefined,
           assignedToEmpIds: canManage ? assignedToEmpIds : [],
           workOrderNo: isProject ? cleanReference(workOrderNo) : undefined,
           tenderNo: isProject ? cleanReference(tenderNo) : undefined,
@@ -272,6 +288,8 @@ export default function CreateTaskPage() {
                 value={taskVertical}
                 onChange={handleTaskVerticalChange}
                 placeholder="Search a vertical..."
+                disabled={isSelfTask}
+                disabledMessage={isSelfTask ? "Not applicable for a self task." : undefined}
               />
             </div>
 
@@ -282,8 +300,10 @@ export default function CreateTaskPage() {
                 value={subTaskType}
                 onChange={setSubTaskType}
                 placeholder="Search a sub-vertical..."
-                disabled={!taskVertical}
-                disabledMessage={!taskVertical ? "Select a vertical first." : undefined}
+                disabled={isSelfTask || !taskVertical}
+                disabledMessage={
+                  isSelfTask ? "Not applicable for a self task." : !taskVertical ? "Select a vertical first." : undefined
+                }
               />
             </div>
           </div>
@@ -309,7 +329,7 @@ export default function CreateTaskPage() {
                 <EmployeeMultiSelect
                   employees={assigneeOptions}
                   selectedEmpIds={assignedToEmpIds}
-                  onChange={setAssignedToEmpIds}
+                  onChange={handleAssigneeChange}
                   placeholder="Leave unassigned (status: New)"
                   showSelectedPreview
                 />

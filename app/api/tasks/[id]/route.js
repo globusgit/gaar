@@ -121,11 +121,17 @@ export async function PUT(request, { params }) {
       if (!(task.assignedToEmpIds || []).includes(identity.username)) {
         return Response.json({ message: "Only an assigned employee can update this task's status." }, { status: 403 });
       }
-      if (!["In Progress", "Suspended"].includes(task.status)) {
+      // Assigned (not started yet) tasks can be started, suspended or rejected;
+      // In Progress / Suspended tasks can move to any work status. Done and
+      // Rejected tasks are closed.
+      if (!["Assigned", "In Progress", "Suspended"].includes(task.status)) {
         return Response.json({ message: "This task is not currently in progress." }, { status: 409 });
       }
       const nextStatus = body.status;
       if (!EMPLOYEE_WORK_STATUSES.includes(nextStatus)) return Response.json({ message: "Invalid task status." }, { status: 400 });
+      if (task.status === "Assigned" && nextStatus === "Done") {
+        return Response.json({ message: "Start the task before marking it as done." }, { status: 409 });
+      }
       task.status = nextStatus;
       if (nextStatus === "Done") {
         task.completedDate = new Date();
