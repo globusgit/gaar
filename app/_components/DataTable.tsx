@@ -295,7 +295,7 @@ export default function DataTable<T>({
           <button
             type="button"
             onClick={onCreate}
-            title={getCreateText(createLabel)}
+          /*title={getCreateText(createLabel)}*/
             aria-label={getCreateText(createLabel)}
             className="flex size-14 items-center justify-center rounded-full bg-linear-to-r from-cyan-300 to-cyan-900 text-white shadow-lg outline-none transition-transform duration-200 hover:scale-110 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
           >
