@@ -30,6 +30,19 @@ import {
   Search,
 } from "lucide-react";
 
+// Short labels used by some pages (e.g. "WO", "FR") are shown in full on the
+// floating create button. A label that already starts with "Create" is used as is.
+const CREATE_LABEL_NAMES: Record<string, string> = {
+  WO: "Work Order",
+  FR: "Fund Request",
+};
+
+function getCreateText(createLabel: string) {
+  const label = createLabel.trim();
+  if (/^create\b/i.test(label)) return label;
+  return `Create ${CREATE_LABEL_NAMES[label] ?? label}`;
+}
+
 export interface ColumnDef<T> {
   key: string;
   label: string;
@@ -105,7 +118,10 @@ export default function DataTable<T>({
   };
 
   return (
-    <section className="min-w-0 max-w-full space-y-3 p-2 sm:p-3 lg:p-4" aria-busy={loading}>
+    <section
+      className={`min-w-0 max-w-full space-y-3 p-2 sm:p-3 lg:p-4 ${onCreate ? "pb-24 sm:pb-24 lg:pb-24" : ""}`}
+      aria-busy={loading}
+    >
       {title && (
         <h1 className="bg-gradient-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 rounded-md text-lg font-semibold">{title}</h1>
       )}
@@ -155,18 +171,6 @@ export default function DataTable<T>({
               aria-label="Export to Excel"
             >
               <FileSpreadsheet className="h-5 w-5 text-green-700" />
-            </Button>
-          )}
-
-          {onCreate && (
-            <Button
-              onClick={onCreate}
-              className="bg-cyan-900 hover:bg-cyan-800"
-              title={`Create ${createLabel}`}
-              aria-label={`Create ${createLabel}`}
-            >
-              <Plus className="h-4 w-4" />
-              {createLabel}
             </Button>
           )}
         </div>
@@ -281,6 +285,30 @@ export default function DataTable<T>({
           </PaginationContent>
         </Pagination>
       </div>
+
+      {/* Floating "+" create button - bottom right corner of the page.
+          The wrapper is exactly the size of the round button, so it never covers
+          the pagination. The label is positioned outside it, ignores the pointer,
+          and shows on hover / keyboard focus of the button. */}
+      {onCreate && (
+        <div className="group fixed bottom-6 right-6 z-40 size-14">
+          <button
+            type="button"
+            onClick={onCreate}
+            title={getCreateText(createLabel)}
+            aria-label={getCreateText(createLabel)}
+            className="flex size-14 items-center justify-center rounded-full bg-linear-to-r from-cyan-300 to-cyan-900 text-white shadow-lg outline-none transition-transform duration-200 hover:scale-110 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
+          >
+            <Plus className="size-7" strokeWidth={2.5} />
+          </button>
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute right-full top-1/2 mr-3 -translate-y-1/2 translate-x-2 whitespace-nowrap rounded-md bg-cyan-900 px-3 py-1.5 text-sm font-medium text-white opacity-0 shadow-lg transition-all duration-200 group-focus-within:translate-x-0 group-focus-within:opacity-100 group-hover:translate-x-0 group-hover:opacity-100"
+          >
+            {getCreateText(createLabel)}
+          </span>
+        </div>
+      )}
     </section>
   );
 }

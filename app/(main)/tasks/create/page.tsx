@@ -127,9 +127,25 @@ export default function CreateTaskPage() {
 
   // "Self Task": assign the task to the logged-in user (replaces any other
   // selection). Clicking again clears it.
+  // Vertical and Sub-vertical do not apply to a self task, so they are cleared
+  // and blocked while "Self Task" is selected.
   const handleSelfTask = () => {
     if (!selfEmpId) return;
+    if (!isSelfTask) {
+      setTaskVertical("");
+      setSubTaskType("");
+    }
     setAssignedToEmpIds(isSelfTask ? [] : [selfEmpId]);
+  };
+
+  // Assignee picker changes: picking only yourself in the list also counts as a
+  // self task, so block (and clear) Vertical / Sub-vertical in that case too.
+  const handleAssigneesChange = (nextEmpIds: string[]) => {
+    if (nextEmpIds.length === 1 && nextEmpIds[0] === selfEmpId) {
+      setTaskVertical("");
+      setSubTaskType("");
+    }
+    setAssignedToEmpIds(nextEmpIds);
   };
 
   // Switching away from "Project" clears the Tender / Work-Order cards (they only
@@ -272,6 +288,8 @@ export default function CreateTaskPage() {
                 value={taskVertical}
                 onChange={handleTaskVerticalChange}
                 placeholder="Search a vertical..."
+                disabled={isSelfTask}
+                disabledMessage={isSelfTask ? "Not applicable for a self task." : undefined}
               />
             </div>
 
@@ -282,8 +300,10 @@ export default function CreateTaskPage() {
                 value={subTaskType}
                 onChange={setSubTaskType}
                 placeholder="Search a sub-vertical..."
-                disabled={!taskVertical}
-                disabledMessage={!taskVertical ? "Select a vertical first." : undefined}
+                disabled={isSelfTask || !taskVertical}
+                disabledMessage={
+                  isSelfTask ? "Not applicable for a self task." : !taskVertical ? "Select a vertical first." : undefined
+                }
               />
             </div>
           </div>
@@ -309,7 +329,7 @@ export default function CreateTaskPage() {
                 <EmployeeMultiSelect
                   employees={assigneeOptions}
                   selectedEmpIds={assignedToEmpIds}
-                  onChange={setAssignedToEmpIds}
+                  onChange={handleAssigneesChange}
                   placeholder="Leave unassigned (status: New)"
                   showSelectedPreview
                 />

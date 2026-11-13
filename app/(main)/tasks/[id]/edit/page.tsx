@@ -230,6 +230,17 @@ async function postJson(url: string, body: unknown) {
   return result;
 }
 
+async function postJsonPut(url: string, body: unknown) {
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.message || "Failed to update task.");
+  return result;
+}
+
 function ReadOnlyField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="space-y-2">
@@ -247,6 +258,17 @@ function TextRow({ label, value }: { label: string; value: ReactNode }) {
       <span className="w-36 shrink-0 font-medium text-foreground">{label}</span>
       <span>:</span>
       <div className="min-w-0 break-words">{value || "-"}</div>
+    </div>
+  );
+}
+
+// Time Lines entry: the name on top with an underline beneath it, and the
+// value (date and time) on the line below.
+function TimelineItem({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="border-b border-teal-200 pb-1 text-sm font-medium text-foreground">{label}</div>
+      <div className="text-sm">{value || "-"}</div>
     </div>
   );
 }
@@ -375,8 +397,15 @@ export default function EditTaskPage() {
   }, [employees, selfEmpId, session?.user?.id, session?.user?.employeeName]);
 
   const isSelfTask = assignedToEmpIds.length === 1 && assignedToEmpIds[0] === selfEmpId;
+  // Once a task is Done or Rejected (as saved) every field is read-only.
+  const isClosed = task?.status === "Done" || task?.status === "Rejected";
+  // Directors / managers edit every field; other employees can only change the
+  // status (and only when the task is assigned to them).
+  const isAssignedToMe = !!selfEmpId && (task?.assignedToEmpIds || []).includes(selfEmpId);
+  const canEditFields = canManage && !isClosed;
+  const canChangeStatus = (canManage || isAssignedToMe) && !isClosed;
   // Only offered while the task was created without an assignee.
-  const showSelfTaskButton = canManage && !!selfEmpId && !(task?.assignedToEmpIds?.length);
+  const showSelfTaskButton = canEditFields && !!selfEmpId && !(task?.assignedToEmpIds?.length);
 
   // "Self Task": assign the task to the logged-in user. Clicking again clears it.
   const handleSelfTask = () => {
@@ -388,7 +417,7 @@ export default function EditTaskPage() {
   // "New" and "Assigned" are both shown as "New" here.
   const displayStatus = taskStatus === "Assigned" ? "New" : taskStatus;
   // Action buttons only make sense once somebody is assigned to the task.
-  const statusActionKeys = assignedToEmpIds.length > 0 ? getStatusActionKeys(taskStatus) : [];
+  const statusActionKeys = canChangeStatus && assignedToEmpIds.length > 0 ? getStatusActionKeys(taskStatus) : [];
   const pending = pendingAction ? STATUS_ACTIONS[pendingAction] : null;
 
   const handleConfirmStatusAction = () => {
@@ -439,6 +468,26 @@ export default function EditTaskPage() {
 
   const handleSubmit = async () => {
     setServerError("");
+
+    // Employees (non-directors) can only change the task status.
+    if (!canManage) {
+      if (!task || taskStatus === task.status) {
+        router.push("/tasks");
+        return;
+      }
+      setSaving(true);
+      try {
+        await postJsonPut(`/api/tasks/${id}`, { action: "update_status", status: taskStatus });
+        router.push("/tasks");
+        router.refresh();
+      } catch (err) {
+        setServerError(err instanceof Error ? err.message : "Something went wrong while saving the task.");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (!description.trim()) {
       setServerError("Task description is required.");
       return;
@@ -511,7 +560,7 @@ export default function EditTaskPage() {
   return (
     <div className="space-y-3 p-2 sm:p-3 lg:p-4">
       <PageHeader
-        title={canManage ? "Edit Task" : "View Task"}
+        title={canManage || isAssignedToMe ? "Edit Task" : "View Task"}
         left={
           task ? (
             <span className="flex max-w-full items-center gap-1.5 rounded-md bg-white/90 px-3 py-1 text-sm font-bold text-cyan-900 shadow-sm">
@@ -572,7 +621,7 @@ export default function EditTaskPage() {
                 <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[7fr_3fr]">
                   {/* Left column: Description, Task Status, Sources */}
                   <div className="min-w-0 space-y-6">
-                    {canManage ? (
+                    {canEditFields ? (
                       <div className="space-y-2">
                         <Label>Description</Label>
                         <Textarea
@@ -588,8 +637,8 @@ export default function EditTaskPage() {
 
                     {/* Task Status: plain read-only text, with the action icon buttons below it */}
                     <div className="space-y-3">
-                      <TextRow label="Task Status" value={canManage ? displayStatus : task.status} />
-                      {canManage && statusActionKeys.length > 0 && (
+                      <TextRow label="Task Status" value={displayStatus} />
+                      {statusActionKeys.length > 0 && (
                         <div className="flex items-center gap-2">
                           {statusActionKeys.map((key) => {
                             const action = STATUS_ACTIONS[key];
@@ -622,7 +671,7 @@ export default function EditTaskPage() {
                         <CardTitle className="text-base font-semibold tracking-wide text-cyan-900">Sources</CardTitle>
                       </CardHeader>
                       <CardContent>
-                        {canManage ? (
+                        {canEditFields ? (
                           <div className="grid grid-cols-1 gap-5">
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                               <div className="space-y-2">
@@ -740,7 +789,7 @@ export default function EditTaskPage() {
                             }
                           />
 
-                          {canManage ? (
+                          {canEditFields ? (
                             <div className="space-y-2">
                               <div className="flex items-center gap-3">
                                 <Label>Assigned To</Label>
@@ -778,18 +827,18 @@ export default function EditTaskPage() {
                         <CardTitle className="text-base font-semibold tracking-wide text-teal-900">Time Lines</CardTitle>
                       </CardHeader>
                       <CardContent>
-                        <div className="grid grid-cols-1 gap-4">
-                          <TextRow label="Create Date" value={formatDateTime(task.createdAt)} />
-                          <TextRow label="Assigned Date" value={formatDateTime(task.assignedAt)} />
-                          <TextRow label="Expected End Date" value={formatEndDateTime(task.endDate, task.endTime)} />
-                          <TextRow label="Actual End Date" value={task.status === "Done" ? formatDateTime(task.completedDate) : ""} />
+                        <div className="grid grid-cols-1 gap-5">
+                          <TimelineItem label="Create Date" value={formatDateTime(task.createdAt)} />
+                          <TimelineItem label="Assigned Date" value={formatDateTime(task.assignedAt)} />
+                          <TimelineItem label="Expected End Date" value={formatEndDateTime(task.endDate, task.endTime)} />
+                          <TimelineItem label="Actual End Date" value={task.status === "Done" ? formatDateTime(task.completedDate) : ""} />
                         </div>
                       </CardContent>
                     </Card>
                   </div>
                 </div>
 
-                {canManage ? (
+                {canChangeStatus ? (
                   <div className="flex justify-end gap-4 border-t border-gray-100 pt-6">
                     <Button
                       variant="outline"

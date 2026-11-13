@@ -42,6 +42,7 @@ type CardStats = {
   pending: number;
   completed: number;
   suspended: number;
+  rejected: number;
 };
 
 type DashboardRow = {
@@ -52,10 +53,12 @@ type DashboardRow = {
   completedCount: number;
   pendingCount: number;
   suspendedCount: number;
+  rejectedCount: number;
   assignedTasks: TaskSummary[];
   completedTasks: TaskSummary[];
   pendingTasks: TaskSummary[];
   suspendedTasks: TaskSummary[];
+  rejectedTasks: TaskSummary[];
 };
 
 // The API returns stats as { overall, my, assignedToMe }; "my" is the set of
@@ -70,7 +73,7 @@ type DashboardResponse = {
   };
 };
 
-const EMPTY_STATS: CardStats = { total: 0, pending: 0, completed: 0, suspended: 0 };
+const EMPTY_STATS: CardStats = { total: 0, pending: 0, completed: 0, suspended: 0, rejected: 0 };
 
 async function fetchTaskDashboard(search: string): Promise<DashboardResponse> {
   const params = new URLSearchParams();
@@ -106,6 +109,7 @@ function StatCard({ title, stats, accent }: { title: string; stats: CardStats; a
     { label: "Pending", value: stats.pending, color: "text-amber-600" },
     { label: "Completed", value: stats.completed, color: "text-emerald-600" },
     { label: "Suspended", value: stats.suspended, color: "text-red-600" },
+    { label: "Rejected", value: stats.rejected ?? 0, color: "text-rose-700" },
   ];
   return (
     <div className={`rounded-xl border border-slate-200 border-t-4 bg-white p-4 shadow-sm ${accent}`}>
@@ -116,7 +120,7 @@ function StatCard({ title, stats, accent }: { title: string; stats: CardStats; a
           <div className="mt-1 text-xs text-muted-foreground">Total</div>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-3">
+      <div className="mt-4 grid grid-cols-4 gap-2 border-t pt-3">
         {items.map((item) => (
           <div key={item.label} className="text-center">
             <div className={`text-xl font-semibold ${item.color}`}>{item.value}</div>
@@ -136,7 +140,7 @@ function TaskCountCell({
 }: {
   count: number;
   tasks: TaskSummary[];
-  kind: "assigned" | "completed" | "pending" | "suspended";
+  kind: "assigned" | "completed" | "pending" | "suspended" | "rejected";
   emptyLabel: string;
   title: string;
   employeeName: string;
@@ -273,7 +277,7 @@ export default function TaskDashboardPage() {
       return;
     }
 
-    const header = "Emp ID,Name,Assigned,Pending,Completed,Suspended\n";
+    const header = "Emp ID,Name,Assigned,Pending,Completed,Suspended,Rejected\n";
 
     const csv = [
       header,
@@ -285,6 +289,7 @@ export default function TaskDashboardPage() {
           row.pendingCount,
           row.completedCount,
           row.suspendedCount,
+          row.rejectedCount ?? 0,
         ].join(","),
       ),
     ].join("\n");
@@ -363,13 +368,14 @@ export default function TaskDashboardPage() {
                 <TableHead className="font-bold text-center">Completed Tasks</TableHead>
                 <TableHead className="font-bold text-center">Pending Tasks</TableHead>
                 <TableHead className="font-bold text-center">Suspended Tasks</TableHead>
+                <TableHead className="font-bold text-center">Rejected Tasks</TableHead>
               </TableRow>
             </TableHeader>
 
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-6 text-center text-gray-500">
+                  <TableCell colSpan={7} className="py-6 text-center text-gray-500">
                     Loading...
                   </TableCell>
                 </TableRow>
@@ -377,7 +383,7 @@ export default function TaskDashboardPage() {
 
               {!!error && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-6 text-center text-red-500">
+                  <TableCell colSpan={7} className="py-6 text-center text-red-500">
                     Failed to load the task dashboard.
                   </TableCell>
                 </TableRow>
@@ -385,7 +391,7 @@ export default function TaskDashboardPage() {
 
               {!isLoading && !error && rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-6 text-center text-gray-500">
+                  <TableCell colSpan={7} className="py-6 text-center text-gray-500">
                     No employees found.
                   </TableCell>
                 </TableRow>
@@ -439,6 +445,16 @@ export default function TaskDashboardPage() {
                         kind="suspended"
                         emptyLabel="Nothing suspended."
                         title="Suspended Tasks"
+                        employeeName={row.name}
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <TaskCountCell
+                        count={row.rejectedCount ?? 0}
+                        tasks={row.rejectedTasks ?? []}
+                        kind="rejected"
+                        emptyLabel="Nothing rejected."
+                        title="Rejected Tasks"
                         employeeName={row.name}
                       />
                     </TableCell>

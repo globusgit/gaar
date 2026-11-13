@@ -25,6 +25,7 @@ function bucketByStatus(tasks) {
     completed: [],
     pending: [],
     suspended: [],
+    rejected: [],
   };
 
   for (const task of tasks) {
@@ -32,6 +33,7 @@ function bucketByStatus(tasks) {
     bucket.assigned.push(summary);
     if (task.status === "Done") bucket.completed.push(summary);
     else if (task.status === "Suspended") bucket.suspended.push(summary);
+    else if (task.status === "Rejected") bucket.rejected.push(summary);
     else bucket.pending.push(summary);
   }
 
@@ -93,11 +95,12 @@ export async function GET(request) {
     for (const task of allOrgTasks) {
       const summary = taskSummary(task);
       for (const empId of task.assignedToEmpIds || []) {
-        if (!byEmpId.has(empId)) byEmpId.set(empId, { assigned: [], completed: [], pending: [], suspended: [] });
+        if (!byEmpId.has(empId)) byEmpId.set(empId, { assigned: [], completed: [], pending: [], suspended: [], rejected: [] });
         const bucket = byEmpId.get(empId);
         bucket.assigned.push(summary);
         if (task.status === "Done") bucket.completed.push(summary);
         else if (task.status === "Suspended") bucket.suspended.push(summary);
+        else if (task.status === "Rejected") bucket.rejected.push(summary);
         else bucket.pending.push(summary);
       }
     }
@@ -118,7 +121,7 @@ export async function GET(request) {
       .lean();
 
     const rows = employees.map((employee) => {
-      const bucket = byEmpId.get(employee.empId) || { assigned: [], completed: [], pending: [], suspended: [] };
+      const bucket = byEmpId.get(employee.empId) || { assigned: [], completed: [], pending: [], suspended: [], rejected: [] };
       return {
         empId: employee.empId,
         name: employee.name,
@@ -127,10 +130,12 @@ export async function GET(request) {
         completedCount: bucket.completed.length,
         pendingCount: bucket.pending.length,
         suspendedCount: bucket.suspended.length,
+        rejectedCount: bucket.rejected.length,
         assignedTasks: bucket.assigned,
         completedTasks: bucket.completed,
         pendingTasks: bucket.pending,
         suspendedTasks: bucket.suspended,
+        rejectedTasks: bucket.rejected,
       };
     });
 
@@ -143,18 +148,21 @@ export async function GET(request) {
           completed: overallBucket.completed.length,
           pending: overallBucket.pending.length,
           suspended: overallBucket.suspended.length,
+          rejected: overallBucket.rejected.length,
         },
         my: {
           total: myTasks.length,
           completed: myBucket.completed.length,
           pending: myBucket.pending.length,
           suspended: myBucket.suspended.length,
+          rejected: myBucket.rejected.length,
         },
         assignedToMe: {
           total: assignedToMeTasks.length,
           completed: assignedToMeBucket.completed.length,
           pending: assignedToMeBucket.pending.length,
           suspended: assignedToMeBucket.suspended.length,
+          rejected: assignedToMeBucket.rejected.length,
         },
       },
     });
