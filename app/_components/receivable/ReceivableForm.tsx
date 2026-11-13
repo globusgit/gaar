@@ -2,6 +2,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import PageBack from "@/app/_components/PageBack";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { hasBreakdown, manualReceivableAmount, validMoney, amountsChanged } from "@/lib/receivableCalculation";
 import { useRouter } from "next/navigation";
@@ -267,8 +268,11 @@ const handleSubmit = async () => {
 
   return (
     <div className="space-y-3 p-2 sm:p-3 lg:p-4">
-      <div className="bg-gradient-to-r from-cyan-500 to-cyan-900 text-white text-center py-2 rounded-xl text-lg font-semibold shadow">
+      <div className="sticky top-0 z-30 bg-gradient-to-r from-cyan-500 to-cyan-900 text-white text-center py-2 px-14 sm:px-20 rounded-xl text-lg font-semibold shadow-md">
         {id ? "Edit Receivable" : "Create Receivable"}
+        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-base font-medium">
+          <PageBack />
+        </span>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[7fr_3fr] gap-6">

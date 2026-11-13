@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Menu } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
-import PageBack from '../_components/PageBack'
 import { NotificationProvider } from '../_components/NotificationContext'
 import { ErrorBoundary } from '../_components/ErrorBoundary'
 import ProtectedRoute from '../_components/ProtectedRoute'
@@ -71,7 +70,6 @@ const MainLayout = ({children} : {children: React.ReactNode}) => {
             }
           />
           <div ref={contentRef} className="min-h-0 min-w-0 flex-1 overflow-auto" id="page-scroll-container">
-          <PageBack />
           <div className="app-page min-w-0 max-w-full">
           <ErrorBoundary>
             <ProtectedRoute>

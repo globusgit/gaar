@@ -4,6 +4,7 @@
 import { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import PageBack from "@/app/_components/PageBack";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -123,7 +124,12 @@ export default function DataTable<T>({
       aria-busy={loading}
     >
       {title && (
-        <h1 className="bg-gradient-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 rounded-md text-lg font-semibold">{title}</h1>
+        <h1 className="sticky top-0 z-30 bg-gradient-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 px-14 sm:px-20 rounded-md text-lg font-semibold shadow-md">
+          {title}
+          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-base font-medium">
+            <PageBack />
+          </span>
+        </h1>
       )}
 
       {/* Toolbar */}
@@ -295,7 +301,7 @@ export default function DataTable<T>({
           <button
             type="button"
             onClick={onCreate}
-          /*title={getCreateText(createLabel)}*/
+            title={getCreateText(createLabel)}
             aria-label={getCreateText(createLabel)}
             className="flex size-14 items-center justify-center rounded-full bg-linear-to-r from-cyan-300 to-cyan-900 text-white shadow-lg outline-none transition-transform duration-200 hover:scale-110 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
           >

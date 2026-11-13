@@ -1,3 +1,4 @@
+import PageBack from "@/app/_components/PageBack";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -420,8 +421,11 @@ export default function PaymentForm({ id }: { id?: string }) {
   return (
     <div className="space-y-3 p-2 sm:p-3 lg:p-4">
       {/* Header */}
-      <div className="bg-gradient-to-r from-cyan-500 to-cyan-900 text-white text-center py-2 rounded-xl text-lg font-semibold shadow">
+      <div className="sticky top-0 z-30 bg-gradient-to-r from-cyan-500 to-cyan-900 text-white text-center py-2 px-14 sm:px-20 rounded-xl text-lg font-semibold shadow-md">
         {id ? "Edit Payment" : "Create Payment"}
+        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-base font-medium">
+          <PageBack />
+        </span>
       </div>
 
       {/* MAIN LAYOUT */}

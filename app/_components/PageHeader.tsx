@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import PageBack from "@/app/_components/PageBack";
 
 export default function PageHeader({
   title,
@@ -11,16 +12,18 @@ export default function PageHeader({
   left?: ReactNode;
 }) {
   return (
-    <div className="relative bg-linear-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 font-semibold rounded-md">
+    // Sticky: the header stays at the top while the page content scrolls.
+    <div className="sticky top-0 z-30 bg-linear-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 px-14 sm:px-20 font-semibold rounded-md shadow-md">
       {left && (
         <div className="absolute left-3 top-1/2 hidden max-w-[32%] -translate-y-1/2 flex-col items-start text-left text-xs font-medium leading-tight sm:flex">
           {left}
         </div>
       )}
       {title}
-      {action && (
-        <div className="absolute right-2 top-1/2 -translate-y-1/2">{action}</div>
-      )}
+      {/* Right corner: a page-specific action when given, otherwise the Back button. */}
+      <div className="absolute right-2 top-1/2 -translate-y-1/2">
+        {action ?? <PageBack />}
+      </div>
     </div>
   )
 }

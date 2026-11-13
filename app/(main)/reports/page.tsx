@@ -1,5 +1,6 @@
 "use client";
 
+import PageBack from "@/app/_components/PageBack";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import {
@@ -687,9 +688,12 @@ export default function ReportsPage() {
   return (
     <section className="min-w-0 max-w-full space-y-4 p-2 sm:p-3 lg:p-4">
       {/* ── Page Title (matches app theme gradient) ── */}
-      <h1 className="bg-gradient-to-r from-cyan-300 to-cyan-900 text-white text-center py-2 rounded-md text-lg font-semibold flex items-center justify-center gap-2">
+      <h1 className="sticky top-0 z-30 flex items-center justify-center gap-2 rounded-md bg-gradient-to-r from-cyan-300 to-cyan-900 px-14 py-2 text-center text-lg font-semibold text-white shadow-md sm:px-20">
         <BarChart3 className="h-5 w-5" />
         Reports
+        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-base font-medium">
+          <PageBack />
+        </span>
       </h1>
 
       {/* ── Report Filter Bar ── */}
