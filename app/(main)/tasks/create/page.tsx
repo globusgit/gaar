@@ -219,14 +219,14 @@ export default function CreateTaskPage() {
 
   if (status === "loading") {
     return (
-      <div className="space-y-3 px-0 md:px-3 lg:px-4">
+      <div className="space-y-3 px-0 pt-2 sm:pt-3 lg:pt-4 md:px-3 lg:px-4">
         <PageHeader title="Create Task" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-3 px-0 md:px-3 lg:px-4">
+    <div className="space-y-3 px-0 pt-2 sm:pt-3 lg:pt-4 md:px-3 lg:px-4">
       <PageHeader title="Create Task" />
 
       <Card className="shadow-sm">
