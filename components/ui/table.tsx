@@ -4,11 +4,21 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  containerClassName,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /** Extra classes for the scroll wrapper around the table (e.g. to cap its height). */
+  containerClassName?: string
+}) {
   return (
     <div
       data-slot="table-container"
-      className="relative min-w-0 w-full max-w-full overflow-x-auto"
+      className={cn(
+        "relative min-w-0 w-full max-w-full overflow-x-auto",
+        containerClassName
+      )}
     >
       <table
         data-slot="table"

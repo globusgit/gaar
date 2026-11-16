@@ -18,6 +18,9 @@ import {
 
 import { Shield } from "lucide-react";
 
+// Same sticky column header as the other listing pages (see DataTable).
+const STICKY_HEAD = "sticky top-0 z-20 bg-cyan-200 shadow-[0_1px_2px_0_rgb(0_0_0/0.12)]";
+
 export default function AuditLogsPage() {
   const { data: session } = useSession();
   const isSysAdmin = session?.user?.role === "SYS_ADMIN" || session?.user?.role === "ADMIN";
@@ -55,26 +58,27 @@ export default function AuditLogsPage() {
   }
 
   return (
-    <div className="space-y-4 px-0 md:px-3 lg:px-4">
+    // Fills the visible area under the NavBar: header stays put, only the table scrolls.
+    <div className="flex h-[calc(100dvh-4rem)] min-h-[26rem] flex-col gap-4 px-0 pb-3 md:px-3 lg:px-4">
       <PageHeader title="Audit Logs" />
 
-      <Card>
-        <CardHeader>
+      <Card className="min-h-0">
+        <CardHeader className="shrink-0">
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-cyan-700" />
             System Activity Logs
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="border rounded-md">
-            <Table>
-              <TableHeader>
+        <CardContent className="flex min-h-0 flex-col">
+          <div className="flex min-h-0 flex-col overflow-hidden rounded-md border">
+            <Table containerClassName="min-h-0 overflow-y-auto">
+              <TableHeader className="bg-cyan-200">
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Activity</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Entity</TableHead>
-                  <TableHead>User</TableHead>
+                  <TableHead className={STICKY_HEAD}>Date</TableHead>
+                  <TableHead className={STICKY_HEAD}>Activity</TableHead>
+                  <TableHead className={STICKY_HEAD}>Description</TableHead>
+                  <TableHead className={STICKY_HEAD}>Entity</TableHead>
+                  <TableHead className={STICKY_HEAD}>User</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
