@@ -533,6 +533,7 @@ export default function TasksPage() {
           value={taskTypeFilter}
           onChange={(value) => { setTaskTypeFilter(value); setPage(1); }}
           placeholder="All Task Types"
+          allLabel="All Task Types"
         />
       </div>
       <div className="w-[190px]">
@@ -542,6 +543,7 @@ export default function TasksPage() {
           value={taskVerticalFilter}
           onChange={(value) => { setTaskVerticalFilter(value); setSubVerticalFilter(""); setPage(1); }}
           placeholder="All Verticals"
+          allLabel="All Verticals"
         />
       </div>
       <div className="w-[190px]">
@@ -550,7 +552,8 @@ export default function TasksPage() {
           options={subVerticalOptions}
           value={subVerticalFilter}
           onChange={(value) => { setSubVerticalFilter(value); setPage(1); }}
-          placeholder={taskVerticalFilter ? "All Sub-verticals" : "Select a vertical first"}
+          placeholder="All Sub-verticals"
+          allLabel="All Sub-verticals"
           disabled={!taskVerticalFilter}
         />
       </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { useSession } from "next-auth/react";
 import PageHeader from "@/app/_components/PageHeader";
 import EmployeeMultiSelect from "@/app/_components/EmployeeMultiSelect";
@@ -283,28 +284,62 @@ export default function CreateTaskPage() {
 
             <div className="space-y-2">
               <Label>Vertical</Label>
-              <SearchableSelect
-                options={verticalOptions}
-                value={taskVertical}
-                onChange={handleTaskVerticalChange}
-                placeholder="Search a vertical..."
-                disabled={isSelfTask}
-                disabledMessage={isSelfTask ? "Not applicable for a self task." : undefined}
-              />
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <SearchableSelect
+                    options={verticalOptions}
+                    value={taskVertical}
+                    onChange={handleTaskVerticalChange}
+                    placeholder="Search a vertical..."
+                    disabled={isSelfTask}
+                    disabledMessage={isSelfTask ? "Not applicable for a self task." : undefined}
+                  />
+                </div>
+                {taskVertical && !isSelfTask && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-10 w-10 shrink-0 text-muted-foreground hover:text-red-600"
+                    title="Clear vertical"
+                    aria-label="Clear vertical"
+                    onClick={() => handleTaskVerticalChange("")}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="space-y-2">
               <Label>Sub-vertical</Label>
-              <SearchableSelect
-                options={subVerticalOptions}
-                value={subTaskType}
-                onChange={setSubTaskType}
-                placeholder="Search a sub-vertical..."
-                disabled={isSelfTask || !taskVertical}
-                disabledMessage={
-                  isSelfTask ? "Not applicable for a self task." : !taskVertical ? "Select a vertical first." : undefined
-                }
-              />
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <SearchableSelect
+                    options={subVerticalOptions}
+                    value={subTaskType}
+                    onChange={setSubTaskType}
+                    placeholder="Search a sub-vertical..."
+                    disabled={isSelfTask || !taskVertical}
+                    disabledMessage={
+                      isSelfTask ? "Not applicable for a self task." : !taskVertical ? "Select a vertical first." : undefined
+                    }
+                  />
+                </div>
+                {subTaskType && !isSelfTask && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-10 w-10 shrink-0 text-muted-foreground hover:text-red-600"
+                    title="Clear sub-vertical"
+                    aria-label="Clear sub-vertical"
+                    onClick={() => setSubTaskType("")}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
 

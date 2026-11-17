@@ -27,6 +27,9 @@ type SearchableSelectProps = {
   placeholder?: string;
   disabled?: boolean;
   disabledMessage?: string;
+  // Optional "All ..." entry shown at the top of the list (e.g. "All Verticals").
+  // Selecting it clears the value (onChange("")). When omitted, nothing changes.
+  allLabel?: string;
 };
 
 export default function SearchableSelect({
@@ -37,6 +40,7 @@ export default function SearchableSelect({
   placeholder = "Select...",
   disabled = false,
   disabledMessage,
+  allLabel,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -58,6 +62,9 @@ export default function SearchableSelect({
   const filtered = safeOptions.filter((option) =>
     option.toLowerCase().includes(search.toLowerCase()),
   );
+
+  const showAllOption =
+    !!allLabel && (!search || allLabel.toLowerCase().includes(search.toLowerCase()));
 
   const showAddNew = onAddNew && search && !safeOptions.some((o) => o.toLowerCase() === search.toLowerCase());
 
@@ -127,6 +134,25 @@ export default function SearchableSelect({
               )}
             </CommandEmpty>
             <CommandGroup>
+              {showAllOption && (
+                <CommandItem
+                  key="__all__"
+                  value="__all__"
+                  onSelect={() => {
+                    onChange("");
+                    setSearch("");
+                    setOpen(false);
+                  }}
+                >
+                  <Check
+                    className={cn(
+                      "mr-2 h-4 w-4",
+                      !value ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                  {allLabel}
+                </CommandItem>
+              )}
               {filtered.map((option) => (
                 <CommandItem
                   key={option}
