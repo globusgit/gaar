@@ -51,6 +51,112 @@ function buildDateFilter(field, period, startDate, endDate) {
   return {};
 }
 
+// ─── Pie-chart breakdown per module ───────────────────────────────────────────
+// Every report shows a pie chart. `group` is the field the pie is split by and
+// `metrics` are the values a slice can be sized by (the page has a toggle when
+// there is more than one). A metric without `field` simply counts records.
+const BREAKDOWNS = {
+  tenders: {
+    Model: TenderInfo,
+    group: "vertical",
+    title: "Tenders by Vertical",
+    fallback: "Unassigned",
+    metrics: [
+      { key: "value", label: "Value", field: "tenderValue", currency: true },
+      { key: "count", label: "Count" },
+    ],
+  },
+  "work-orders": {
+    Model: WorkOrder,
+    group: "vertical",
+    title: "Work Orders by Vertical",
+    fallback: "Unassigned",
+    metrics: [
+      { key: "value", label: "Value", field: "woValue", currency: true },
+      { key: "count", label: "Count" },
+    ],
+  },
+  payments: {
+    Model: PaymentInfo,
+    group: "vertical",
+    title: "Payments by Vertical",
+    fallback: "Unassigned",
+    metrics: [
+      { key: "paid", label: "Paid", field: "paidAmount", currency: true },
+      { key: "requested", label: "Requested", field: "requestAmount", currency: true },
+    ],
+  },
+  receivables: {
+    Model: ReceivableInfo,
+    group: "vertical",
+    title: "Receivables by Vertical",
+    fallback: "Unassigned",
+    metrics: [
+      { key: "received", label: "Received", field: "receivedAmount", currency: true },
+      { key: "receivable", label: "Receivable", field: "receivableAmount", currency: true },
+    ],
+  },
+  "fund-requests": {
+    Model: FundRequest,
+    group: "vertical",
+    title: "Fund Requests by Vertical",
+    fallback: "Unassigned",
+    metrics: [
+      { key: "amount", label: "Amount", field: "amount", currency: true },
+      { key: "count", label: "Count" },
+    ],
+  },
+  tasks: {
+    Model: Task,
+    group: "taskVertical",
+    title: "Tasks by Vertical",
+    fallback: "Unassigned",
+    metrics: [{ key: "count", label: "Tasks" }],
+  },
+  // Employees have no vertical, so they are split by designation.
+  employees: {
+    Model: Employee,
+    group: "designation",
+    title: "Employees by Designation",
+    fallback: "Not specified",
+    metrics: [{ key: "count", label: "Employees" }],
+  },
+};
+
+// Groups the records of the current report (same filters as the table) for the pie chart.
+// Blank / missing group values are merged into one bucket named `fallback`.
+async function buildBreakdown(moduleName, query) {
+  const cfg = BREAKDOWNS[moduleName];
+  if (!cfg || !query) return { breakdown: [], breakdownMeta: null };
+
+  const groupStage = { _id: { $ifNull: [`$${cfg.group}`, ""] }, count: { $sum: 1 } };
+  for (const m of cfg.metrics) {
+    if (m.field) groupStage[m.key] = { $sum: { $ifNull: [`$${m.field}`, 0] } };
+  }
+  const rows = await cfg.Model.aggregate([{ $match: query }, { $group: groupStage }]);
+
+  const merged = new Map();
+  for (const row of rows) {
+    const name = String(row._id || "").trim() || cfg.fallback;
+    const entry = merged.get(name) || { name, count: 0 };
+    entry.count += row.count || 0;
+    for (const m of cfg.metrics) {
+      if (m.field) entry[m.key] = (entry[m.key] || 0) + (row[m.key] || 0);
+    }
+    merged.set(name, entry);
+  }
+
+  const sortKey = cfg.metrics[0].field ? cfg.metrics[0].key : "count";
+  const breakdown = Array.from(merged.values()).sort((a, b) => (b[sortKey] || 0) - (a[sortKey] || 0));
+  return {
+    breakdown,
+    breakdownMeta: {
+      title: cfg.title,
+      metrics: cfg.metrics.map((m) => ({ key: m.key, label: m.label, currency: !!m.currency })),
+    },
+  };
+}
+
 export async function GET(req) {
   const token = await requireAuth(req);
   if (token instanceof Response) return token;
@@ -83,11 +189,14 @@ export async function GET(req) {
     let data = [];
     let total = 0;
     let summary = {};
+    // The filtered query of whichever module runs below - used for the pie chart
+    let breakdownQuery = null;
 
     // ─── TENDERS ──────────────────────────────────────────────────────────────
     if (moduleName === "tenders") {
       const dateFilter = period !== "all" ? buildDateFilter("tenderDate", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
+      breakdownQuery = query;
       if (statusFilter) query.status = statusFilter;
       if (verticalFilter) query.vertical = verticalFilter;
       if (subVerticalFilter) query.subVertical = subVerticalFilter;
@@ -137,6 +246,7 @@ export async function GET(req) {
     else if (moduleName === "work-orders") {
       const dateFilter = period !== "all" ? buildDateFilter("woDate", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
+      breakdownQuery = query;
       if (statusFilter) query.status = statusFilter;
       if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
       if (verticalFilter) query.vertical = verticalFilter;
@@ -181,6 +291,7 @@ export async function GET(req) {
     else if (moduleName === "payments") {
       const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
+      breakdownQuery = query;
       if (statusFilter) query.status = statusFilter;
       if (woNoFilter) query.woNo = { $regex: woNoFilter, $options: "i" };
       if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
@@ -230,6 +341,7 @@ export async function GET(req) {
     else if (moduleName === "receivables") {
       const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
+      breakdownQuery = query;
       if (statusFilter) query.status = statusFilter;
       if (woNoFilter) query.woNo = { $regex: woNoFilter, $options: "i" };
       if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
@@ -278,6 +390,7 @@ export async function GET(req) {
     else if (moduleName === "fund-requests") {
       const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
+      breakdownQuery = query;
       if (statusFilter) query.status = statusFilter;
       if (woNoFilter) query.woNo = { $regex: woNoFilter, $options: "i" };
       if (tenderNoFilter) query.tenderNo = { $regex: tenderNoFilter, $options: "i" };
@@ -321,6 +434,7 @@ export async function GET(req) {
     else if (moduleName === "tasks") {
       const dateFilter = period !== "all" ? buildDateFilter("createdAt", period, startDate, endDate) : {};
       const query = { ...baseQuery, ...dateFilter };
+      breakdownQuery = query;
       if (statusFilter) query.status = statusFilter;
       if (verticalFilter) query.taskVertical = verticalFilter;
       if (refNoFilter) query.taskId = refMatch(refNoFilter);
@@ -364,6 +478,7 @@ export async function GET(req) {
     // ─── EMPLOYEES ────────────────────────────────────────────────────────────
     else if (moduleName === "employees") {
       const query = { ...baseQuery };
+      breakdownQuery = query;
       if (statusFilter) query.status = statusFilter;
       if (refNoFilter) query.empId = refMatch(refNoFilter);
 
@@ -397,6 +512,8 @@ export async function GET(req) {
       };
     }
 
+    const { breakdown, breakdownMeta } = await buildBreakdown(moduleName, breakdownQuery);
+
     return NextResponse.json({
       data,
       total,
@@ -404,6 +521,8 @@ export async function GET(req) {
       limit,
       totalPages: Math.ceil(total / limit) || 1,
       summary,
+      breakdown,
+      breakdownMeta,
       module: moduleName,
       period,
     });

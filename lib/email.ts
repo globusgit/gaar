@@ -188,6 +188,17 @@ function taskDetailsHtml(task: { taskId: string; description: string; status: st
     <p><a href="${escapeHtml(taskLink(appUrl, task.taskId))}">Open this task in GAAR</a></p>`;
 }
 
+// Shows an employee as "EMP-ID (Employee Name)". Falls back to just the ID when
+// no matching employee (or no name) is found, so the email is never blocked.
+async function empIdWithName(orgId: string, empId: string) {
+  try {
+    const employee = await Employee.findOne({ orgId, empId }).select("name").lean();
+    return employee?.name ? `${empId} (${employee.name})` : empId;
+  } catch {
+    return empId;
+  }
+}
+
 export async function emailTaskAssigned({
   orgId,
   task,
@@ -209,11 +220,13 @@ export async function emailTaskAssigned({
     const recipients = employees.map((employee) => employee.email);
     if (recipients.length === 0) return { sent: false, reason: "no-recipients" };
 
+    const assignedByLabel = await empIdWithName(orgId, assignedBy);
+
     return await send(
       orgId,
       recipients,
       `[GAAR] Task assigned: ${task.taskId}`,
-      `<p>A new task has been assigned to you by <strong>${escapeHtml(assignedBy)}</strong>.</p>${taskDetailsHtml(task, appUrl)}`,
+      `<p>A new task has been assigned to you by <strong>${escapeHtml(assignedByLabel)}</strong>.</p>${taskDetailsHtml(task, appUrl)}`,
     );
   } catch (error) {
     console.error("Task assignment email notification failed:", error);
@@ -267,4 +280,3 @@ export async function emailTaskStatusUpdated({
     return { sent: false, reason: "notification-failed" };
   }
 }
-

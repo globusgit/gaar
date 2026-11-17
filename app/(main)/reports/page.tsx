@@ -20,6 +20,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import SearchableSelect from "@/app/_components/SearchableSelect";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import AmountSummaryDialog, { AmountRef, AmountRefType } from "./_components/AmountSummaryDialog";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -373,6 +380,217 @@ function exportToCSV(module: ModuleKey, data: any[]) {
   URL.revokeObjectURL(url);
 }
 
+// ─── Pie chart (every module) ─────────────────────────────────────────────────
+
+// One slice group returned by the API: { name, count, <metric key>: number }
+interface BreakdownRow {
+  name: string;
+  count: number;
+  [metric: string]: string | number;
+}
+
+interface BreakdownMetric {
+  key: string;
+  label: string;
+  currency: boolean;
+}
+
+interface BreakdownMeta {
+  title: string;
+  metrics: BreakdownMetric[];
+}
+
+const PIE_COLORS = [
+  "#0e7490", "#f59e0b", "#10b981", "#6366f1", "#ef4444",
+  "#8b5cf6", "#14b8a6", "#f97316", "#ec4899", "#64748b",
+];
+
+function BreakdownPieCard({
+  data,
+  meta,
+  metricKey,
+  onMetricChange,
+}: {
+  data: BreakdownRow[];
+  meta: BreakdownMeta;
+  metricKey: string;
+  onMetricChange: (key: string) => void;
+}) {
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const metric = meta.metrics.find((m) => m.key === metricKey) ?? meta.metrics[0];
+  const fmtValue = (n: number) => (metric.currency ? fmt(n) : Number(n || 0).toLocaleString("en-IN"));
+
+  const slices = data
+    .map((d) => ({ ...d, value: Number(d[metric.key]) || 0 }))
+    .filter((d) => d.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const total = slices.reduce((sum, sl) => sum + sl.value, 0);
+
+  // Build the SVG path of every slice (clockwise from 12 o'clock).
+  const CX = 60, CY = 60, R = 56;
+  let angle = -Math.PI / 2;
+  const shapes = slices.map((sl, i) => {
+    const fraction = total ? sl.value / total : 0;
+    const start = angle;
+    const end = angle + fraction * Math.PI * 2;
+    angle = end;
+    const x1 = CX + R * Math.cos(start);
+    const y1 = CY + R * Math.sin(start);
+    const x2 = CX + R * Math.cos(end);
+    const y2 = CY + R * Math.sin(end);
+    const path =
+      fraction >= 0.9999
+        ? null // a single slice is a full circle
+        : `M ${CX} ${CY} L ${x1} ${y1} A ${R} ${R} 0 ${fraction > 0.5 ? 1 : 0} 1 ${x2} ${y2} Z`;
+    return { ...sl, fraction, path, color: PIE_COLORS[i % PIE_COLORS.length] };
+  });
+
+  // Metric toggle - only when the pie can be sized by more than one value
+  const toggle = meta.metrics.length > 1 && (
+    <div
+      className="inline-flex shrink-0 overflow-hidden rounded-md border border-slate-200 text-[10px] font-medium"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {meta.metrics.map((m) => (
+        <button
+          key={m.key}
+          type="button"
+          onClick={() => onMetricChange(m.key)}
+          className={`px-2 py-0.5 transition ${
+            metric.key === m.key ? "bg-cyan-800 text-white" : "bg-white text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          {m.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const pieSvg = (className: string) => (
+    <svg viewBox="0 0 120 120" className={className} role="img" aria-label={meta.title}>
+      {shapes.map((sl, i) => {
+        const common = {
+          fill: sl.color,
+          stroke: "#fff",
+          strokeWidth: 1,
+          opacity: hovered === null || hovered === i ? 1 : 0.45,
+          onMouseEnter: () => setHovered(i),
+          onMouseLeave: () => setHovered(null),
+          style: { cursor: "pointer", transition: "opacity 120ms" } as React.CSSProperties,
+        };
+        const tip = <title>{`${sl.name}: ${fmtValue(sl.value)} (${(sl.fraction * 100).toFixed(1)}%)`}</title>;
+        return sl.path ? (
+          <path key={sl.name} {...common} d={sl.path}>{tip}</path>
+        ) : (
+          <circle key={sl.name} {...common} cx={CX} cy={CY} r={R}>{tip}</circle>
+        );
+      })}
+    </svg>
+  );
+
+  return (
+    <>
+      {/* ── Small card: click (or Enter / Space) to open the big pop-up ── */}
+      <div
+        role={shapes.length ? "button" : undefined}
+        tabIndex={shapes.length ? 0 : undefined}
+        title={shapes.length ? "Click to enlarge" : undefined}
+        onClick={() => shapes.length && setOpen(true)}
+        onKeyDown={(e) => {
+          if (shapes.length && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+        className={`rounded-lg border border-slate-200 bg-white p-2 shadow-sm transition ${
+          shapes.length ? "cursor-pointer hover:border-cyan-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500" : ""
+        }`}
+      >
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-[11px] font-semibold text-slate-600">{meta.title}</p>
+          {toggle}
+        </div>
+
+        {shapes.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-400">No data for the selected filters</p>
+        ) : (
+          <div className="flex items-center gap-3">
+            {pieSvg("h-28 w-28 shrink-0")}
+            <ul className="max-h-28 min-w-0 flex-1 space-y-0.5 overflow-y-auto pr-1 text-[11px]">
+              {shapes.map((sl, i) => (
+                <li
+                  key={sl.name}
+                  onMouseEnter={() => setHovered(i)}
+                  onMouseLeave={() => setHovered(null)}
+                  className={`flex items-center gap-1.5 rounded px-1 py-0.5 ${hovered === i ? "bg-slate-100" : ""}`}
+                  title={`${sl.name} · ${sl.count} record${sl.count === 1 ? "" : "s"}`}
+                >
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: sl.color }} />
+                  <span className="min-w-0 flex-1 truncate text-slate-700">{sl.name}</span>
+                  <span className="shrink-0 text-slate-400">{(sl.fraction * 100).toFixed(1)}%</span>
+                  <span className="shrink-0 font-semibold text-slate-800">{fmtValue(sl.value)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {/* ── Big pop-up version ── */}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[92vh] w-[95vw] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
+              <DialogTitle className="text-lg">{meta.title}</DialogTitle>
+              {toggle}
+            </div>
+            <DialogDescription>
+              {metric.label} total: <span className="font-semibold text-slate-800">{fmtValue(total)}</span>
+              {" · "}
+              {shapes.length} {shapes.length === 1 ? "group" : "groups"}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col items-center gap-6 md:flex-row md:items-start">
+            {pieSvg("h-64 w-64 shrink-0 sm:h-80 sm:w-80")}
+
+            <div className="min-w-0 w-full flex-1 overflow-hidden rounded-lg border border-slate-200">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-4 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
+                <span>Name</span>
+                <span className="text-right">Records</span>
+                <span className="text-right">Share</span>
+                <span className="text-right">{metric.label}</span>
+              </div>
+              <ul className="max-h-[50vh] divide-y divide-slate-100 overflow-y-auto">
+                {shapes.map((sl, i) => (
+                  <li
+                    key={sl.name}
+                    onMouseEnter={() => setHovered(i)}
+                    onMouseLeave={() => setHovered(null)}
+                    className={`grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-4 px-3 py-2 text-sm ${
+                      hovered === i ? "bg-slate-100" : ""
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: sl.color }} />
+                      <span className="truncate text-slate-800" title={sl.name}>{sl.name}</span>
+                    </span>
+                    <span className="text-right text-slate-500">{sl.count}</span>
+                    <span className="text-right text-slate-500">{(sl.fraction * 100).toFixed(1)}%</span>
+                    <span className="text-right font-semibold text-slate-900">{fmtValue(sl.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function ReportsPage() {
@@ -418,6 +636,9 @@ export default function ReportsPage() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState<Record<string, number>>({});
+  const [breakdown, setBreakdown] = useState<BreakdownRow[]>([]);
+  const [breakdownMeta, setBreakdownMeta] = useState<BreakdownMeta | null>(null);
+  const [pieMetric, setPieMetric] = useState(""); // empty = the module's first metric
 
   const [amountTarget, setAmountTarget] = useState<AmountRef | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -527,10 +748,14 @@ export default function ReportsPage() {
       setTotal(json.total || 0);
       setTotalPages(json.totalPages || 1);
       setSummary(json.summary || {});
+      setBreakdown(Array.isArray(json.breakdown) ? json.breakdown : []);
+      setBreakdownMeta(json.breakdownMeta || null);
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") {
         setData([]);
         setSummary({});
+        setBreakdown([]);
+        setBreakdownMeta(null);
       }
     } finally {
       setLoading(false);
@@ -580,6 +805,9 @@ export default function ReportsPage() {
     setPage(1);
     setData([]);
     setSummary({});
+    setBreakdown([]);
+    setBreakdownMeta(null);
+    setPieMetric("");
     setTotal(0);
     setTotalPages(1);
     setHasSearched(false);
@@ -615,6 +843,10 @@ export default function ReportsPage() {
   }, [orgId, selectedModule, period, startDate, endDate, vertical, subVertical, refNo]);
 
   const summaryCards = activeModule ? getSummaryCards(activeModule, summary) : [];
+
+  // Page heading: "Reports" until a module is picked, then "<Module> Reports".
+  const selectedModuleLabel = selectedModule ? MODULES.find((m) => m.key === selectedModule)?.label : "";
+  const headerTitle = selectedModuleLabel ? `${selectedModuleLabel} Reports` : "Reports";
   const columns = activeModule ? getColumns(activeModule, setAmountTarget) : [];
 
   // Searchable dropdown works on labels; map them back to the real value
@@ -690,7 +922,7 @@ export default function ReportsPage() {
       {/* ── Page Title (matches app theme gradient) ── */}
       <h1 className="sticky top-0 z-30 flex items-center justify-center gap-2 rounded-md bg-gradient-to-r from-cyan-300 to-cyan-900 px-14 py-2 text-center text-lg font-semibold text-white shadow-md sm:px-20">
         <BarChart3 className="h-5 w-5" />
-        Reports
+        {headerTitle}
         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-base font-medium">
           <PageBack />
         </span>
@@ -853,27 +1085,52 @@ export default function ReportsPage() {
       ) : (
         <>
           {/* Summary Cards */}
-          {summaryCards.length > 0 && (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {summaryCards.map((card) => (
+          {/* Compact cards with the pie chart beside them (every module has one) */}
+          {(summaryCards.length > 0 || breakdownMeta) && (
+            <div
+              className={
+                breakdownMeta ? "grid items-stretch gap-2 lg:grid-cols-[minmax(0,1fr)_430px]" : ""
+              }
+            >
+              {summaryCards.length > 0 && (
                 <div
-                  key={card.label}
-                  className={`rounded-xl border p-3 shadow-sm ${
-                    card.highlight
-                      ? "border-cyan-200 bg-gradient-to-br from-cyan-50 to-cyan-100"
-                      : "border-slate-100 bg-white"
+                  className={`grid content-start gap-1.5 ${
+                    breakdownMeta
+                      ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
+                      : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6"
                   }`}
                 >
-                  <p className="text-xs font-medium text-slate-500">{card.label}</p>
-                  <p
-                    className={`mt-0.5 text-base font-bold truncate ${
-                      card.highlight ? "text-cyan-800" : "text-slate-800"
-                    }`}
-                  >
-                    {card.value}
-                  </p>
+                  {summaryCards.map((card) => (
+                    <div
+                      key={card.label}
+                      className={`flex flex-col justify-center rounded-lg border px-2.5 py-1.5 shadow-sm ${
+                        card.highlight
+                          ? "border-cyan-200 bg-gradient-to-br from-cyan-50 to-cyan-100"
+                          : "border-slate-100 bg-white"
+                      }`}
+                    >
+                      <p className="truncate text-[11px] font-medium leading-tight text-slate-500">{card.label}</p>
+                      <p
+                        title={String(card.value)}
+                        className={`truncate text-sm font-bold leading-snug ${
+                          card.highlight ? "text-cyan-800" : "text-slate-800"
+                        }`}
+                      >
+                        {card.value}
+                      </p>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
+
+              {breakdownMeta && (
+                <BreakdownPieCard
+                  data={breakdown}
+                  meta={breakdownMeta}
+                  metricKey={pieMetric}
+                  onMetricChange={setPieMetric}
+                />
+              )}
             </div>
           )}
 
