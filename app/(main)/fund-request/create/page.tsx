@@ -19,6 +19,7 @@ import { Upload, FileText, Image as ImageIcon, Percent } from "lucide-react";
 import { validMoney, money } from "@/lib/receivableCalculation";
 import VendorFields from "@/app/_components/VendorFields";
 import { VENDOR_TYPE, cleanVendorBank, validateVendorBank } from "@/lib/vendorBank";
+import { useFormDraftGuard } from "@/app/_components/NavigationGuard";
 
 type ListItem = {
   _id: string;
@@ -62,6 +63,54 @@ type FRForm = {
   vendorIfsc: string;
 };
 
+// A blank form - used for the initial state and for "Clear Fields".
+const EMPTY_FR_FORM: FRForm = {
+  description: "",
+  amount: "",
+  state: "",
+  frType: "",
+  paymentType: "",
+  vertical: "",
+  subVertical: "",
+  paymentTo: "",
+  paymentToId: "",
+  paymentToType: "",
+  paymentToPhoto: null,
+  paymentPriority: "",
+  dueDate: "",
+  invoiceNo: "",
+  invoiceDate: "",
+  tenderNo: "",
+  tenderName: "",
+  tenderDesc: "",
+  woNo: "",
+  woTitle: "",
+  requestedBy: "",
+  requestedById: null,
+  requestedByPhoto: null,
+  orgId: "",
+  baseAmount: "",
+  gstAmount: "",
+  gstDeduction: "",
+  tdsDeduction: "",
+  penaltyDeduction: "",
+  otherDeduction: "",
+  vendorBankName: "",
+  vendorAccountNo: "",
+  vendorBranchName: "",
+  vendorIfsc: "",
+};
+
+// Filled in automatically when the page opens - not typed by the person, so they
+// neither count as "unsaved details" nor go into a draft.
+const FR_AUTO_FILLED_KEYS = ["orgId", "requestedBy", "requestedById", "requestedByPhoto"] as const;
+
+function enteredFrValues(form: FRForm): Partial<FRForm> {
+  const entered: Partial<FRForm> = { ...form };
+  for (const key of FR_AUTO_FILLED_KEYS) delete entered[key];
+  return entered;
+}
+
 async function safeJson(res: Response, fallback: unknown = null): Promise<unknown> {
   try {
     const text = await res.text();
@@ -80,46 +129,36 @@ export default function CreateFR() {
   const employeeName = session?.user?.employeeName || "";
   const phone = session?.user?.username || "";
 
-  const [form, setForm] = useState<FRForm>({
-    description: "",
-    amount: "",
-    state: "",
-    frType: "",
-    paymentType: "",
-    vertical: "",
-    subVertical: "",
-    paymentTo: "",
-    paymentToId: "",
-    paymentToType: "",
-    paymentToPhoto: null,
-    paymentPriority: "",
-    dueDate: "",
-    invoiceNo: "",
-    invoiceDate: "",
-    tenderNo: "",
-    tenderName: "",
-    tenderDesc: "",
-    woNo: "",
-    woTitle: "",
-    requestedBy: "",
-    requestedById: null,
-    requestedByPhoto: null,
-    orgId: "",
-     baseAmount: "",
-    gstAmount: "",
-    gstDeduction: "",
-    tdsDeduction: "",
-    penaltyDeduction: "",
-    otherDeduction: "",
-    vendorBankName: "",
-    vendorAccountNo: "",
-    vendorBranchName: "",
-    vendorIfsc: "",
-  });
+  const [form, setForm] = useState<FRForm>({ ...EMPTY_FR_FORM });
 
   const [files, setFiles] = useState<{ file: File; invoiceNo: string }[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // ---------------- UNSAVED DETAILS / DRAFT ----------------
+  const enteredValues = enteredFrValues(form);
+  const hasEnteredDetails = (Object.keys(enteredValues) as Array<keyof FRForm>).some(
+    (key) => enteredValues[key] !== EMPTY_FR_FORM[key],
+  );
+
+  const { guardedPush, discardDraft } = useFormDraftGuard({
+    module: "fund-request",
+    values: enteredValues,
+    isDirty: hasEnteredDetails || files.length > 0,
+    hasFiles: files.length > 0,
+    onRestore: (draft: Partial<FRForm>) => setForm((f) => ({ ...f, ...draft })),
+    onClear: () => {
+      // Keep the auto-filled requester details; empty everything else.
+      setForm((f) => ({
+        ...EMPTY_FR_FORM,
+        orgId: f.orgId,
+        requestedBy: f.requestedBy,
+        requestedById: f.requestedById,
+        requestedByPhoto: f.requestedByPhoto,
+      }));
+      setFiles([]);
+    },
+  });
 
   const [lists, setLists] = useState<Record<string, ListItem[]>>({
     vertical: [],
@@ -299,6 +338,9 @@ export default function CreateFR() {
         const data = (await safeJson(res, {})) as { message?: string };
         throw new Error(data.message || "Failed to create fund request");
       }
+
+      // The fund request now exists, so any saved draft is no longer needed.
+      discardDraft();
 
       const createdFR = (await res.json()) as { data?: { frNo?: string; _id?: string } };
       const frNo = createdFR.data?.frNo;
@@ -805,7 +847,7 @@ export default function CreateFR() {
             {uploading ? "Compressing and uploading..." : submitting ? "Saving..." : "Request"}
           </Button>
           <Button className="bg-orange-700 hover:bg-orange-500 hover:text-black"
-            onClick={() => router.push("/fund-request")}>
+            onClick={() => guardedPush("/fund-request")}>
             Cancel
           </Button>
 

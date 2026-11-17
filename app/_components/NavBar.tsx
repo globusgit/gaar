@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { useNotifications } from "./NotificationContext";
+import { useGuardedPush } from "./NavigationGuard";
 
 const NavBar = ({ menuButton }: { menuButton?: React.ReactNode }) => {
   const { data: session } = useSession();
@@ -35,6 +36,7 @@ const NavBar = ({ menuButton }: { menuButton?: React.ReactNode }) => {
   const displayName =
     employeeData?.name || session?.user?.employeeName || "Account";
   const router = useRouter();
+  const guardedPush = useGuardedPush();
 
   const handleLogout = async () => {
     await signOut({ redirect: false });
@@ -150,12 +152,12 @@ const NavBar = ({ menuButton }: { menuButton?: React.ReactNode }) => {
               </div>
               <DropdownMenuSeparator />
 
-              <DropdownMenuItem onClick={() => router.push("/settings/profile")} className="cursor-pointer text-md font-bold text-cyan-900">
+              <DropdownMenuItem onClick={() => guardedPush("/settings/profile")} className="cursor-pointer text-md font-bold text-cyan-900">
                 <User className="mr-2 h-4 w-4 text-black" />
                 Profile
               </DropdownMenuItem>
 
-              <DropdownMenuItem onClick={() => router.push("/settings/change-password")} className="cursor-pointer text-md font-bold text-cyan-900">
+              <DropdownMenuItem onClick={() => guardedPush("/settings/change-password")} className="cursor-pointer text-md font-bold text-cyan-900">
                 <KeyRound className="mr-2 h-4 w-4 text-black" />
                 Change Password
               </DropdownMenuItem>

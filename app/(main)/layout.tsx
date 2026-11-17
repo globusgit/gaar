@@ -10,6 +10,7 @@ import { usePathname } from 'next/navigation'
 import { NotificationProvider } from '../_components/NotificationContext'
 import { ErrorBoundary } from '../_components/ErrorBoundary'
 import ProtectedRoute from '../_components/ProtectedRoute'
+import { NavigationGuardProvider } from '../_components/NavigationGuard'
 
 const MainLayout = ({children} : {children: React.ReactNode}) => {
   const pathname = usePathname()
@@ -24,6 +25,7 @@ const MainLayout = ({children} : {children: React.ReactNode}) => {
 
   return (
     <NotificationProvider>
+      <NavigationGuardProvider>
       <div className="flex h-dvh min-h-0 w-full">
         {sidebarOpen && (
           <div
@@ -80,6 +82,7 @@ const MainLayout = ({children} : {children: React.ReactNode}) => {
           </div>
         </div>
       </div>
+      </NavigationGuardProvider>
     </NotificationProvider>
   )
 }

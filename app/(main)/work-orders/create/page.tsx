@@ -18,6 +18,41 @@ import { Textarea } from "@/components/ui/textarea";
 import AmountToWords from "@/app/_components/AmountToWords";
 import ClientSearch from "@/app/_components/searches/ClientSearch";
 import OwnerSearch from "@/app/_components/searches/OwnerSearch";
+import { useFormDraftGuard } from "@/app/_components/NavigationGuard";
+
+// A blank form - used for the initial state and for "Clear Fields".
+const EMPTY_WORK_ORDER_FORM = {
+  woNo: "",
+  woTitle: "",
+
+  tenderNo: "",
+  tenderDesc: "",
+
+  woDate: "",
+  woType: "",
+  vertical: "",
+  subVertical: "",
+  country: "",
+  state: "",
+
+  projectCompletionDate: "",
+  actualStartDate: "",
+  actualEndDate: "",
+
+  status: "",
+
+  client: "",
+  clientId: "",
+
+  projectManager: "",
+  scm: "",
+
+  bgAmount: 0,
+  bgMaturityDate: "",
+  bgReceivedStatus: "",
+  woValue: 0,
+  orgId: "",
+};
 
 export default function CreateWorkOrderPage() {
   const router = useRouter();
@@ -34,37 +69,25 @@ export default function CreateWorkOrderPage() {
   const [countries, setCountries] = useState<any[]>([]);
   const [states, setStates] = useState<any[]>([]);
 
-  const [formData, setFormData] = useState({
-    woNo: "",
-    woTitle: "",
+  const [formData, setFormData] = useState({ ...EMPTY_WORK_ORDER_FORM });
 
-    tenderNo: "",
-    tenderDesc: "",
+  // ---------------- UNSAVED DETAILS / DRAFT ----------------
+  // Anything the person typed or selected (orgId is not user input).
+  const hasEnteredDetails = (
+    Object.keys(EMPTY_WORK_ORDER_FORM) as Array<keyof typeof EMPTY_WORK_ORDER_FORM>
+  ).some((key) => key !== "orgId" && formData[key] !== EMPTY_WORK_ORDER_FORM[key]);
 
-    woDate: "",
-    woType: "",
-    vertical: "",
-    subVertical: "",
-    country: "",
-    state: "",
-
-    projectCompletionDate: "",
-    actualStartDate: "",
-    actualEndDate: "",
-
-    status: "",
-
-    client: "",
-    clientId: "",
-
-    projectManager: "",
-    scm: "",
-
-    bgAmount: 0,
-    bgMaturityDate: "",
-    bgReceivedStatus: "",
-    woValue: 0,
-    orgId: "",
+  const { guardedPush, discardDraft } = useFormDraftGuard({
+    module: "work-order",
+    values: formData,
+    isDirty: hasEnteredDetails || files.length > 0,
+    hasFiles: files.length > 0,
+    onRestore: (draft: Partial<typeof EMPTY_WORK_ORDER_FORM>) =>
+      setFormData((prev) => ({ ...prev, ...draft, orgId: prev.orgId })),
+    onClear: () => {
+      setFormData({ ...EMPTY_WORK_ORDER_FORM });
+      setFiles([]);
+    },
   });
 
   const normalizeList = (data: any) => {
@@ -187,6 +210,9 @@ export default function CreateWorkOrderPage() {
     if (!res.ok) {
       throw new Error(data.message);
     }
+
+    // The work order now exists, so any saved draft is no longer needed.
+    discardDraft();
 
     const workOrderId = data?.data?._id;
 
@@ -580,7 +606,7 @@ export default function CreateWorkOrderPage() {
                 : "Create Work Order"}
           </Button>
           <Button className="bg-orange-700 hover:bg-orange-500 hover:text-black"
-          onClick={() => router.push("/work-orders")}>
+          onClick={() => guardedPush("/work-orders")}>
             Cancel
           </Button>
 

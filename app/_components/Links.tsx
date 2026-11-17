@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useGuardedPush } from "./NavigationGuard";
 import {
   LayoutDashboard,
   ReceiptText,
@@ -50,6 +51,7 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
   const { data: session, update: updateSession } = useSession();
   const pathname = usePathname();
   const router = useRouter();
+  const guardedPush = useGuardedPush();
   const role = session?.user?.role;
   const jwtModules = session?.user?.modules || [];
   const jwtModulesKey = [...jwtModules].sort().join("|");
@@ -186,7 +188,7 @@ const Links = ({ collapsed = false }: { collapsed?: boolean }) => {
                   }
                   // Default view is the GAAR dashboard.
                   setDashboardMenuOpen(true);
-                  router.push("/dashboard");
+                  guardedPush("/dashboard");
                 }}
                 className={`mb-1 flex min-h-12 w-full cursor-pointer items-center rounded-lg py-3 text-left transition-all duration-200 ${
                   collapsed

@@ -24,6 +24,41 @@ import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import ClientSearch from "@/app/_components/searches/ClientSearch";
 import OwnerSearch from "@/app/_components/searches/OwnerSearch";
+import { useFormDraftGuard } from "@/app/_components/NavigationGuard";
+
+// A blank form - used for the initial state and for "Clear Fields".
+// (Position starts as "Draft", so that value does not count as typed details.)
+const EMPTY_TENDER_FORM = {
+  tenderNo: "",
+  description: "",
+  tenderDate: "",
+  preBidMeetingDate: "",
+  tenderSubmissionLastDate: "",
+  tenderOpeningDate: "",
+  tenderValue: "",
+  state: "",
+  country: "",
+  emdAmount: "",
+  bgAmount: "",
+  documentFee: "",
+  corpusFund: "",
+  transactionFee: "",
+  vertical: "",
+  subVertical: "",
+  tenderingDepartment: "",
+  client: "",
+  owner: "",
+  tenderManager: "",
+  tenderManagerEmail: "",
+  tenderManagerPhone: "",
+  tenderOwner: "",
+  scm: "",
+  clientId: "",
+  position: "Draft",
+  isMAFRequired: false,
+  remarks: "",
+  orgId: "",
+};
 
 export default function CreateTenderPage() {
   const router = useRouter();
@@ -32,41 +67,28 @@ export default function CreateTenderPage() {
   const [verticals, setVerticals] = useState<any[]>([]);
   const [subVerticals, setSubVerticals] = useState<any[]>([]);
 
-  const [formData, setFormData] = useState({
-    tenderNo: "",
-    description: "",
-    tenderDate: "",
-    preBidMeetingDate: "",
-    tenderSubmissionLastDate: "",
-    tenderOpeningDate: "",
-    tenderValue: "",
-    state: "",
-    country: "",
-    emdAmount: "",
-    bgAmount: "",
-    documentFee: "",
-    corpusFund: "",
-    transactionFee: "",
-    vertical: "",
-    subVertical: "",
-    tenderingDepartment: "",
-    client: "",
-    owner: "",
-    tenderManager: "",
-    tenderManagerEmail: "",
-    tenderManagerPhone: "",
-    tenderOwner: "",
-    scm: "",
-    clientId: "",
-    position: "Draft",
-    isMAFRequired: false,
-    remarks: "",
-    orgId: "",
-  });
+  const [formData, setFormData] = useState({ ...EMPTY_TENDER_FORM });
   const [countries, setCountries] = useState<any[]>([]);
   const [states, setStates] = useState<any[]>([]);
   const [positions, setPositions] = useState<any[]>([]);
   const orgId = session?.user?.orgId || "";
+
+  // ---------------- UNSAVED DETAILS / DRAFT ----------------
+  // orgId is filled in automatically, so it is not part of the typed details.
+  const { orgId: _formOrgId, ...enteredValues } = formData;
+  void _formOrgId;
+  const hasEnteredDetails = (
+    Object.keys(enteredValues) as Array<keyof typeof enteredValues>
+  ).some((key) => enteredValues[key] !== EMPTY_TENDER_FORM[key]);
+
+  const { guardedPush, discardDraft } = useFormDraftGuard({
+    module: "tender",
+    values: enteredValues,
+    isDirty: hasEnteredDetails,
+    onRestore: (draft: Partial<typeof enteredValues>) =>
+      setFormData((prev) => ({ ...prev, ...draft })),
+    onClear: () => setFormData((prev) => ({ ...EMPTY_TENDER_FORM, orgId: prev.orgId })),
+  });
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -206,6 +228,9 @@ export default function CreateTenderPage() {
         const data = await res.json();
         throw new Error(data.message || "Failed to create tender");
       }
+
+      // The tender now exists, so any saved draft is no longer needed.
+      discardDraft();
 
       await router.push("/tenders");
     } catch (error) {
@@ -670,8 +695,10 @@ export default function CreateTenderPage() {
             Create Tender
           </Button>
 
+          {/* type="button" so Cancel never submits the form */}
           <Button
-            onClick={() => router.push("/tenders")}
+            type="button"
+            onClick={() => guardedPush("/tenders")}
             className="bg-orange-700 hover:bg-orange-500 hover:text-black"
           >
             Cancel

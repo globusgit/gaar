@@ -19,6 +19,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
 import AmountToWords from "../AmountToWords";
 import Notes from "../Notes";
+import { useFormDraftGuard } from "../NavigationGuard";
 
 import { FileText, MapPinned, Briefcase, IndianRupee, Percent } from "lucide-react";
 
@@ -38,6 +39,27 @@ export default function ReceivableForm({ id }: { id?: string }) {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [showReceiveForm, setShowReceiveForm] = useState(false);
   const [isOldEntry, setIsOldEntry] = useState(false);
+
+  // ---------------- UNSAVED DETAILS / DRAFT (create mode only) ----------------
+  // In create mode the form starts empty, so any filled value is typed by the person.
+  const hasEnteredDetails = Object.values(form).some(
+    (value) => value !== "" && value !== null && value !== undefined && value !== false,
+  );
+
+  const { guardedPush, discardDraft } = useFormDraftGuard({
+    module: "receivable",
+    enabled: !id,
+    values: { form, isOldEntry },
+    isDirty: hasEnteredDetails,
+    onRestore: (draft: { form?: any; isOldEntry?: boolean }) => {
+      setForm(draft?.form || {});
+      setIsOldEntry(!!draft?.isOldEntry);
+    },
+    onClear: () => {
+      setForm({});
+      setIsOldEntry(false);
+    },
+  });
 
   const [verticals, setVerticals] = useState<any[]>([]);
   const [subVerticals, setSubVerticals] = useState<any[]>([]);
@@ -166,6 +188,9 @@ const handleSubmit = async () => {
         const data = await res.json();
         throw new Error(data.message || "Failed to save receivable");
       }
+
+      // A new receivable now exists, so any saved draft is no longer needed.
+      if (!id) discardDraft();
 
       router.push("/receivables");
     } catch (err: any) {
@@ -930,7 +955,7 @@ const handleSubmit = async () => {
           <div className="flex justify-end gap-4">
             <Button
               variant="outline"
-              onClick={() => router.push("/receivables")}
+              onClick={() => guardedPush("/receivables")}
               className="bg-orange-700 hover:bg-orange-500 text-white"
             >
               Cancel
