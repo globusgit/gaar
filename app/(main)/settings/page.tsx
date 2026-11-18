@@ -16,9 +16,19 @@ import {
   Building2,
   Shield,
   KeyRound,
+  type LucideIcon,
 } from "lucide-react";
 
-const settingsSections = [
+type SettingsSection = {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  href: string;
+  // Leave out `roles` to show the card to every signed-in user.
+  roles?: string[];
+};
+
+const settingsSections: SettingsSection[] = [
   {
     title: "Master Lists",
     description:
@@ -49,7 +59,8 @@ const settingsSections = [
       "Update your account password. Change your password regularly to keep your account secure.",
     icon: KeyRound,
     href: "/settings/change-password",
-    roles: ["SYS_ADMIN", "ADMIN", "ACCOUNTS", "ORG_USER", "USER"],
+    // No role list: every account (including MANAGER, ACCOUNTANT, DIRECTOR and any
+    // role added later) must be able to change its own password.
   },
   {
     title: "System Settings",
@@ -74,8 +85,8 @@ export default function SettingsPage() {
   const { data: session } = useSession();
   const userRole = session?.user?.role;
 
-  const filteredSections = settingsSections.filter((section) =>
-    section.roles.includes(userRole || ""),
+  const filteredSections = settingsSections.filter(
+    (section) => !section.roles || section.roles.includes(userRole || ""),
   );
 
   return (
