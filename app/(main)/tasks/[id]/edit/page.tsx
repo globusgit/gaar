@@ -142,6 +142,7 @@ type Task = {
   createdByPhoto?: string | null;
   createdAt: string;
   assignedToEmpIds?: string[];
+  isAssignedToMe?: boolean;
   assignedToNames?: AssignedEmployee[];
   assignedByName?: string;
   assignedByPhoto?: string | null;
@@ -401,7 +402,8 @@ export default function EditTaskPage() {
   const isClosed = task?.status === "Done" || task?.status === "Rejected";
   // Directors / managers edit every field; other employees can only change the
   // status (and only when the task is assigned to them).
-  const isAssignedToMe = !!selfEmpId && (task?.assignedToEmpIds || []).includes(selfEmpId);
+  const isAssignedToMe =
+    task?.isAssignedToMe ?? (!!selfEmpId && (task?.assignedToEmpIds || []).includes(selfEmpId));
   const canEditFields = canManage && !isClosed;
   const canChangeStatus = (canManage || isAssignedToMe) && !isClosed;
   // Only offered while the task was created without an assignee.

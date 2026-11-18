@@ -1,6 +1,3 @@
-// FILE PATH: gaar-production-main/app/(main)/work-orders/create/page.tsx
-// (Replace/create this file with the full code below; remove this header line)
-
 "use client";
 
 import { useState, useEffect } from "react";

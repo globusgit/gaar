@@ -5,6 +5,7 @@ import { logActivity } from "@/lib/activityLog";
 import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 import {
   TASK_MANAGE_ROLES,
+  isTaskAssignee,
   normalizeReference,
   notifyTaskAssignment,
   scopedTask,
@@ -27,7 +28,11 @@ export async function GET(_request, { params }) {
     const { id } = await params;
     const task = await scopedTask(id, identity);
     const [enriched] = await withEmployeeNames(identity.orgId, [task.toObject()]);
-    return Response.json({ ...enriched, canManage: TASK_MANAGE_ROLES.includes(identity.role) });
+    return Response.json({
+      ...enriched,
+      canManage: TASK_MANAGE_ROLES.includes(identity.role),
+      isAssignedToMe: isTaskAssignee(enriched, identity),
+    });
   } catch (error) {
     console.error("Task detail error:", error);
     return Response.json({ message: "Unable to load task." }, { status: 500 });
@@ -102,7 +107,7 @@ export async function PUT(request, { params }) {
         appUrl,
       });
     } else if (action === "start_working") {
-      if (!(task.assignedToEmpIds || []).includes(identity.username)) {
+      if (!isTaskAssignee(task, identity)) {
         return Response.json({ message: "Only an assigned employee can start working on this task." }, { status: 403 });
       }
       if (task.status !== "Assigned") return Response.json({ message: "This task has already been started." }, { status: 409 });
@@ -118,7 +123,7 @@ export async function PUT(request, { params }) {
         req: request,
       });
     } else if (action === "update_status") {
-      if (!(task.assignedToEmpIds || []).includes(identity.username)) {
+      if (!isTaskAssignee(task, identity)) {
         return Response.json({ message: "Only an assigned employee can update this task's status." }, { status: 403 });
       }
       // Assigned (not started yet) tasks can be started, suspended or rejected;

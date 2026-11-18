@@ -117,10 +117,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           try {
             await connectDB();
             const currentUser = await User.findById(token.id)
-              .select("role modules status")
+              .select("role modules status username")
               .lean();
             if (currentUser && currentUser.status === "Active") {
               token.modules = getEffectiveUserModules(currentUser.role, currentUser.modules);
+              // Editing an employee renames the linked account's username to the
+              // Employee ID. Keep the session in step so it does not keep using
+              // the old name (which no longer matches the tasks saved for them).
+              if (currentUser.username) token.username = currentUser.username;
             }
             token.modulesCheckedAt = Date.now();
           } catch (error) {

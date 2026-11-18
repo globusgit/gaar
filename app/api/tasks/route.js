@@ -6,6 +6,7 @@ import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 import {
   TASK_MANAGE_ROLES,
   nextTaskId,
+  isTaskAssignee,
   normalizeReference,
   notifyTaskAssignment,
   scopedTaskQuery,
@@ -74,8 +75,12 @@ export async function GET(request) {
       Task.countDocuments(query),
     ]);
 
+    const namedTasks = await withEmployeeNames(identity.orgId, tasks);
+
     return Response.json({
-      tasks: await withEmployeeNames(identity.orgId, tasks),
+      // isAssignedToMe lets the page offer "Start Working" / status changes
+      // without comparing IDs in the browser.
+      tasks: namedTasks.map((task) => ({ ...task, isAssignedToMe: isTaskAssignee(task, identity) })),
       page,
       limit,
       total,

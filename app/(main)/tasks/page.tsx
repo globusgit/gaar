@@ -59,6 +59,7 @@ type Task = {
   createdByPhoto?: string | null;
   createdAt: string;
   assignedToEmpIds?: string[];
+  isAssignedToMe?: boolean;
   assignedToNames?: AssignedEmployee[];
   assignedByEmpId?: string;
   assignedByName?: string;
@@ -448,7 +449,7 @@ export default function TasksPage() {
             </div>
           );
         }
-        if (row.status === "Assigned" && currentEmpId && row.assignedToEmpIds?.includes(currentEmpId)) {
+        if (row.status === "Assigned" && (row.isAssignedToMe ?? (!!currentEmpId && !!row.assignedToEmpIds?.includes(currentEmpId)))) {
           return (
             <div className="flex items-center gap-2">
               {badge}
@@ -458,7 +459,7 @@ export default function TasksPage() {
             </div>
           );
         }
-        if ((row.status === "In Progress" || row.status === "Suspended") && currentEmpId && row.assignedToEmpIds?.includes(currentEmpId)) {
+        if ((row.status === "In Progress" || row.status === "Suspended") && (row.isAssignedToMe ?? (!!currentEmpId && !!row.assignedToEmpIds?.includes(currentEmpId)))) {
           return (
             <select
               className="h-8 rounded-md border bg-background px-2 text-xs font-medium"
