@@ -175,14 +175,14 @@ function taskLink(appUrl: string, taskId: string) {
   return `${appUrl.replace(/\/$/, "")}/tasks/${encodeURIComponent(taskId)}`;
 }
 
-function taskDetailsHtml(task: { taskId: string; description: string; status: string; assignedAt?: string | null; endDate?: string | null; endTime?: string | null; taskSource?: string | null; taskType?: string | null; subTaskType?: string | null }, appUrl: string, extraMessage?: string) {
+function taskDetailsHtml(task: { taskId: string; description: string; status: string; assignedAt?: string | null; endDate?: string | null; endTime?: string | null; taskSource?: string | null; taskType?: string | null; subTaskType?: string | null }, appUrl: string, extraMessage?: string, assignedAtFormatOptions?: Intl.DateTimeFormatOptions) {
   return `<p>${extraMessage ? escapeHtml(extraMessage) + "<br/><br/>" : ""}</p>
     <p><strong>Task ID:</strong> ${escapeHtml(task.taskId)}</p>
     <p><strong>Description:</strong> ${escapeHtml(task.description)}</p>
     <p><strong>Status:</strong> ${escapeHtml(task.status)}</p>
     ${task.taskSource ? `<p><strong>Task Source:</strong> ${escapeHtml(task.taskSource)}</p>` : ""}
     ${task.taskType ? `<p><strong>Task Type:</strong> ${escapeHtml(task.taskType)}${task.subTaskType ? ` / ${escapeHtml(task.subTaskType)}` : ""}</p>` : ""}
-    ${task.assignedAt ? `<p><strong>Assigned Date:</strong> ${escapeHtml(new Date(task.assignedAt).toLocaleString("en-IN"))}</p>` : ""}
+    ${task.assignedAt ? `<p><strong>Assigned Date:</strong> ${escapeHtml(new Date(task.assignedAt).toLocaleString("en-IN", assignedAtFormatOptions))}</p>` : ""}
     ${task.endDate ? `<p><strong>End Date:</strong> ${escapeHtml(new Date(task.endDate).toLocaleDateString("en-IN"))}</p>` : ""}
     ${task.endTime ? `<p><strong>End Time:</strong> ${escapeHtml(task.endTime)}</p>` : ""}
     <p><a href="${escapeHtml(taskLink(appUrl, task.taskId))}">Open this task in GAAR</a></p>`;
@@ -226,7 +226,7 @@ export async function emailTaskAssigned({
       orgId,
       recipients,
       `[GAAR] Task assigned: ${task.taskId}`,
-      `<p>A new task has been assigned to you by <strong>${escapeHtml(assignedByLabel)}</strong>.</p>${taskDetailsHtml(task, appUrl)}`,
+      `<p>A new task has been assigned to you by <strong>${escapeHtml(assignedByLabel)}</strong>.</p>${taskDetailsHtml(task, appUrl, undefined, { timeZone: "Asia/Kolkata" })}`,
     );
   } catch (error) {
     console.error("Task assignment email notification failed:", error);
