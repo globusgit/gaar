@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import Config from "@/models/Config";
 import Employee from "@/models/Employee";
 import type { Types } from "mongoose";
-
+ 
 type FundRequestEmail = {
   _id: Types.ObjectId | string;
   frNo: string;
@@ -13,7 +13,7 @@ type FundRequestEmail = {
   description?: string;
   orgId: string;
 };
-
+ 
 type MailSettings = {
   emailEnabled?: string;
   smtpHost?: string;
@@ -23,12 +23,12 @@ type MailSettings = {
   smtpSecure?: string;
   emailFrom?: string;
 };
-
+ 
 const EMAIL_SETTING_NAMES = [
   "emailEnabled", "smtpHost", "smtpPort", "smtpUser", "smtpPassword",
   "smtpSecure", "emailFrom",
 ];
-
+ 
 function escapeHtml(value: unknown) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -37,11 +37,11 @@ function escapeHtml(value: unknown) {
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
 }
-
+ 
 function uniqueEmails(values: Array<string | null | undefined>) {
   return [...new Set(values.map((value) => value?.trim().toLowerCase()).filter(Boolean))] as string[];
 }
-
+ 
 async function getMailSettings(orgId: string): Promise<MailSettings | null> {
   const configs = await Config.find({ orgId, name: { $in: EMAIL_SETTING_NAMES } }).lean();
   const settings = Object.fromEntries(configs.map((config) => [config.name, config.value])) as MailSettings;
@@ -50,20 +50,20 @@ async function getMailSettings(orgId: string): Promise<MailSettings | null> {
   }
   return settings;
 }
-
+ 
 async function send(orgId: string, recipients: string[], subject: string, html: string) {
   const to = uniqueEmails(recipients);
   if (to.length === 0) return { sent: false, reason: "no-recipients" };
-
+ 
   const settings = await getMailSettings(orgId);
   if (!settings) return { sent: false, reason: "email-disabled-or-incomplete" };
-
+ 
   const port = Number(settings.smtpPort);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     console.error("Email notification skipped: invalid SMTP port");
     return { sent: false, reason: "invalid-smtp-port" };
   }
-
+ 
   const transporter = nodemailer.createTransport({
     host: settings.smtpHost,
     port,
@@ -72,7 +72,7 @@ async function send(orgId: string, recipients: string[], subject: string, html: 
       ? { user: settings.smtpUser, pass: settings.smtpPassword || "" }
       : undefined,
   });
-
+ 
   try {
     await transporter.sendMail({ from: settings.emailFrom, to, subject, html });
     return { sent: true };
@@ -81,7 +81,7 @@ async function send(orgId: string, recipients: string[], subject: string, html: 
     return { sent: false, reason: "delivery-failed" };
   }
 }
-
+ 
 function requestDetails(fr: FundRequestEmail, appUrl: string) {
   const url = `${appUrl.replace(/\/$/, "")}/fund-request/${encodeURIComponent(String(fr._id))}`;
   return `<p><strong>Request:</strong> ${escapeHtml(fr.frNo)}</p>
@@ -91,7 +91,7 @@ function requestDetails(fr: FundRequestEmail, appUrl: string) {
     <p><strong>Description:</strong> ${escapeHtml(fr.description || "Not provided")}</p>
     <p><a href="${escapeHtml(url)}">Open this fund request in GAAR</a></p>`;
 }
-
+ 
 export async function emailApproversForNewFundRequest(fr: FundRequestEmail, appUrl: string) {
   try {
     const approvers = await Employee.find({
@@ -100,7 +100,7 @@ export async function emailApproversForNewFundRequest(fr: FundRequestEmail, appU
       status: "Active",
       email: { $exists: true, $nin: [null, ""] },
     }).select("email").lean();
-
+ 
     return await send(
       fr.orgId,
       approvers.map((employee) => employee.email),
@@ -112,7 +112,7 @@ export async function emailApproversForNewFundRequest(fr: FundRequestEmail, appU
     return { sent: false, reason: "notification-failed" };
   }
 }
-
+ 
 export async function emailRequesterForFundRequestStatus(
   fr: FundRequestEmail,
   status: "Approved" | "Authorized" | "Rejected" | "Unapproved",
@@ -123,7 +123,7 @@ export async function emailRequesterForFundRequestStatus(
     const requester = await Employee.findOne({ _id: fr.requestedById, orgId: fr.orgId })
       .select("email")
       .lean();
-
+ 
     return await send(
       fr.orgId,
       requester?.email ? [requester.email] : [],
@@ -135,7 +135,7 @@ export async function emailRequesterForFundRequestStatus(
     return { sent: false, reason: "notification-failed" };
   }
 }
-
+ 
 export async function emailDirectorsReport(orgId: string, subject: string, html: string) {
   try {
     const directors = await Employee.find({
@@ -170,11 +170,11 @@ export async function sendSmtpTestEmail(orgId: string, recipient: string, appUrl
     return { sent: false, reason: "notification-failed" };
   }
 }
-
+ 
 function taskLink(appUrl: string, taskId: string) {
   return `${appUrl.replace(/\/$/, "")}/tasks/${encodeURIComponent(taskId)}`;
 }
-
+ 
 function taskDetailsHtml(task: { taskId: string; description: string; status: string; assignedAt?: string | null; endDate?: string | null; endTime?: string | null; taskSource?: string | null; taskType?: string | null; subTaskType?: string | null }, appUrl: string, extraMessage?: string, assignedAtFormatOptions?: Intl.DateTimeFormatOptions) {
   return `<p>${extraMessage ? escapeHtml(extraMessage) + "<br/><br/>" : ""}</p>
     <p><strong>Task ID:</strong> ${escapeHtml(task.taskId)}</p>
@@ -187,7 +187,7 @@ function taskDetailsHtml(task: { taskId: string; description: string; status: st
     ${task.endTime ? `<p><strong>End Time:</strong> ${escapeHtml(task.endTime)}</p>` : ""}
     <p><a href="${escapeHtml(taskLink(appUrl, task.taskId))}">Open this task in GAAR</a></p>`;
 }
-
+ 
 // Shows an employee as "EMP-ID (Employee Name)". Falls back to just the ID when
 // no matching employee (or no name) is found, so the email is never blocked.
 async function empIdWithName(orgId: string, empId: string) {
@@ -198,7 +198,7 @@ async function empIdWithName(orgId: string, empId: string) {
     return empId;
   }
 }
-
+ 
 export async function emailTaskAssigned({
   orgId,
   task,
@@ -215,25 +215,50 @@ export async function emailTaskAssigned({
       orgId,
       empId: { $in: task.assignedToEmpIds || [] },
       email: { $exists: true, $nin: [null, ""] },
-    }).select("email").lean();
-
-    const recipients = employees.map((employee) => employee.email);
-    if (recipients.length === 0) return { sent: false, reason: "no-recipients" };
-
+    }).select("email empId").lean();
+ 
+    if (employees.length === 0) return { sent: false, reason: "no-recipients" };
+ 
     const assignedByLabel = await empIdWithName(orgId, assignedBy);
-
-    return await send(
-      orgId,
-      recipients,
-      `[GAAR] Task assigned: ${task.taskId}`,
-      `<p>A new task has been assigned to you by <strong>${escapeHtml(assignedByLabel)}</strong>.</p>${taskDetailsHtml(task, appUrl, undefined, { timeZone: "Asia/Kolkata" })}`,
-    );
+    const normalize = (value?: string | null) => String(value ?? "").trim().toLowerCase();
+ 
+    // A task is a SELF TASK for the assignee who is also the person assigning it.
+    const selfRecipients = employees
+      .filter((employee) => normalize(employee.empId) === normalize(assignedBy))
+      .map((employee) => employee.email);
+    const otherRecipients = employees
+      .filter((employee) => normalize(employee.empId) !== normalize(assignedBy))
+      .map((employee) => employee.email);
+ 
+    let result: { sent: boolean; reason?: string } = { sent: false, reason: "no-recipients" };
+ 
+    if (otherRecipients.length > 0) {
+      result = await send(
+        orgId,
+        otherRecipients,
+        `[GAAR] Task assigned: ${task.taskId}`,
+        `<p>A new task has been assigned to you by <strong>${escapeHtml(assignedByLabel)}</strong>.</p>${taskDetailsHtml(task, appUrl, undefined, { timeZone: "Asia/Kolkata" })}`,
+      );
+    }
+ 
+    if (selfRecipients.length > 0) {
+      const selfResult = await send(
+        orgId,
+        selfRecipients,
+        `[GAAR] SELF TASK - Task assigned: ${task.taskId}`,
+        `<p><strong>SELF TASK</strong></p><p>You have assigned this task to yourself (<strong>${escapeHtml(assignedByLabel)}</strong>).</p>${taskDetailsHtml(task, appUrl, undefined, { timeZone: "Asia/Kolkata" })}`,
+      );
+      // Keep a successful send if either email went out.
+      if (!result.sent) result = selfResult;
+    }
+ 
+    return result;
   } catch (error) {
     console.error("Task assignment email notification failed:", error);
     return { sent: false, reason: "notification-failed" };
   }
 }
-
+ 
 export async function sendPasswordResetEmail(orgId: string, recipient: string, resetUrl: string) {
   try {
     return await send(
@@ -265,10 +290,10 @@ export async function emailTaskStatusUpdated({
       empId: task.createdByEmpId,
       email: { $exists: true, $nin: [null, ""] },
     }).select("email").lean();
-
+ 
     const recipients = creator?.email ? [creator.email] : [];
     if (recipients.length === 0) return { sent: false, reason: "no-recipients" };
-
+ 
     return await send(
       orgId,
       recipients,
