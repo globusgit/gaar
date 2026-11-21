@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongoose";
 import Note from "@/models/Note";
+import FundRequest from "@/models/FundRequest";
 import { requireAuth, sanitizeSortField } from "@/lib/apiGuard";
+import { mirrorFundRequestNotesToPayment } from "@/lib/fundRequestPaymentNotes";
 
 export async function GET(req) {
   try {
@@ -65,6 +67,20 @@ export async function POST(req) {
     };
 
     const addedNote = await Note.create(data);
+
+    if (body.entityType === "FundRequest") {
+      try {
+        const fundRequest = await FundRequest.findOne({
+          _id: body.entityId,
+          orgId: token.orgId,
+        }).lean();
+        if (fundRequest) {
+          await mirrorFundRequestNotesToPayment(fundRequest);
+        }
+      } catch (mirrorError) {
+        console.error("Fund request note payment mirror error:", mirrorError);
+      }
+    }
 
     return NextResponse.json("Note added successfully!", {
       status: 200,
