@@ -294,7 +294,7 @@ export default function OrganizationSettingsPage() {
             </div>
           )}
 
-          <div className="flex justify-end gap-4 mt-6">
+          <div className="sticky bottom-0 z-30 flex justify-end gap-4 border-t bg-white/95 py-3 backdrop-blur">
             <Button
               type="submit"
               disabled={saving}

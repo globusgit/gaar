@@ -841,7 +841,7 @@ export default function EditTaskPage() {
                 </div>
 
                 {canChangeStatus ? (
-                  <div className="flex justify-end gap-4 border-t border-gray-100 pt-6">
+                  <div className="sticky bottom-0 z-30 flex justify-end gap-4 border-t border-gray-100 bg-white/95 py-3 pt-6 backdrop-blur">
                     <Button
                       variant="outline"
                       onClick={() => router.push("/tasks")}
@@ -860,7 +860,7 @@ export default function EditTaskPage() {
                       <ReadOnlyField label="Project No" value={task.projectNo?.number || ""} />
                     </div>
                     */}
-                    <div className="flex justify-end border-t border-gray-100 pt-6">
+                    <div className="sticky bottom-0 z-30 flex justify-end border-t border-gray-100 bg-white/95 py-3 pt-6 backdrop-blur">
                       <Button variant="outline" onClick={() => router.push("/tasks")}>Back</Button>
                     </div>
                   </>

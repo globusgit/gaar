@@ -1273,7 +1273,7 @@ export default function EditFR() {
 
       {/* SAVE */}
       {isAdmin && !isLocked && (
-        <div className="flex justify-end sticky bottom-0 bg-white py-3 border-t gap-3.5">
+        <div className="sticky bottom-0 z-30 flex justify-end gap-3.5 border-t bg-white/95 py-3 backdrop-blur">
           <Button
             onClick={handleSave}
             className="bg-cyan-900 hover:bg-cyan-600 hover:text-black"

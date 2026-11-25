@@ -838,7 +838,7 @@ export default function CreateFR() {
         </FormField>
 
         {/* SUBMIT */}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end md:col-span-2">
+        <div className="sticky bottom-0 z-30 flex flex-col-reverse gap-3 border-t bg-white/95 py-3 backdrop-blur sm:flex-row sm:justify-end md:col-span-2">
           <Button
             onClick={handleSubmit}
             disabled={submitting}

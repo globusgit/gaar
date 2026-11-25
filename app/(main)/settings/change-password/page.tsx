@@ -165,7 +165,7 @@ export default function ChangePasswordPage() {
               />
             </div>
 
-            <div className="flex gap-3">
+            <div className="sticky bottom-0 z-30 flex gap-3 border-t bg-white/95 py-3 backdrop-blur">
               <Button
                 type="button"
                 variant="outline"

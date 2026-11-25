@@ -291,7 +291,7 @@ export default function EditTenderPage() {
       <PageHeader title="Edit Tender" />
 
       <div className="mt-4 grid grid-cols-1 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-4">
-        <Card className="shadow-md border">
+        <Card className="shadow-md border overflow-visible">
           <div className="space-y-4">
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* GENERAL INFO */}
@@ -829,7 +829,7 @@ export default function EditTenderPage() {
                 </CardContent>
               </Card>
               {/* BUTTONS */}
-              <div className="flex justify-end gap-2">
+              <div className="sticky bottom-0 z-30 flex justify-end gap-2 border-t bg-white/95 py-3 backdrop-blur">
                 <Button
                   type="button"
                   variant="outline"

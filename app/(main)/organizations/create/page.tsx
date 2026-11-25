@@ -391,7 +391,7 @@ export default function CreateOrganization() {
             />
           </div>
 
-          <div className="flex justify-end gap-3 pt-8">
+          <div className="sticky bottom-0 z-30 flex justify-end gap-3 border-t bg-white/95 py-3 pt-8 backdrop-blur">
             <Button
               variant="outline"
               onClick={() => router.back()}

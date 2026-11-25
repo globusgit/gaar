@@ -46,6 +46,7 @@ import {
 import TenderSearchCB from "@/app/_components/searches/TenderSearchCB";
 import { Textarea } from "@/components/ui/textarea";
 import ClientSearch from "@/app/_components/searches/ClientSearch";
+import OwnerSearch from "@/app/_components/searches/OwnerSearch";
 import AmountToWords from "@/app/_components/AmountToWords";
 
 type WorkOrderDoc = {
@@ -323,7 +324,7 @@ export default function EditWorkOrderPage() {
       <div className="grid gap-6 lg:grid-cols-10">
         {/* 70% */}
         <div className="lg:col-span-7">
-          <Card className="shadow-lg">
+          <Card className="shadow-lg overflow-visible">
             <CardHeader>
               <CardTitle>Work Order Details</CardTitle>
             </CardHeader>
@@ -550,6 +551,34 @@ export default function EditWorkOrderPage() {
                       disabled={isReadOnly}
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label>Project Manager</Label>
+                    <OwnerSearch
+                      orgId={session?.user?.orgId ?? ""}
+                      value={workOrder.projectManager ?? ""}
+                      onSelect={(employee) =>
+                        setWorkOrder({
+                          ...workOrder,
+                          projectManager: employee.name,
+                        })
+                      }
+                      disabled={isReadOnly}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>SCM</Label>
+                    <OwnerSearch
+                      orgId={session?.user?.orgId ?? ""}
+                      value={workOrder.scm ?? ""}
+                      onSelect={(employee) =>
+                        setWorkOrder({
+                          ...workOrder,
+                          scm: employee.name,
+                        })
+                      }
+                      disabled={isReadOnly}
+                    />
+                  </div>
                 </CardContent>
               </Card>
 
@@ -742,8 +771,8 @@ export default function EditWorkOrderPage() {
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardContent className="flex justify-end gap-3 p-6">
+              <Card className="sticky bottom-0 z-30 gap-0 bg-white/95 py-1 backdrop-blur">
+                <CardContent className="flex justify-end gap-3 px-4 py-2">
                   <Button variant="outline" onClick={() => router.back()} className="bg-orange-700 hover:bg-orange-500 text-white">
                     Cancel
                   </Button>

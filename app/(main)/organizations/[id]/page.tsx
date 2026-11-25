@@ -617,7 +617,7 @@ export default function EditOrganizationPage() {
           </div>
 
           {/* Buttons */}
-          <div className="flex flex-col gap-3 pt-4 sm:flex-row md:col-span-2">
+          <div className="sticky bottom-0 z-30 flex flex-col gap-3 border-t bg-white/95 py-3 pt-4 backdrop-blur sm:flex-row md:col-span-2">
             <Button type="submit" disabled={loading}>
               {loading ? "Updating..." : "Update Organization"}
             </Button>

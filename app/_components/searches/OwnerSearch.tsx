@@ -35,6 +35,7 @@ interface OwnerSearchProps {
   value?: string;
   onSelect: (employee: Employee) => void;
   placeholder?: string;
+  disabled?: boolean;
 }
 
 export default function OwnerSearch({
@@ -42,6 +43,7 @@ export default function OwnerSearch({
   value,
   onSelect,
   placeholder = "Search Owner...",
+  disabled = false,
 }: OwnerSearchProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -85,6 +87,7 @@ export default function OwnerSearch({
         <Button
           variant="outline"
           role="combobox"
+          disabled={disabled}
           className="h-auto min-h-9 w-full min-w-0 max-w-full shrink justify-between whitespace-normal py-2 text-left"
         >
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

@@ -371,7 +371,7 @@ export default function EditUserPage() {
 
             <Separator />
 
-            <div className="flex justify-end gap-4">
+            <div className="sticky bottom-0 z-30 flex justify-end gap-4 border-t bg-white/95 py-3 backdrop-blur">
               <Button
                 variant="outline"
                 onClick={() => router.push("/users")}

@@ -590,7 +590,7 @@ export default function CreateWorkOrderPage() {
           </div>
         </div>
 
-        <div className="mt-8 flex justify-end gap-4">
+        <div className="sticky bottom-0 z-30 mt-8 flex justify-end gap-4 border-t bg-white/95 py-3 backdrop-blur">
           <Button
             onClick={saveWorkOrder}
             disabled={loading}

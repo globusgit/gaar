@@ -520,7 +520,13 @@ export default function ProfilePage() {
             )}
 
             {canEditProfile && (
-              <div className="mt-6 flex justify-end">
+              <div
+                className={`mt-6 flex justify-end ${
+                  editingProfile
+                    ? "sticky bottom-0 z-30 border-t bg-white/95 py-3 backdrop-blur"
+                    : ""
+                }`}
+              >
                 {!editingProfile ? (
                   <Button
                     onClick={() => setEditingProfile(true)}
@@ -621,13 +627,15 @@ export default function ProfilePage() {
               />
             </div>
 
-            <Button
-              type="submit"
-              className="bg-cyan-900 hover:bg-cyan-700"
-              disabled={changing}
-            >
-              {changing ? "Changing Password..." : "Change Password"}
-            </Button>
+            <div className="sticky bottom-0 z-30 border-t bg-white/95 py-3 backdrop-blur">
+              <Button
+                type="submit"
+                className="bg-cyan-900 hover:bg-cyan-700"
+                disabled={changing}
+              >
+                {changing ? "Changing Password..." : "Change Password"}
+              </Button>
+            </div>
           </form>
         </CardContent>
       </Card>
