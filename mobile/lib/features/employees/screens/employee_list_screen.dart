@@ -108,8 +108,24 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                       children: modules
                           .map(
                             (module) => FilterChip(
-                              label: Text(module),
+                              label: Text(
+                                module,
+                                style: TextStyle(
+                                  color: selected.contains(module)
+                                      ? Colors.white
+                                      : AppTheme.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               selected: selected.contains(module),
+                              selectedColor: AppTheme.primary,
+                              backgroundColor: Colors.white,
+                              checkmarkColor: Colors.white,
+                              side: BorderSide(
+                                color: selected.contains(module)
+                                    ? AppTheme.primary
+                                    : AppTheme.divider,
+                              ),
                               onSelected: (value) => refresh(() {
                                 value
                                     ? selected.add(module)
@@ -219,7 +235,10 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
     super.initState();
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<EmployeeProvider>().loadEmployees(refresh: true, search: _search);
+      context.read<EmployeeProvider>().loadEmployees(
+        refresh: true,
+        search: _search,
+      );
     });
   }
 
@@ -234,7 +253,10 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
 
   void _onSearchChanged(String value) {
     setState(() => _search = value);
-    context.read<EmployeeProvider>().loadEmployees(refresh: true, search: value);
+    context.read<EmployeeProvider>().loadEmployees(
+      refresh: true,
+      search: value,
+    );
   }
 
   @override
@@ -256,8 +278,10 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            onPressed: () =>
-                context.read<EmployeeProvider>().loadEmployees(refresh: true, search: _search),
+            onPressed: () => context.read<EmployeeProvider>().loadEmployees(
+              refresh: true,
+              search: _search,
+            ),
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -312,7 +336,8 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                 if (e.error != null && e.employees.isEmpty) {
                   return AppError(
                     message: e.error!,
-                    onRetry: () => e.loadEmployees(refresh: true, search: _search),
+                    onRetry: () =>
+                        e.loadEmployees(refresh: true, search: _search),
                   );
                 }
                 final list = e.employees;
@@ -324,7 +349,8 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                   );
                 }
                 return RefreshIndicator(
-                  onRefresh: () => e.loadEmployees(refresh: true, search: _search),
+                  onRefresh: () =>
+                      e.loadEmployees(refresh: true, search: _search),
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                     itemCount: list.length,

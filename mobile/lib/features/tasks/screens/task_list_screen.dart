@@ -346,19 +346,21 @@ class _TaskListScreenState extends State<TaskListScreen> {
     final description = TextEditingController();
     final endDate = TextEditingController();
     final endTime = TextEditingController();
-    final projectNo = TextEditingController();
+    final workOrderDescription = TextEditingController();
+    final tenderDescription = TextEditingController();
 
     var taskType = 'Internal';
     var selectedVertical = '';
     var selectedSubVertical = '';
     var selectedWorkOrder = '';
     var selectedTender = '';
-    var selectedEmployee = '';
     final selectedEmployees = <String>{};
 
     List<String> dynamicSubVerticals = [];
     List<String> workOrderOptions = [];
     List<String> tenderOptions = [];
+    List<Map<String, dynamic>> workOrders = [];
+    List<Map<String, dynamic>> tenders = [];
     List<Map<String, dynamic>> employees = [];
 
     final user = context.read<AuthProvider>().user;
@@ -396,8 +398,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
           ? woDecoded
           : (woDecoded is Map ? woDecoded['data'] : null);
       if (woRaw is List) {
+        workOrders = woRaw
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
         workOrderOptions = woRaw
-            .map((e) => e is Map ? e['woNo']?.toString() : e?.toString())
+            .map(
+              (item) =>
+                  item is Map ? item['woNo']?.toString() : item?.toString(),
+            )
             .whereType<String>()
             .where((e) => e.isNotEmpty)
             .toSet()
@@ -410,8 +419,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
           ? tenderDecoded
           : (tenderDecoded is Map ? tenderDecoded['data'] : null);
       if (tenderRaw is List) {
+        tenders = tenderRaw
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
         tenderOptions = tenderRaw
-            .map((e) => e is Map ? e['tenderNo']?.toString() : e?.toString())
+            .map(
+              (item) =>
+                  item is Map ? item['tenderNo']?.toString() : item?.toString(),
+            )
             .whereType<String>()
             .where((e) => e.isNotEmpty)
             .toSet()
@@ -420,6 +436,136 @@ class _TaskListScreenState extends State<TaskListScreen> {
     } catch (_) {}
 
     if (!mounted) return;
+
+    String employeeNameFor(String id) {
+      final employee = employees.firstWhere(
+        (item) => item['empId']?.toString() == id,
+        orElse: () => {'empId': id},
+      );
+      return employee['name']?.toString() ?? id;
+    }
+
+    Future<void> selectEmployees(
+      BuildContext pickerContext,
+      void Function(void Function()) refresh,
+    ) async {
+      final searchController = TextEditingController();
+      final pendingSelection = Set<String>.from(selectedEmployees);
+      try {
+        final selection = await showModalBottomSheet<Set<String>>(
+          context: pickerContext,
+          isScrollControlled: true,
+          builder: (sheetContext) => StatefulBuilder(
+            builder: (context, refreshSheet) {
+              final query = searchController.text.trim().toLowerCase();
+              final matchingEmployees = employees.where((employee) {
+                final name = employee['name']?.toString() ?? '';
+                final empId = employee['empId']?.toString() ?? '';
+                return name.toLowerCase().contains(query) ||
+                    empId.toLowerCase().contains(query);
+              }).toList();
+
+              return SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom,
+                  ),
+                  child: SizedBox(
+                    height: MediaQuery.sizeOf(context).height * .75,
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          child: TextField(
+                            controller: searchController,
+                            autofocus: true,
+                            decoration: InputDecoration(
+                              labelText: 'Search employees',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: searchController.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      onPressed: () {
+                                        searchController.clear();
+                                        refreshSheet(() {});
+                                      },
+                                      icon: const Icon(Icons.clear),
+                                    ),
+                            ),
+                            onChanged: (_) => refreshSheet(() {}),
+                          ),
+                        ),
+                        Expanded(
+                          child: matchingEmployees.isEmpty
+                              ? const Center(child: Text('No employees found'))
+                              : ListView.builder(
+                                  itemCount: matchingEmployees.length,
+                                  itemBuilder: (context, index) {
+                                    final employee = matchingEmployees[index];
+                                    final empId = employee['empId'].toString();
+                                    final name =
+                                        employee['name']?.toString() ?? empId;
+                                    return CheckboxListTile(
+                                      value: pendingSelection.contains(empId),
+                                      secondary: EmployeeAvatar(
+                                        name: name,
+                                        photo: employee['photo']?.toString(),
+                                        radius: 18,
+                                      ),
+                                      title: Text(name),
+                                      subtitle: Text(empId),
+                                      onChanged: (checked) {
+                                        refreshSheet(() {
+                                          if (checked == true) {
+                                            pendingSelection.add(empId);
+                                          } else {
+                                            pendingSelection.remove(empId);
+                                          }
+                                        });
+                                      },
+                                    );
+                                  },
+                                ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(sheetContext),
+                                child: const Text('Cancel'),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(
+                                  sheetContext,
+                                  Set<String>.from(pendingSelection),
+                                ),
+                                child: const Text('Done'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+        if (selection != null) {
+          refresh(() {
+            selectedEmployees
+              ..clear()
+              ..addAll(selection);
+          });
+        }
+      } finally {
+        searchController.dispose();
+      }
+    }
 
     final result = await showDialog<bool>(
       context: context,
@@ -462,6 +608,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       if (taskType != 'Project') {
                         selectedWorkOrder = '';
                         selectedTender = '';
+                        workOrderDescription.clear();
+                        tenderDescription.clear();
                       }
                     }),
                   ),
@@ -570,45 +718,45 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       ],
                     ),
                     if (employees.isNotEmpty)
-                      SearchableDropdownFormField<String>(
-                        key: ValueKey('create-task-employee:$selectedEmployee'),
-                        initialValue: selectedEmployee.isEmpty
-                            ? ''
-                            : selectedEmployee,
-                        decoration: const InputDecoration(
-                          hintText: 'Select employee to add...',
-                        ),
-                        options: [
-                          for (final e in employees)
-                            SearchableDropdownOption<String>(
-                              value: e['empId'].toString(),
-                              label:
-                                  '${e['name'] ?? e['empId']} (${e['empId']})',
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  EmployeeAvatar(
-                                    name:
-                                        e['name']?.toString() ??
-                                        e['empId'].toString(),
-                                    photo: e['photo']?.toString(),
-                                    radius: 12,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    '${e['name'] ?? e['empId']} (${e['empId']})',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
+                      InkWell(
+                        onTap: () => selectEmployees(context, refresh),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'Assign employees',
+                            labelStyle: const TextStyle(
+                              color: AppTheme.textSecondary,
+                            ),
+                            filled: true,
+                            fillColor: Colors.white,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppTheme.divider,
                               ),
                             ),
-                        ],
-                        onChanged: (value) => refresh(() {
-                          selectedEmployee = value ?? '';
-                          if (selectedEmployee.isNotEmpty) {
-                            selectedEmployees.add(selectedEmployee);
-                          }
-                        }),
+                            suffixIcon: const Icon(
+                              Icons.arrow_drop_down,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                          child: Text(
+                            selectedEmployees.isEmpty
+                                ? 'Select employees...'
+                                : selectedEmployees.length == 1
+                                ? employeeNameFor(selectedEmployees.first)
+                                : '${selectedEmployees.length} employees selected',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: selectedEmployees.isEmpty
+                                  ? AppTheme.textSecondary
+                                  : AppTheme.primaryDark,
+                              fontWeight: selectedEmployees.isEmpty
+                                  ? FontWeight.normal
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ),
                     if (selectedEmployees.isNotEmpty)
                       Padding(
@@ -619,7 +767,16 @@ class _TaskListScreenState extends State<TaskListScreen> {
                           children: selectedEmployees
                               .map(
                                 (id) => InputChip(
-                                  label: Text(id),
+                                  label: Text(employeeNameFor(id)),
+                                  labelStyle: const TextStyle(
+                                    color: AppTheme.primaryDark,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  backgroundColor: AppTheme.surfaceVariant,
+                                  side: const BorderSide(
+                                    color: AppTheme.divider,
+                                  ),
+                                  deleteIconColor: AppTheme.textSecondary,
                                   onDeleted: () => refresh(
                                     () => selectedEmployees.remove(id),
                                   ),
@@ -651,8 +808,28 @@ class _TaskListScreenState extends State<TaskListScreen> {
                               SearchableDropdownOption(value: wo, label: wo),
                         ),
                       ],
-                      onChanged: (value) =>
-                          refresh(() => selectedWorkOrder = value ?? ''),
+                      onChanged: (value) {
+                        final selected = value ?? '';
+                        final order = workOrders.firstWhere(
+                          (item) => item['woNo']?.toString() == selected,
+                          orElse: () => <String, dynamic>{},
+                        );
+                        refresh(() {
+                          selectedWorkOrder = selected;
+                          workOrderDescription.text =
+                              (order['woTitle'] ?? order['description'] ?? '')
+                                  .toString();
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: workOrderDescription,
+                      maxLines: 2,
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                      decoration: const InputDecoration(
+                        labelText: 'Work order description',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     SearchableDropdownFormField<String>(
@@ -672,18 +849,29 @@ class _TaskListScreenState extends State<TaskListScreen> {
                           (t) => SearchableDropdownOption(value: t, label: t),
                         ),
                       ],
-                      onChanged: (value) =>
-                          refresh(() => selectedTender = value ?? ''),
+                      onChanged: (value) {
+                        final selected = value ?? '';
+                        final tender = tenders.firstWhere(
+                          (item) => item['tenderNo']?.toString() == selected,
+                          orElse: () => <String, dynamic>{},
+                        );
+                        refresh(() {
+                          selectedTender = selected;
+                          tenderDescription.text = (tender['description'] ?? '')
+                              .toString();
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: tenderDescription,
+                      maxLines: 2,
+                      style: const TextStyle(color: AppTheme.textPrimary),
+                      decoration: const InputDecoration(
+                        labelText: 'Tender description',
+                      ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: projectNo,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'Project number (optional)',
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -714,10 +902,16 @@ class _TaskListScreenState extends State<TaskListScreen> {
             'subTaskType': selectedSubVertical,
           if (endDate.text.trim().isNotEmpty) 'endDate': endDate.text.trim(),
           if (endTime.text.trim().isNotEmpty) 'endTime': endTime.text.trim(),
-          if (projectNo.text.trim().isNotEmpty)
-            'projectNo': projectNo.text.trim(),
-          if (selectedWorkOrder.isNotEmpty) 'workOrderNo': selectedWorkOrder,
-          if (selectedTender.isNotEmpty) 'tenderNo': selectedTender,
+          if (selectedWorkOrder.isNotEmpty)
+            'workOrderNo': {
+              'number': selectedWorkOrder,
+              'description': workOrderDescription.text.trim(),
+            },
+          if (selectedTender.isNotEmpty)
+            'tenderNo': {
+              'number': selectedTender,
+              'description': tenderDescription.text.trim(),
+            },
           if (_canManage) 'assignedToEmpIds': selectedEmployees.toList(),
         },
       );
@@ -735,7 +929,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
       description.dispose();
       endDate.dispose();
       endTime.dispose();
-      projectNo.dispose();
+      workOrderDescription.dispose();
+      tenderDescription.dispose();
     }
   }
 
