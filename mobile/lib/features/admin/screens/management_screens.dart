@@ -5,6 +5,7 @@ import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
 
 class MasterListsScreen extends StatefulWidget {
@@ -243,14 +244,14 @@ class _MasterListsScreenState extends State<MasterListsScreen> {
           },
         ),
         if (_selected == 'Sub Vertical')
-          DropdownButtonFormField<String>(
+          SearchableDropdownFormField<String>(
             initialValue: _parentVertical.isEmpty ? null : _parentVertical,
             decoration: const InputDecoration(labelText: 'Parent vertical'),
-            items: _verticals
+            options: _verticals
                 .map(
-                  (e) => DropdownMenuItem(
+                  (e) => SearchableDropdownOption(
                     value: e['listItem']?.toString() ?? '',
-                    child: Text(e['listItem']?.toString() ?? ''),
+                    label: e['listItem']?.toString() ?? '',
                   ),
                 )
                 .toList(),

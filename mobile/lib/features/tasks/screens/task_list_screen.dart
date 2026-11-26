@@ -9,6 +9,7 @@ import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
+import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
 import 'package:provider/provider.dart';
@@ -264,45 +265,81 @@ class _TaskListScreenState extends State<TaskListScreen> {
     required String allLabel,
     required ValueChanged<String?> onChanged,
     bool enabled = true,
-  }) => SizedBox(
-    width: (MediaQuery.sizeOf(context).width - 48) / 2,
-    child: DropdownButtonFormField<String>(
-      initialValue: value,
-      isExpanded: true,
-      dropdownColor: AppTheme.surface,
-      style: const TextStyle(color: AppTheme.textPrimary, fontSize: 14),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: AppTheme.textSecondary),
-        filled: true,
-        fillColor: AppTheme.surface,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 12,
+    bool searchable = false,
+  }) {
+    final width = (MediaQuery.sizeOf(context).width - 48) / 2;
+    final decoration = InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(color: AppTheme.textSecondary),
+      filled: true,
+      fillColor: AppTheme.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    );
+    if (searchable) {
+      return SizedBox(
+        width: width,
+        child: SearchableDropdownFormField<String>(
+          key: ValueKey('$label:$value'),
+          initialValue: value,
+          enabled: enabled,
+          decoration: decoration,
+          options: [
+            SearchableDropdownOption(
+              value: '',
+              label: allLabel,
+              child: Text(
+                allLabel,
+                style: const TextStyle(color: AppTheme.textSecondary),
+              ),
+            ),
+            ...options.map(
+              (option) => SearchableDropdownOption(
+                value: option,
+                label: option,
+                child: Text(
+                  option,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppTheme.textPrimary),
+                ),
+              ),
+            ),
+          ],
+          onChanged: onChanged,
         ),
-      ),
-      items: [
-        DropdownMenuItem(
-          value: '',
-          child: Text(
-            allLabel,
-            style: const TextStyle(color: AppTheme.textSecondary),
-          ),
-        ),
-        ...options.map(
-          (option) => DropdownMenuItem(
-            value: option,
+      );
+    }
+
+    return SizedBox(
+      width: width,
+      child: DropdownButtonFormField<String>(
+        initialValue: value,
+        isExpanded: true,
+        dropdownColor: AppTheme.surface,
+        style: const TextStyle(color: AppTheme.textPrimary, fontSize: 14),
+        decoration: decoration,
+        items: [
+          DropdownMenuItem(
+            value: '',
             child: Text(
-              option,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppTheme.textPrimary),
+              allLabel,
+              style: const TextStyle(color: AppTheme.textSecondary),
             ),
           ),
-        ),
-      ],
-      onChanged: enabled ? onChanged : null,
-    ),
-  );
+          ...options.map(
+            (option) => DropdownMenuItem(
+              value: option,
+              child: Text(
+                option,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: AppTheme.textPrimary),
+              ),
+            ),
+          ),
+        ],
+        onChanged: enabled ? onChanged : null,
+      ),
+    );
+  }
 
   Future<void> _createTask() async {
     final description = TextEditingController();
@@ -428,18 +465,19 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     }),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
+                  SearchableDropdownFormField<String>(
+                    key: ValueKey('create-task-vertical:$selectedVertical'),
                     initialValue: selectedVertical.isEmpty
-                        ? null
+                        ? ''
                         : selectedVertical,
                     decoration: const InputDecoration(labelText: 'Vertical'),
-                    items: [
-                      const DropdownMenuItem(
+                    options: [
+                      const SearchableDropdownOption(
                         value: '',
-                        child: Text('Select vertical...'),
+                        label: 'Select vertical...',
                       ),
                       ..._verticalOptions.map(
-                        (v) => DropdownMenuItem(value: v, child: Text(v)),
+                        (v) => SearchableDropdownOption(value: v, label: v),
                       ),
                     ],
                     onChanged: (value) {
@@ -458,20 +496,23 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
+                  SearchableDropdownFormField<String>(
+                    key: ValueKey(
+                      'create-task-sub-vertical:$selectedSubVertical',
+                    ),
                     initialValue: selectedSubVertical.isEmpty
-                        ? null
+                        ? ''
                         : selectedSubVertical,
                     decoration: const InputDecoration(
                       labelText: 'Sub-vertical',
                     ),
-                    items: [
-                      const DropdownMenuItem(
+                    options: [
+                      const SearchableDropdownOption(
                         value: '',
-                        child: Text('Select sub-vertical...'),
+                        label: 'Select sub-vertical...',
                       ),
                       ...dynamicSubVerticals.map(
-                        (sv) => DropdownMenuItem(value: sv, child: Text(sv)),
+                        (sv) => SearchableDropdownOption(value: sv, label: sv),
                       ),
                     ],
                     onChanged: (value) =>
@@ -526,37 +567,39 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       ],
                     ),
                     if (employees.isNotEmpty)
-                      DropdownButtonFormField<String>(
+                      SearchableDropdownFormField<String>(
+                        key: ValueKey('create-task-employee:$selectedEmployee'),
                         initialValue: selectedEmployee.isEmpty
-                            ? null
+                            ? ''
                             : selectedEmployee,
                         decoration: const InputDecoration(
                           hintText: 'Select employee to add...',
                         ),
-                        items: employees
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e['empId'].toString(),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    EmployeeAvatar(
-                                      name:
-                                          e['name']?.toString() ??
-                                          e['empId'].toString(),
-                                      photo: e['photo']?.toString(),
-                                      radius: 12,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${e['name'] ?? e['empId']} (${e['empId']})',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
+                        options: [
+                          for (final e in employees)
+                            SearchableDropdownOption<String>(
+                              value: e['empId'].toString(),
+                              label:
+                                  '${e['name'] ?? e['empId']} (${e['empId']})',
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  EmployeeAvatar(
+                                    name:
+                                        e['name']?.toString() ??
+                                        e['empId'].toString(),
+                                    photo: e['photo']?.toString(),
+                                    radius: 12,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '${e['name'] ?? e['empId']} (${e['empId']})',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
                               ),
-                            )
-                            .toList(),
+                            ),
+                        ],
                         onChanged: (value) => refresh(() {
                           selectedEmployee = value ?? '';
                           if (selectedEmployee.isNotEmpty) {
@@ -585,40 +628,45 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   ],
                   if (taskType == 'Project') ...[
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
+                    SearchableDropdownFormField<String>(
+                      key: ValueKey(
+                        'create-task-work-order:$selectedWorkOrder',
+                      ),
                       initialValue: selectedWorkOrder.isEmpty
-                          ? null
+                          ? ''
                           : selectedWorkOrder,
                       decoration: const InputDecoration(
                         labelText: 'Work order number (optional)',
                       ),
-                      items: [
-                        const DropdownMenuItem(
+                      options: [
+                        const SearchableDropdownOption(
                           value: '',
-                          child: Text('None / Select work order...'),
+                          label: 'None / Select work order...',
                         ),
                         ...workOrderOptions.map(
-                          (wo) => DropdownMenuItem(value: wo, child: Text(wo)),
+                          (wo) =>
+                              SearchableDropdownOption(value: wo, label: wo),
                         ),
                       ],
                       onChanged: (value) =>
                           refresh(() => selectedWorkOrder = value ?? ''),
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
+                    SearchableDropdownFormField<String>(
+                      key: ValueKey('create-task-tender:$selectedTender'),
                       initialValue: selectedTender.isEmpty
-                          ? null
+                          ? ''
                           : selectedTender,
                       decoration: const InputDecoration(
                         labelText: 'Tender number (optional)',
                       ),
-                      items: [
-                        const DropdownMenuItem(
+                      options: [
+                        const SearchableDropdownOption(
                           value: '',
-                          child: Text('None / Select tender...'),
+                          label: 'None / Select tender...',
                         ),
                         ...tenderOptions.map(
-                          (t) => DropdownMenuItem(value: t, child: Text(t)),
+                          (t) => SearchableDropdownOption(value: t, label: t),
                         ),
                       ],
                       onChanged: (value) =>
@@ -732,12 +780,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, refresh) => AlertDialog(
             title: Text('Assign ${task['taskId'] ?? 'task'}'),
-            content: DropdownButtonFormField<String>(
+            content: SearchableDropdownFormField<String>(
+              key: ValueKey('assign-task:$selected'),
               initialValue: selected,
-              items: employees
+              decoration: const InputDecoration(labelText: 'Employee'),
+              options: employees
                   .map(
-                    (e) => DropdownMenuItem(
+                    (e) => SearchableDropdownOption<String>(
                       value: e['empId'].toString(),
+                      label: '${e['name'] ?? e['empId']} (${e['empId']})',
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1526,6 +1577,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     options: _verticalOptions,
                     allLabel: 'All Verticals',
                     onChanged: _setVertical,
+                    searchable: true,
                   ),
                   _filterDropdown(
                     label: 'Sub-vertical',
@@ -1535,6 +1587,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         ? 'Select a vertical first'
                         : 'All Sub-verticals',
                     enabled: _vertical.isNotEmpty,
+                    searchable: true,
                     onChanged: (value) {
                       setState(() => _subVertical = value ?? '');
                       _load();

@@ -5,6 +5,7 @@ import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
+import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
 
 class RecordField {
@@ -238,62 +239,59 @@ Future<bool> showRecordForm(
                                 ...fieldOptions,
                               }.toList();
 
-                              return DropdownButtonFormField<String>(
+                              return SearchableDropdownFormField<String>(
+                                key: ValueKey('${field.key}:$currentValue'),
                                 initialValue: currentValue.isEmpty
-                                    ? null
+                                    ? ''
                                     : currentValue,
-                                dropdownColor: AppTheme.surface,
-                                style: const TextStyle(
-                                  color: AppTheme.textPrimary,
-                                  fontSize: 14,
-                                ),
                                 decoration: InputDecoration(
                                   filled: true,
                                   fillColor: AppTheme.surface,
                                   labelText: field.required
                                       ? '${field.label} *'
                                       : field.label,
+                                  hintText: 'Select ${field.label}...',
                                   border: const OutlineInputBorder(),
                                 ),
-                                items: [
-                                  DropdownMenuItem<String>(
+                                options: [
+                                  SearchableDropdownOption<String>(
                                     value: '',
-                                    child: Text('Select ${field.label}...'),
+                                    label: 'Select ${field.label}...',
                                   ),
-                                  ...dropdownItems.map(
-                                    (opt) {
-                                      final isEmployeeField = field
-                                              .entityEndpoint
-                                              ?.startsWith('/api/employee') ==
-                                          true;
-                                      return DropdownMenuItem<String>(
-                                        value: opt,
-                                        child: isEmployeeField
-                                            ? Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  EmployeeAvatar(
-                                                    name: opt,
-                                                    photo: employeePhotosMap[
-                                                        field.key]?[opt],
-                                                    radius: 12,
-                                                  ),
-                                                  const SizedBox(width: 8),
-                                                  Text(
-                                                    opt,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ],
-                                              )
-                                            : Text(
-                                                opt,
-                                                overflow:
-                                                    TextOverflow.ellipsis,
-                                              ),
-                                      );
-                                    },
-                                  ),
+                                  ...dropdownItems.map((opt) {
+                                    final isEmployeeField =
+                                        field.entityEndpoint?.startsWith(
+                                          '/api/employee',
+                                        ) ==
+                                        true;
+                                    return SearchableDropdownOption<String>(
+                                      value: opt,
+                                      label: opt,
+                                      child: isEmployeeField
+                                          ? Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                EmployeeAvatar(
+                                                  name: opt,
+                                                  photo:
+                                                      employeePhotosMap[field
+                                                          .key]?[opt],
+                                                  radius: 12,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  opt,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            )
+                                          : Text(
+                                              opt,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                    );
+                                  }),
                                 ],
                                 onChanged: (val) {
                                   controllers[field.key]!.text = val ?? '';

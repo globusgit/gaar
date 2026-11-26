@@ -7,6 +7,7 @@ import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
+import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -609,18 +610,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ],
                   if (_hasVerticalFilter) ...[
                     const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
+                    SearchableDropdownFormField<String>(
                       initialValue: _vertical.isEmpty ? '' : _vertical,
                       decoration: const InputDecoration(labelText: 'Vertical'),
-                      items: [
-                        const DropdownMenuItem(
+                      options: [
+                        const SearchableDropdownOption(
                           value: '',
-                          child: Text('All verticals'),
+                          label: 'All verticals',
                         ),
                         ..._verticals.map(
-                          (value) => DropdownMenuItem(
+                          (value) => SearchableDropdownOption(
                             value: value,
-                            child: Text(value),
+                            label: value,
                           ),
                         ),
                       ],
@@ -635,31 +636,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       },
                     ),
                     const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
+                    SearchableDropdownFormField<String>(
+                      key: ValueKey('report-sub-vertical:$_subVertical'),
                       initialValue: _subVertical.isEmpty ? '' : _subVertical,
                       decoration: const InputDecoration(
                         labelText: 'Sub-vertical',
                       ),
-                      items: [
-                        DropdownMenuItem(
+                      options: [
+                        SearchableDropdownOption(
                           value: '',
-                          child: Text(
-                            _vertical.isEmpty
-                                ? 'Select vertical first'
-                                : 'All sub-verticals',
-                          ),
+                          label: _vertical.isEmpty
+                              ? 'Select vertical first'
+                              : 'All sub-verticals',
                         ),
                         ..._subVerticals.map(
-                          (value) => DropdownMenuItem(
+                          (value) => SearchableDropdownOption(
                             value: value,
-                            child: Text(value),
+                            label: value,
                           ),
                         ),
                       ],
-                      onChanged: _vertical.isEmpty
-                          ? null
-                          : (value) =>
-                                setState(() => _subVertical = value ?? ''),
+                      enabled: _vertical.isNotEmpty,
+                      onChanged: (value) =>
+                          setState(() => _subVertical = value ?? ''),
                     ),
                   ],
                   if (statuses.isNotEmpty) ...[

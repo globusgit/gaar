@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
 
 class DirectorDashboardScreen extends StatefulWidget {
@@ -96,22 +97,18 @@ class _DirectorDashboardScreenState extends State<DirectorDashboardScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  DropdownButtonFormField<String>(
+                  SearchableDropdownFormField<String>(
                     initialValue: _company,
-                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Company'),
-                    items: [
-                      const DropdownMenuItem(
+                    options: [
+                      const SearchableDropdownOption(
                         value: '',
-                        child: Text('All Assigned Companies'),
+                        label: 'All Assigned Companies',
                       ),
                       ...companies.map(
-                        (company) => DropdownMenuItem(
+                        (company) => SearchableDropdownOption(
                           value: company['orgId']?.toString() ?? '',
-                          child: Text(
-                            company['orgName']?.toString() ?? 'Company',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label: company['orgName']?.toString() ?? 'Company',
                         ),
                       ),
                     ],
