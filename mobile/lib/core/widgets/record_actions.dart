@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
+import 'package:mobile/core/widgets/date_time_picker_text_form_field.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +20,13 @@ class RecordField {
   final String? systemListName;
   final String? entityEndpoint;
   final String? optionLabelKey;
+
+  bool get isDateField =>
+      key.toLowerCase().contains('date') ||
+      label.toLowerCase().contains('date');
+  bool get isTimeField =>
+      key.toLowerCase().contains('time') ||
+      label.toLowerCase().contains('time');
 
   const RecordField(
     this.key,
@@ -216,6 +224,7 @@ Future<bool> showRecordForm(
           content: SizedBox(
             width: screenSize.width < 600 ? screenSize.width : 480,
             child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 8),
               child: Form(
                 key: formKey,
                 child: Column(
@@ -411,6 +420,45 @@ Future<bool> showRecordForm(
                               );
                             }
 
+                            String? validateField(String? value) {
+                              final text = value?.trim() ?? '';
+                              if (field.required && text.isEmpty) {
+                                return 'Required';
+                              }
+                              if (field.numeric &&
+                                  text.isNotEmpty &&
+                                  double.tryParse(text) == null) {
+                                return 'Enter a valid number';
+                              }
+                              return null;
+                            }
+
+                            final label = field.required
+                                ? '${field.label} *'
+                                : field.label;
+                            final decoration = InputDecoration(
+                              filled: true,
+                              fillColor: AppTheme.surface,
+                              labelText: label,
+                              border: const OutlineInputBorder(),
+                            );
+
+                            if (field.isDateField || field.isTimeField) {
+                              return DateTimePickerTextFormField(
+                                controller: controllers[field.key]!,
+                                labelText: label,
+                                type: field.isDateField
+                                    ? PickerFieldType.date
+                                    : PickerFieldType.time,
+                                decoration: decoration,
+                                style: const TextStyle(
+                                  color: AppTheme.textPrimary,
+                                ),
+                                cursorColor: AppTheme.primary,
+                                validator: validateField,
+                              );
+                            }
+
                             return TextFormField(
                               controller: controllers[field.key],
                               style: const TextStyle(
@@ -423,25 +471,8 @@ Future<bool> showRecordForm(
                                       decimal: true,
                                     )
                                   : TextInputType.text,
-                              decoration: InputDecoration(
-                                filled: true,
-                                fillColor: AppTheme.surface,
-                                labelText: field.required
-                                    ? '${field.label} *'
-                                    : field.label,
-                                border: const OutlineInputBorder(),
-                              ),
-                              validator: (value) {
-                                final text = value?.trim() ?? '';
-                                if (field.required && text.isEmpty)
-                                  return 'Required';
-                                if (field.numeric &&
-                                    text.isNotEmpty &&
-                                    double.tryParse(text) == null) {
-                                  return 'Enter a valid number';
-                                }
-                                return null;
-                              },
+                              decoration: decoration,
+                              validator: validateField,
                             );
                           },
                         ),

@@ -9,6 +9,7 @@ import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
+import 'package:mobile/core/widgets/date_time_picker_text_form_field.dart';
 import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
@@ -519,20 +520,22 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         refresh(() => selectedSubVertical = value ?? ''),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  DateTimePickerTextFormField(
                     controller: endDate,
                     style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'End date (YYYY-MM-DD)',
-                    ),
+                    cursorColor: AppTheme.primary,
+                    labelText: 'End date (YYYY-MM-DD)',
+                    type: PickerFieldType.date,
+                    decoration: const InputDecoration(),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  DateTimePickerTextFormField(
                     controller: endTime,
                     style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: const InputDecoration(
-                      labelText: 'End time (e.g. 17:00)',
-                    ),
+                    cursorColor: AppTheme.primary,
+                    labelText: 'End time (e.g. 17:00)',
+                    type: PickerFieldType.time,
+                    decoration: const InputDecoration(),
                   ),
                   if (_canManage) ...[
                     const SizedBox(height: 12),
