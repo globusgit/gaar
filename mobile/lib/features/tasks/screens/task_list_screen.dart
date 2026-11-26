@@ -537,9 +537,22 @@ class _TaskListScreenState extends State<TaskListScreen> {
                             .map(
                               (e) => DropdownMenuItem(
                                 value: e['empId'].toString(),
-                                child: Text(
-                                  '${e['name'] ?? e['empId']} (${e['empId']})',
-                                  overflow: TextOverflow.ellipsis,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    EmployeeAvatar(
+                                      name:
+                                          e['name']?.toString() ??
+                                          e['empId'].toString(),
+                                      photo: e['photo']?.toString(),
+                                      radius: 12,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${e['name'] ?? e['empId']} (${e['empId']})',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
                                 ),
                               ),
                             )
@@ -725,9 +738,21 @@ class _TaskListScreenState extends State<TaskListScreen> {
                   .map(
                     (e) => DropdownMenuItem(
                       value: e['empId'].toString(),
-                      child: Text(
-                        '${e['name'] ?? e['empId']} (${e['empId']})',
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          EmployeeAvatar(
+                            name:
+                                e['name']?.toString() ?? e['empId'].toString(),
+                            photo: e['photo']?.toString(),
+                            radius: 12,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${e['name'] ?? e['empId']} (${e['empId']})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                   )

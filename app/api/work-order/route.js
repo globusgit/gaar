@@ -7,6 +7,7 @@ import WorkOrder from "@/models/WorkOrder";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
+import { buildPersonPhotoMap, attachPersonPhotosToList, WORK_ORDER_PERSON_FIELDS } from "@/lib/personPhoto";
 
 const SAFE_WORK_ORDER_UPDATE_FIELDS = [
   "woNo","woTitle","tenderNo","tenderDesc","woDate","woType","vertical","subVertical","projectCompletionDate","actualStartDate","actualEndDate","client","bgAmount","bgMaturityDate","woValue","country","state","clientId","status","bgReceivedStatus","projectManager","scm",
@@ -135,9 +136,12 @@ export async function GET(req) {
       WorkOrder.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
       WorkOrder.countDocuments(query),
     ]);
+    const photoMap = await buildPersonPhotoMap(orgId);
+    const data = attachPersonPhotosToList(workOrders, photoMap, WORK_ORDER_PERSON_FIELDS);
+
     return NextResponse.json(
       {
-        data: workOrders,
+        data,
         page,
         limit,
         total,

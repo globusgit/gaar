@@ -483,7 +483,7 @@ export async function GET(req) {
       if (refNoFilter) query.empId = refMatch(refNoFilter);
 
       [data, total] = await Promise.all([
-        Employee.find(query, { name: 1, empId: 1, designation: 1, status: 1, phone: 1, email: 1, isManager: 1, createdAt: 1 })
+        Employee.find(query, { name: 1, empId: 1, photo: 1, designation: 1, status: 1, phone: 1, email: 1, isManager: 1, createdAt: 1 })
           .sort({ createdAt: -1 })
           .skip(skip)
           .limit(limit)

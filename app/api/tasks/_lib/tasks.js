@@ -159,6 +159,7 @@ export async function withEmployeeNames(orgId, tasks) {
         task.createdByEmpId,
         ...(task.assignedToEmpIds || []),
         task.assignedByEmpId,
+        ...(task.notes || []).map((note) => note.authorEmpId),
       ].filter(Boolean)),
     ),
   ];
@@ -166,11 +167,14 @@ export async function withEmployeeNames(orgId, tasks) {
 
   const [employees, users] = await Promise.all([
     Employee.find({ orgId, empId: { $in: empIds } }).select("empId name photo").lean(),
-    User.find({ orgId, username: { $in: empIds } }).select("username employeeName").lean(),
+    User.find({ orgId, username: { $in: empIds } }).select("username employeeName photo").lean(),
   ]);
   const nameByEmpId = new Map();
   const photoByEmpId = new Map();
-  users.forEach((user) => nameByEmpId.set(user.username, user.employeeName));
+  users.forEach((user) => {
+    nameByEmpId.set(user.username, user.employeeName);
+    if (user.photo) photoByEmpId.set(user.username, user.photo);
+  });
   employees.forEach((employee) => {
     nameByEmpId.set(employee.empId, employee.name);
     if (employee.photo) photoByEmpId.set(employee.empId, employee.photo);
@@ -189,6 +193,10 @@ export async function withEmployeeNames(orgId, tasks) {
       })),
       assignedByName: task.assignedByEmpId ? nameByEmpId.get(task.assignedByEmpId) || task.assignedByEmpId : null,
       assignedByPhoto: task.assignedByEmpId ? photoByEmpId.get(task.assignedByEmpId) || null : null,
+      notes: (task.notes || []).map((note) => ({
+        ...note,
+        authorPhoto: note.authorEmpId ? photoByEmpId.get(note.authorEmpId) || null : null,
+      })),
     };
   });
 }

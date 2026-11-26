@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:mobile/core/api/api_client.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:provider/provider.dart';
@@ -289,20 +290,41 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    (row['title'] ??
-                            row['name'] ??
-                            row['tenderNo'] ??
-                            row['woNo'] ??
-                            row['frNo'] ??
-                            row['username'] ??
-                            row['clientName'] ??
-                            'Record')
-                        .toString(),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
+                  Row(
+                    children: [
+                      if (row.containsKey('empId') ||
+                          row.containsKey('employeeName'))
+                        Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: EmployeeAvatar(
+                            name:
+                                (row['name'] ??
+                                        row['employeeName'] ??
+                                        row['title'] ??
+                                        '')
+                                    .toString(),
+                            photo: row['photo']?.toString(),
+                            radius: 18,
+                          ),
+                        ),
+                      Expanded(
+                        child: Text(
+                          (row['title'] ??
+                                  row['name'] ??
+                                  row['tenderNo'] ??
+                                  row['woNo'] ??
+                                  row['frNo'] ??
+                                  row['username'] ??
+                                  row['clientName'] ??
+                                  'Record')
+                              .toString(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   for (final entry

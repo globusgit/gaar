@@ -4,6 +4,7 @@ import TenderInfo from "@/models/TenderInfo";
 import { logActivity } from "@/lib/activityLog";
 import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
+import { buildPersonPhotoMap, attachPersonPhotosToList, TENDER_PERSON_FIELDS } from "@/lib/personPhoto";
 
 export async function POST(req) {
   const token = await requireAuth(req);
@@ -135,10 +136,12 @@ export async function GET(req) {
       TenderInfo.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
       TenderInfo.countDocuments(query),
     ]);
+    const photoMap = await buildPersonPhotoMap(orgId);
+    const data = attachPersonPhotosToList(tenders, photoMap, TENDER_PERSON_FIELDS);
 
     return NextResponse.json(
       {
-        data: tenders,
+        data,
         page,
         limit,
         total,

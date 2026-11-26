@@ -10,6 +10,7 @@ import { notifyOrg } from "@/lib/notification";
 import { requireAuth, requireOrgScope, sanitizeRegex, sanitizeSortField, hasModuleAccess, canAssignRole } from "@/lib/apiGuard";
 import { excludeInactiveEmployees } from "@/lib/activeEmployees";
 import { ADMIN_MODULES, ADMINISTRATOR_MODULES, ORG_USER_MODULES, sanitizeUserModules, filterModulesForDesignation } from "@/lib/userModules";
+import { buildPersonPhotoMap, attachPersonPhotosToList } from "@/lib/personPhoto";
 
 const ALL_MODULES = [
   "dashboard",
@@ -112,10 +113,12 @@ export async function GET(req) {
       Employee.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
       Employee.countDocuments(query),
     ]);
+    const photoMap = await buildPersonPhotoMap(orgId);
+    const data = attachPersonPhotosToList(employees, photoMap, ["managerName"]);
 
     return NextResponse.json(
       {
-        data: employees,
+        data,
         page,
         limit,
         total,

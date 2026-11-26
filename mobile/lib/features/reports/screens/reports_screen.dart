@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:provider/provider.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -1002,6 +1003,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
         children: [
           Row(
             children: [
+              if (_module == 'employees' &&
+                  columns.isNotEmpty &&
+                  columns.first.$2 == 'name') ...[
+                EmployeeAvatar(
+                  name: row['name']?.toString() ?? '',
+                  photo: row['photo']?.toString(),
+                  radius: 16,
+                ),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Text(
                   headline,
@@ -1032,13 +1043,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ),
                   ),
                   Expanded(
-                    child: Text(
-                      _value(row[key], key: key),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
+                    child: _module == 'employees' && key == 'name'
+                        ? Row(
+                            children: [
+                              EmployeeAvatar(
+                                name: row['name']?.toString() ?? '',
+                                photo: row['photo']?.toString(),
+                                radius: 12,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _value(row[key], key: key),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Text(
+                            _value(row[key], key: key),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
                   ),
                 ],
               ),

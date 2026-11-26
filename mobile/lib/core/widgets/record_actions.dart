@@ -48,6 +48,7 @@ Future<bool> showRecordForm(
       ),
   };
   final optionsMap = <String, List<String>>{};
+  final employeePhotosMap = <String, Map<String, String?>>{};
   final formKey = GlobalKey<FormState>();
   var saving = false;
   var loadingOptions = true;
@@ -92,6 +93,16 @@ Future<bool> showRecordForm(
             : (decoded is Map ? decoded['data'] : null);
         if (raw is List) {
           final labelKey = field.optionLabelKey;
+          if (field.entityEndpoint!.startsWith('/api/employee')) {
+            final photos = <String, String?>{};
+            for (final item in raw.whereType<Map>()) {
+              final name = item[labelKey ?? 'name']?.toString();
+              if (name != null && name.isNotEmpty) {
+                photos[name] = item['photo']?.toString();
+              }
+            }
+            employeePhotosMap[field.key] = photos;
+          }
           final items = raw
               .map((item) {
                 if (item is Map) {
@@ -250,13 +261,38 @@ Future<bool> showRecordForm(
                                     child: Text('Select ${field.label}...'),
                                   ),
                                   ...dropdownItems.map(
-                                    (opt) => DropdownMenuItem<String>(
-                                      value: opt,
-                                      child: Text(
-                                        opt,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
+                                    (opt) {
+                                      final isEmployeeField = field
+                                              .entityEndpoint
+                                              ?.startsWith('/api/employee') ==
+                                          true;
+                                      return DropdownMenuItem<String>(
+                                        value: opt,
+                                        child: isEmployeeField
+                                            ? Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  EmployeeAvatar(
+                                                    name: opt,
+                                                    photo: employeePhotosMap[
+                                                        field.key]?[opt],
+                                                    radius: 12,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Text(
+                                                    opt,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ],
+                                              )
+                                            : Text(
+                                                opt,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                              ),
+                                      );
+                                    },
                                   ),
                                 ],
                                 onChanged: (val) {
@@ -561,6 +597,20 @@ Future<void> showRecordDetails(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
               child: Row(
                 children: [
+                  if (values.containsKey('empId') ||
+                      values.containsKey('username') ||
+                      values.containsKey('employeeName')) ...[
+                    EmployeeAvatar(
+                      name: title,
+                      photo:
+                          values['photo']?.toString() ??
+                          values['photoUrl']?.toString() ??
+                          values['avatar']?.toString() ??
+                          values['image']?.toString(),
+                      radius: 20,
+                    ),
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: Text(
                       title,
@@ -693,12 +743,19 @@ bool _hasPersonAvatar(String key, dynamic value, Map<String, dynamic> values) {
     'approvedBy',
     'authorizedBy',
     'rejectedBy',
+    'managerName',
+    'projectManager',
+    'tenderManager',
+    'tenderOwner',
+    'scm',
   };
   if (!personKeys.contains(key) ||
       value == null ||
       value.toString().trim().isEmpty) {
     return false;
   }
+  final personFlag = values['${key}IsPerson'];
+  if (personFlag is bool && !personFlag) return false;
   if (key == 'paymentTo' && values['paymentToIsPerson'] != true) return false;
   return true;
 }
