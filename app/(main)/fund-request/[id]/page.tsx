@@ -882,7 +882,7 @@ export default function EditFR() {
                   valuePhoto={form.paymentToPhoto as string}
                   valueType={(form.paymentToType as "Employee" | "Client" | "") || ""}
                   restrictType={(form.paymentToType as "Employee" | "Client" | "") || ""}
-                  disabled={!form.paymentToType}
+                  disabled={isPageReadOnly || !form.paymentToType}
                   placeholder={form.paymentToType ? "Search Payment To..." : "Select Payment To Type first"}
                   onSelect={(item) => {
                     setForm({
@@ -955,6 +955,7 @@ export default function EditFR() {
 
                                    <AmountToWords
                     amount={String((form.baseAmount as string) || "")}
+                                     readOnly={isPageReadOnly}
                     onChange={(val) =>
                       setForm((prev) => ({
                         ...prev,
@@ -969,6 +970,7 @@ export default function EditFR() {
 
                   <AmountToWords
                     amount={String((form.gstAmount as string) || "")}
+                    readOnly={isPageReadOnly}
                     onChange={(val) =>
                       setForm((prev) => ({
                         ...prev,
@@ -995,6 +997,7 @@ export default function EditFR() {
                       step="0.01"
                       placeholder="Enter amount manually"
                       value={(form[field] as string) ?? ""}
+                      disabled={isPageReadOnly}
                       onChange={(e) => setForm((prev) => ({
                         ...prev,
                         [field]: e.target.value,
@@ -1212,6 +1215,7 @@ export default function EditFR() {
                 <WorkOrderSearch
                   orgId={session?.user?.orgId || ""}
                   value={form.woNo as string}
+                  disabled={isPageReadOnly}
                   onSelect={(wo) => {
                     setForm({
                       ...form,
