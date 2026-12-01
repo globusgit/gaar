@@ -250,7 +250,7 @@ export default function DataTable<T>({
       >
         {/* The table's own wrapper is the scroll area (both axes), so the sticky
             column header sticks to it. */}
-        <Table containerClassName={fill ? "min-h-0 overflow-y-auto" : "max-h-[70dvh] overflow-y-auto"}>
+        <Table wrap containerClassName={fill ? "min-h-0 overflow-y-auto" : "max-h-[70dvh] overflow-y-auto"}>
           <TableHeader className="bg-cyan-200">
             <TableRow>
               {hasActions && (
