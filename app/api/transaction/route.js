@@ -11,6 +11,7 @@ import FundRequest from "@/models/FundRequest";
 import { requireAuth, sanitizeRegex, sanitizeSortField } from "@/lib/apiGuard";
 import { logActivity } from "@/lib/activityLog";
 import { applyPaymentPaidEffects } from "@/lib/paymentTransactionEffects";
+import { emailRequesterForPaymentReceived } from "@/lib/email";
 
 const SAFE_TRANSACTION_FIELDS = [
   "entityType","entityId","amount","txnDate","txnType","paidTo","txnNote",
@@ -155,7 +156,7 @@ export async function POST(req) {
     const createdTxn = await TransactionInfo.create(data);
     if (createdTxn) {
       if (body.entityType === "PAYMENT") {
-        const { up } = await applyPaymentPaidEffects({
+        const { up, paymentStatus } = await applyPaymentPaidEffects({
           targetEntity,
           createdTxn,
           amount: body.amount,
@@ -167,6 +168,19 @@ export async function POST(req) {
             { message: "Payment not found" },
             { status: 404 },
           );
+        }
+
+        // Tell the requester the payment was received - fully or partially.
+        // Never lets an email problem fail the transaction itself.
+        try {
+          await emailRequesterForPaymentReceived(
+            up,
+            createdTxn,
+            paymentStatus === "Paid",
+            process.env.NEXT_PUBLIC_API_BASE_URL || new URL(req.url).origin,
+          );
+        } catch (emailError) {
+          console.error("Payment email error:", emailError);
         }
 
         revalidatePath("/dashboard");

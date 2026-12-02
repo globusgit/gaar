@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import Config from "@/models/Config";
 import Employee from "@/models/Employee";
+import FundRequest from "@/models/FundRequest";
 import type { Types } from "mongoose";
  
 type FundRequestEmail = {
@@ -136,6 +137,95 @@ export async function emailRequesterForFundRequestStatus(
   }
 }
  
+type PaymentEmail = {
+  _id: Types.ObjectId | string;
+  requestNo?: string;
+  paymentTo?: string;
+  paymentType?: string;
+  description?: string;
+  requestAmount?: number;
+  paidAmount?: number;
+  balanceAmount?: number;
+  requestedById?: string;
+  orgId: string;
+};
+
+type PaymentTransactionEmail = {
+  amount: number;
+  txnDate?: Date | string | null;
+  txnType?: string | null;
+  txnNote?: string | null;
+};
+
+function inr(value: unknown) {
+  return `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+function paymentDetailsHtml(
+  payment: PaymentEmail,
+  txn: PaymentTransactionEmail,
+  appUrl: string,
+  chequeCleared: boolean,
+) {
+  const url = `${appUrl.replace(/\/$/, "")}/payments/edit/${encodeURIComponent(String(payment._id))}`;
+  const txnDate = txn.txnDate ? new Date(txn.txnDate) : null;
+  return `<p><strong>Fund Request:</strong> ${escapeHtml(payment.requestNo || "Not specified")}</p>
+    <p><strong>Payment To:</strong> ${escapeHtml(payment.paymentTo || "Not specified")}</p>
+    <p><strong>Description:</strong> ${escapeHtml(payment.description || "Not provided")}</p>
+    <p><strong>Requested Amount:</strong> ${inr(payment.requestAmount)}</p>
+    <p><strong>${chequeCleared ? "Cheque Cleared Amount" : "Amount Paid Now"}:</strong> ${inr(txn.amount)}</p>
+    <p><strong>Total Paid So Far:</strong> ${inr(payment.paidAmount)}</p>
+    <p><strong>Balance Remaining:</strong> ${inr(Math.max(Number(payment.balanceAmount || 0), 0))}</p>
+    ${txn.txnType ? `<p><strong>Payment Mode:</strong> ${escapeHtml(txn.txnType)}</p>` : ""}
+    ${txnDate && !Number.isNaN(txnDate.getTime()) ? `<p><strong>Transaction Date:</strong> ${escapeHtml(txnDate.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }))}</p>` : ""}
+    ${txn.txnNote ? `<p><strong>Note:</strong> ${escapeHtml(txn.txnNote)}</p>` : ""}
+    <p><a href="${escapeHtml(url)}">Open this payment in GAAR</a></p>`;
+}
+
+// Tells the person who requested a payment that money has actually been paid
+// against it. Sent as "fully paid" when nothing is left to pay, otherwise as
+// "partially paid". `payment` must be the payment document AFTER the paid
+// amount was applied, so the paid / balance figures in the mail are current.
+export async function emailRequesterForPaymentReceived(
+  payment: PaymentEmail,
+  txn: PaymentTransactionEmail,
+  isFullyPaid: boolean,
+  appUrl: string,
+  options: { chequeCleared?: boolean } = {},
+) {
+  try {
+    let requesterId = payment.requestedById;
+    if (!requesterId && payment.requestNo) {
+      const fr = await FundRequest.findOne({ frNo: payment.requestNo, orgId: payment.orgId })
+        .select("requestedById")
+        .lean();
+      requesterId = fr?.requestedById;
+    }
+    if (!requesterId) return { sent: false, reason: "requester-not-linked" };
+
+    const requester = await Employee.findOne({ _id: requesterId, orgId: payment.orgId })
+      .select("email")
+      .lean();
+
+    const chequeCleared = !!options.chequeCleared;
+    const ref = payment.requestNo || String(payment._id);
+    const label = isFullyPaid ? "fully paid" : "partially paid";
+    const intro = isFullyPaid
+      ? `Your payment request has been <strong>fully paid</strong>${chequeCleared ? " (cheque cleared)" : ""}.`
+      : `Your payment request has been <strong>partially paid</strong>${chequeCleared ? " (cheque cleared)" : ""}. The remaining balance is still pending.`;
+
+    return await send(
+      payment.orgId,
+      requester?.email ? [requester.email] : [],
+      `[GAAR] Payment ${label}: ${ref}`,
+      `<p>${intro}</p>${paymentDetailsHtml(payment, txn, appUrl, chequeCleared)}`,
+    );
+  } catch (error) {
+    console.error("Payment received email notification failed:", error);
+    return { sent: false, reason: "notification-failed" };
+  }
+}
+
 export async function emailDirectorsReport(orgId: string, subject: string, html: string) {
   try {
     const directors = await Employee.find({

@@ -7,6 +7,7 @@ import Employee from "@/models/Employee";
 import { requireAuth, requireOrgScope } from "@/lib/apiGuard";
 import { logActivity } from "@/lib/activityLog";
 import { applyPaymentPaidEffects } from "@/lib/paymentTransactionEffects";
+import { emailRequesterForPaymentReceived } from "@/lib/email";
 
 // Approves ("clears") a cheque that was previously recorded as Issued.
 // Only once this runs does the cheque amount get moved from
@@ -87,6 +88,20 @@ export async function POST(req, { params }) {
     revalidatePath("/dashboard");
     revalidatePath("/payments");
     revalidatePath(`/payments/edit/${payment._id}`);
+
+    // The cheque amount is only now counted as paid, so this is when the
+    // requester is told - fully or partially. Email problems never fail clearance.
+    try {
+      await emailRequesterForPaymentReceived(
+        up,
+        txn,
+        paymentStatus === "Paid",
+        process.env.NEXT_PUBLIC_API_BASE_URL || new URL(req.url).origin,
+        { chequeCleared: true },
+      );
+    } catch (emailError) {
+      console.error("Cheque cleared email error:", emailError);
+    }
 
     return NextResponse.json(
       { message: "Cheque cleared successfully", data: { transaction: txn, payment: up } },
