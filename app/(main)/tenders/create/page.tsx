@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import AmountToWords from "@/app/_components/AmountToWords";
-import { FileText } from "lucide-react";
+import { FileText, Upload, Image as ImageIcon } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import ClientSearch from "@/app/_components/searches/ClientSearch";
@@ -71,6 +71,9 @@ export default function CreateTenderPage() {
   const [countries, setCountries] = useState<any[]>([]);
   const [states, setStates] = useState<any[]>([]);
   const [positions, setPositions] = useState<any[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const orgId = session?.user?.orgId || "";
 
   // ---------------- UNSAVED DETAILS / DRAFT ----------------
@@ -84,10 +87,17 @@ export default function CreateTenderPage() {
   const { guardedPush, discardDraft } = useFormDraftGuard({
     module: "tender",
     values: enteredValues,
-    isDirty: hasEnteredDetails,
+    isDirty: hasEnteredDetails || files.length > 0,
+    // Files are kept in the draft (IndexedDB), so no "files cannot be saved" note.
+    files,
+    onRestoreFiles: (restored: File[]) =>
+      setFiles((prev) => [...restored, ...prev]),
     onRestore: (draft: Partial<typeof enteredValues>) =>
       setFormData((prev) => ({ ...prev, ...draft })),
-    onClear: () => setFormData((prev) => ({ ...EMPTY_TENDER_FORM, orgId: prev.orgId })),
+    onClear: () => {
+      setFormData((prev) => ({ ...EMPTY_TENDER_FORM, orgId: prev.orgId }));
+      setFiles([]);
+    },
   });
 
   function handleChange(
@@ -195,6 +205,7 @@ export default function CreateTenderPage() {
     e.preventDefault();
 
     try {
+      setSaving(true);
       const numericFields = [
         "tenderValue",
         "emdAmount",
@@ -229,13 +240,57 @@ export default function CreateTenderPage() {
         throw new Error(data.message || "Failed to create tender");
       }
 
+      const created = await res.json().catch(() => null);
+
       // The tender now exists, so any saved draft is no longer needed.
       discardDraft();
+
+      const tenderId = created?.data?._id;
+
+      if (tenderId && files.length > 0) {
+        setUploading(true);
+
+        const failures: string[] = [];
+        for (const file of files) {
+          try {
+            const uploadForm = new FormData();
+            uploadForm.append("file", file);
+            uploadForm.append("tenderId", tenderId);
+
+            const upload = await fetch("/api/tender/upload", {
+              method: "POST",
+              body: uploadForm,
+            });
+
+            if (!upload.ok) {
+              const uploadError = await upload.json().catch(() => ({}));
+              throw new Error(uploadError.message || "Upload failed");
+            }
+          } catch (uploadErr) {
+            failures.push(
+              `${file.name}: ${uploadErr instanceof Error ? uploadErr.message : "Upload failed"}`,
+            );
+          }
+        }
+
+        setUploading(false);
+
+        if (failures.length) {
+          alert(
+            `Tender ${formData.tenderNo} was created, but these documents were not uploaded:\n${failures.join("\n")}\nYou can upload them again from the tender's Documents section.`,
+          );
+          await router.push(`/tenders/${tenderId}`);
+          return;
+        }
+      }
 
       await router.push("/tenders");
     } catch (error) {
       console.error("Tender create error:", error);
       alert(error instanceof Error ? error.message : "Failed to create tender");
+    } finally {
+      setSaving(false);
+      setUploading(false);
     }
   }
 
@@ -686,13 +741,79 @@ export default function CreateTenderPage() {
             </div>
           </CardContent>
         </Card>
+        {/* DOCUMENTS */}
+        <Card className="overflow-hidden rounded-2xl border border-slate-200 shadow-lg hover:shadow-xl transition-shadow">
+          <CardHeader className="py-3 px-5 border-b bg-white">
+            <CardTitle className="flex items-center gap-2">
+              <div className="h-6 w-1.5 rounded-full bg-emerald-500" />
+
+              <span className="text-sm font-semibold text-slate-800 tracking-wide uppercase">
+                Documents
+              </span>
+            </CardTitle>
+          </CardHeader>
+
+          <CardContent>
+            <div className="border rounded-lg p-4 bg-gray-50 space-y-3">
+              <div className="flex items-center gap-2 text-sm text-slate-600">
+                <Upload className="h-4 w-4 shrink-0" />
+                <span>
+                  All file types are compressed automatically when over 500 KB. Files that cannot be optimized directly are saved as ZIP; extract to open the original. Maximum saved size: 500 KB. Source limit: 20 MB.
+                </span>
+              </div>
+
+              <Input
+                type="file"
+                multiple
+                value=""
+                onChange={(e) => {
+                  const selected = Array.from(e.target.files || []);
+                  setFiles((prev) => [...prev, ...selected]);
+                }}
+              />
+
+              {files.length > 0 && (
+                <div className="space-y-2">
+                  {files.map((file, i) => (
+                    <div
+                      key={`${file.name}-${i}`}
+                      className="flex items-center gap-2 px-2 py-1 rounded-md bg-white border text-sm text-slate-700"
+                    >
+                      {file.type.startsWith("image/") ? (
+                        <ImageIcon className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <FileText className="h-4 w-4 shrink-0" />
+                      )}
+                      <span className="truncate flex-1">{file.name}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFiles((prev) => prev.filter((_, idx) => idx !== i))
+                        }
+                        className="text-slate-400 hover:text-red-500 shrink-0 text-lg leading-none"
+                        aria-label="Remove file"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
         {/* BUTTONS */}
         <div className="sticky bottom-0 z-30 flex justify-end gap-4 border-t bg-white/95 py-3 backdrop-blur">
           <Button
             type="submit"
+            disabled={saving}
             className="bg-cyan-900 hover:bg-cyan-700 hover:text-black"
           >
-            Create Tender
+            {uploading
+              ? "Compressing and uploading..."
+              : saving
+                ? "Saving..."
+                : "Create Tender"}
           </Button>
 
           {/* type="button" so Cancel never submits the form */}

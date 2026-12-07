@@ -1,5 +1,3 @@
-// app/dashboard/tenders/[id]/edit/page.tsx
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -17,6 +15,13 @@ import {
   CheckCircle2,
   Clock3,
   AlertCircle,
+  Upload,
+  Loader2,
+  ExternalLink,
+  Download,
+  Trash2,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 
 import PageHeader from "@/app/_components/PageHeader";
@@ -34,6 +39,21 @@ import AmountToWords from "@/app/_components/AmountToWords";
 import ClientSearch from "@/app/_components/searches/ClientSearch";
 import Notes from "@/app/_components/Notes";
 import OwnerSearch from "@/app/_components/searches/OwnerSearch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+type TenderDoc = {
+  _id: string;
+  fileName: string;
+  filePath: string;
+  fileType: string;
+};
 
 export default function EditTenderPage() {
   const params = useParams();
@@ -58,6 +78,15 @@ export default function EditTenderPage() {
   const [subVerticals, setSubVerticals] = useState<any[]>([]);
 
   const [editingField, setEditingField] = useState<string | null>(null);
+
+  // Documents
+  const [docs, setDocs] = useState<TenderDoc[]>([]);
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<TenderDoc | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [isPreviewMaximized, setIsPreviewMaximized] = useState(false);
 
   async function fetchTender() {
     try {
@@ -232,6 +261,92 @@ export default function EditTenderPage() {
       dateField: "bgPaymentDate",
     },
   ];
+  const loadDocuments = async () => {
+    try {
+      const res = await fetch(`/api/tender/documents?tenderId=${params.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setDocs(data.data || []);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    if (!session?.user?.orgId || !params.id) return;
+    loadDocuments();
+  }, [session?.user?.orgId, params.id]);
+
+  const uploadDocument = async () => {
+    if (!docFile) return;
+
+    setUploadingDoc(true);
+    try {
+      const uploadForm = new FormData();
+      uploadForm.append("file", docFile);
+      uploadForm.append("tenderId", String(params.id));
+
+      const res = await fetch("/api/tender/upload", {
+        method: "POST",
+        body: uploadForm,
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || "Upload failed");
+      }
+
+      setDocFile(null);
+      setUploadDialogOpen(false);
+      await loadDocuments();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const downloadDocument = async (doc: TenderDoc) => {
+    try {
+      const res = await fetch(doc.filePath);
+      if (!res.ok) throw new Error("Download failed");
+
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = doc.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Download failed");
+    }
+  };
+
+  const deleteDocument = async (doc: TenderDoc) => {
+    if (!confirm(`Delete "${doc.fileName}"?`)) return;
+
+    try {
+      const res = await fetch(`/api/tender/documents/${doc._id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || "Delete failed");
+      }
+
+      setDocs((prev) => prev.filter((d) => d._id !== doc._id));
+      setPreviewOpen(false);
+      setPreviewDoc(null);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Delete failed");
+    }
+  };
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
@@ -828,6 +943,68 @@ export default function EditTenderPage() {
                   />
                 </CardContent>
               </Card>
+              {/* Documents Card */}
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle>Documents</CardTitle>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setUploadDialogOpen(true)}
+                    className="text-cyan-700 border-cyan-200 hover:bg-cyan-50"
+                  >
+                    <Upload className="h-4 w-4 mr-1" />
+                    Upload
+                  </Button>
+                </CardHeader>
+
+                <CardContent>
+                  {docs.length === 0 && (
+                    <p className="text-sm text-slate-500">No documents uploaded</p>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                    {docs.map((doc) => {
+                      const isImage = doc.fileType.startsWith("image/");
+                      const isPdf = doc.fileType === "application/pdf";
+                      return (
+                        <button
+                          type="button"
+                          key={doc._id}
+                          onClick={() => {
+                            setPreviewDoc(doc);
+                            setPreviewOpen(true);
+                            setIsPreviewMaximized(false);
+                          }}
+                          className="border rounded-lg p-3 bg-gray-50 flex flex-col items-center gap-2 hover:border-cyan-400 hover:shadow-sm transition-colors text-left w-full"
+                        >
+                          {isImage ? (
+                            <img
+                              src={doc.filePath}
+                              alt={doc.fileName}
+                              className="max-h-32 object-contain rounded"
+                            />
+                          ) : (
+                            <div className="w-full flex flex-col items-center gap-1">
+                              <FileText
+                                className={`h-8 w-8 ${isPdf ? "text-red-500" : "text-slate-400"}`}
+                              />
+                              <span className="text-xs text-slate-700 text-center break-all">
+                                {doc.fileName}
+                              </span>
+                              <span className="text-[10px] text-slate-500">
+                                Click to preview
+                              </span>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
               {/* BUTTONS */}
               <div className="sticky bottom-0 z-30 flex justify-end gap-2 border-t bg-white/95 py-3 backdrop-blur">
                 <Button
@@ -852,6 +1029,170 @@ export default function EditTenderPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Upload Document Dialog */}
+      <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Upload Document</DialogTitle>
+            <DialogDescription>
+              Upload a relevant document for this tender.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <Input
+              type="file"
+              onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+            />
+            <p className="text-sm text-slate-500">
+              All file types are compressed automatically when over 500 KB. ZIP files contain the original document; download and extract to open. Maximum saved size: 500 KB. Source limit: 20 MB.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setUploadDialogOpen(false);
+                setDocFile(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={uploadDocument}
+              disabled={!docFile || uploadingDoc}
+              className="bg-cyan-900 hover:bg-cyan-600"
+            >
+              {uploadingDoc && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {uploadingDoc ? "Compressing and uploading..." : "Upload"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Document Preview Dialog */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent
+          className={
+            isPreviewMaximized
+              ? "sm:max-w-[95vw] max-w-[95vw] w-[95vw] h-[90vh] overflow-y-auto"
+              : "sm:max-w-4xl max-w-4xl"
+          }
+        >
+          <DialogHeader>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-cyan-700" />
+                  {previewDoc?.fileName || "Document Preview"}
+                </DialogTitle>
+                {previewDoc?.fileType && (
+                  <DialogDescription>{previewDoc.fileType}</DialogDescription>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setIsPreviewMaximized((v) => !v)}
+                title={isPreviewMaximized ? "Restore" : "Maximize"}
+              >
+                {isPreviewMaximized ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="border rounded-lg bg-gray-50 flex items-center justify-center min-h-[200px]">
+              {previewDoc && previewDoc.fileType.startsWith("image/") && (
+                <img
+                  src={previewDoc.filePath}
+                  alt={previewDoc.fileName}
+                  className={
+                    isPreviewMaximized
+                      ? "max-h-[80vh] max-w-full object-contain rounded"
+                      : "max-h-[60vh] object-contain rounded"
+                  }
+                />
+              )}
+              {previewDoc && previewDoc.fileType === "application/pdf" && (
+                <iframe
+                  src={previewDoc.filePath}
+                  title={previewDoc.fileName}
+                  className={
+                    isPreviewMaximized
+                      ? "w-full h-[80vh] rounded"
+                      : "w-full h-[60vh] rounded"
+                  }
+                />
+              )}
+              {previewDoc &&
+                !previewDoc.fileType.startsWith("image/") &&
+                previewDoc.fileType !== "application/pdf" && (
+                  <div className="flex flex-col items-center justify-center gap-3 py-12">
+                    <FileText className="h-16 w-16 text-slate-300" />
+                    <p className="text-sm text-slate-600">
+                      {previewDoc.fileType === "application/zip"
+                        ? "This ZIP contains your original document. Download and extract it to open."
+                        : "Inline preview is not available for this file type."}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => window.open(previewDoc.filePath, "_blank")}
+                      className="gap-2"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      Open in new tab
+                    </Button>
+                  </div>
+                )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => previewDoc && downloadDocument(previewDoc)}
+                className="gap-2"
+              >
+                <Download className="h-4 w-4" />
+                Download
+              </Button>
+
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => previewDoc && deleteDocument(previewDoc)}
+                className="gap-2"
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </Button>
+
+              <div className="flex-1" />
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setPreviewOpen(false);
+                  setPreviewDoc(null);
+                  setIsPreviewMaximized(false);
+                }}
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -36,6 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { clearDraft, draftKey, loadDraft, saveDraft } from "@/lib/formDraft";
+import { clearDraftFiles, loadDraftFiles, saveDraftFiles } from "@/lib/formDraftFiles";
 
 type Guard = {
   isDirty: boolean;
@@ -265,6 +266,13 @@ type DraftGuardOptions<T> = {
   isDirty: boolean;
   /** True when files are attached (they are not kept in a draft). */
   hasFiles?: boolean;
+  /**
+   * Optional. Pass the attached files to keep them in the draft too (stored in
+   * this browser's IndexedDB). Forms that leave it out behave as before.
+   */
+  files?: File[];
+  /** Used with `files`: puts the files of a saved draft back into the form. */
+  onRestoreFiles?: (files: File[]) => void;
   /** Puts a saved draft back into the form. */
   onRestore: (draft: T) => void;
   /** Empties the form. */
@@ -282,6 +290,8 @@ export function useFormDraftGuard<T>({
   values,
   isDirty,
   hasFiles = false,
+  files,
+  onRestoreFiles,
   onRestore,
   onClear,
 }: DraftGuardOptions<T>) {
@@ -294,10 +304,16 @@ export function useFormDraftGuard<T>({
   const key = enabled && orgId && userId ? draftKey(module, String(orgId), String(userId)) : null;
 
   // Always call the newest versions of these from the stored callbacks.
-  const latest = useRef({ values, onRestore, onClear });
+  const latest = useRef({ values, onRestore, onClear, files, onRestoreFiles });
   useEffect(() => {
-    latest.current = { values, onRestore, onClear };
+    latest.current = { values, onRestore, onClear, files, onRestoreFiles };
   });
+
+  // Tracks a draft whose files are kept in sync with the form (only for forms
+  // that pass `files`): `draftLive` = a saved draft exists, `syncReady` = it has
+  // finished restoring, so later edits (e.g. removing a file) are written back.
+  const draftLive = useRef(false);
+  const syncReady = useRef(false);
 
   // Restore a saved draft once, when the form opens.
   const restoredKey = useRef<string | null>(null);
@@ -308,6 +324,13 @@ export function useFormDraftGuard<T>({
     if (saved) {
       latest.current.onRestore(saved.values);
       toast.info("Your saved draft has been restored.");
+      draftLive.current = true;
+      if (latest.current.onRestoreFiles) {
+        loadDraftFiles(key).then((restored) => {
+          if (restored.length > 0) latest.current.onRestoreFiles?.(restored);
+          syncReady.current = true;
+        });
+      }
     }
   }, [key]);
 
@@ -319,9 +342,21 @@ export function useFormDraftGuard<T>({
       hasFiles,
       onClear: () => {
         latest.current.onClear();
-        if (key) clearDraft(key);
+        if (key) {
+          clearDraft(key);
+          if (latest.current.files) void clearDraftFiles(key);
+        }
+        draftLive.current = false;
       },
-      onSaveDraft: () => (key ? saveDraft(key, latest.current.values) : false),
+      onSaveDraft: () => {
+        if (!key) return false;
+        const saved = saveDraft(key, latest.current.values);
+        if (saved) draftLive.current = true;
+        if (saved && latest.current.files) {
+          void saveDraftFiles(key, latest.current.files);
+        }
+        return saved;
+      },
     });
   });
 
@@ -330,8 +365,25 @@ export function useFormDraftGuard<T>({
     return () => ctx.unregisterGuard();
   }, [ctx, enabled]);
 
+  // After a draft was restored, keep its files in step with the form: removing
+  // or adding a file updates the stored draft, and emptying the whole form
+  // removes the draft, so old files never come back.
+  useEffect(() => {
+    if (!key || !files || !draftLive.current || !syncReady.current) return;
+    if (!isDirty) {
+      clearDraft(key);
+      void clearDraftFiles(key);
+      draftLive.current = false;
+      return;
+    }
+    void saveDraftFiles(key, files);
+  }, [files, isDirty, key]);
+
   const discardDraft = useCallback(() => {
-    if (key) clearDraft(key);
+    if (!key) return;
+    clearDraft(key);
+    if (latest.current.files) void clearDraftFiles(key);
+    draftLive.current = false;
   }, [key]);
 
   return { guardedPush, discardDraft };

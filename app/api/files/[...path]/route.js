@@ -1,6 +1,3 @@
-// FILE PATH: gaar-production-main/app/api/files/[...path]/route.js
-// (Replace/create this file with the full code below; remove this header line)
-
 import fs from "fs";
 import path from "path";
 import { UPLOAD_DIR } from "@/lib/uploadConfig";
@@ -87,7 +84,7 @@ export async function GET(req, context) {
           },
         });
       }
-    } else if (decodedPath[1] === "fund-requests" || decodedPath[1] === "work-orders") {
+    } else if (decodedPath[1] === "fund-requests" || decodedPath[1] === "work-orders" || decodedPath[1] === "tenders") {
       if (!isSystemAdmin && decodedPath[0] !== token.orgId) {
         return new Response("Forbidden", { status: 403 });
       }

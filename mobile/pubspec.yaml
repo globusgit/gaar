@@ -33,6 +33,7 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   http: ^1.2.2
+  http_parser: ^4.1.0
   shared_preferences: ^2.2.3
   provider: ^6.1.2
   intl: ^0.20.3

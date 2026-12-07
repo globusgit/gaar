@@ -1,5 +1,9 @@
 library mobile.features.employees.screens.employee_list_screen;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
@@ -11,6 +15,7 @@ import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/features/employees/providers/employee_provider.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
+import 'package:mobile/features/auth/providers/auth_provider.dart';
 
 class EmployeeListScreen extends StatefulWidget {
   const EmployeeListScreen({super.key});
@@ -30,7 +35,6 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         'employeeId',
         'phone',
         'email',
-        'designation',
         'managerName',
       ])
         key: TextEditingController(),
@@ -51,11 +55,102 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
     var isManager = false;
     var saving = false;
     String? error;
+
+    // Designation dropdown (same master list the web app uses).
+    String? designation;
+    var designations = <String>[];
+    var loadingDesignations = true;
+    String? designationError;
+    var dialogOpen = true;
+    void Function(void Function())? dialogRefresh;
+
+    // Employee photo (same field name the web app posts: "photo").
+    Uint8List? photoBytes;
+    String? photoName;
+    String? photoContentType;
+    String? photoError;
+
+    const photoTypes = {
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'png': 'image/png',
+      'webp': 'image/webp',
+      'gif': 'image/gif',
+    };
+
+    Future<void> loadDesignations() async {
+      try {
+        final orgId = context.read<AuthProvider>().orgId;
+        final res = await context.read<ApiClient>().get(
+          '/api/system-list',
+          query: {
+            'listName': 'Designation',
+            if (orgId != null && orgId.isNotEmpty) 'orgId': orgId,
+          },
+        );
+        final decoded = jsonDecode(res.body);
+        var raw = decoded is Map ? decoded['data'] : null;
+        if (raw is List && raw.isNotEmpty && raw.first is List) {
+          raw = raw.first;
+        }
+        final items = <String>[];
+        if (raw is List) {
+          for (final item in raw) {
+            final value = (item is Map ? item['listItem'] : item)?.toString();
+            if (value != null && value.isNotEmpty && !items.contains(value)) {
+              items.add(value);
+            }
+          }
+        }
+        designations = items;
+        designationError = null;
+      } catch (_) {
+        designations = [];
+        designationError = 'Could not load designations';
+      }
+      loadingDesignations = false;
+      if (dialogOpen) dialogRefresh?.call(() {});
+    }
+
+    Future<void> pickPhoto() async {
+      try {
+        final file = await FilePicker.pickFile(type: FileType.image);
+        if (file == null) return;
+        final ext = file.name.contains('.')
+            ? file.name.split('.').last.toLowerCase()
+            : '';
+        final type = photoTypes[ext];
+        if (type == null) {
+          dialogRefresh?.call(
+            () => photoError = 'Photo must be a JPEG, PNG, WebP, or GIF image',
+          );
+          return;
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.length > 5 * 1024 * 1024) {
+          dialogRefresh?.call(() => photoError = 'Photo must be 5 MB or smaller');
+          return;
+        }
+        dialogRefresh?.call(() {
+          photoBytes = bytes;
+          photoName = file.name;
+          photoContentType = type;
+          photoError = null;
+        });
+      } catch (e) {
+        dialogRefresh?.call(() => photoError = 'Could not select photo: $e');
+      }
+    }
+
+    loadDesignations();
+
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
+        builder: (context, refresh) {
+          dialogRefresh = refresh;
+          return AlertDialog(
           title: const Text('New Employee'),
           content: SizedBox(
             width: 480,
@@ -65,13 +160,93 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 36,
+                          backgroundColor: AppTheme.divider,
+                          backgroundImage: photoBytes != null
+                              ? MemoryImage(photoBytes!)
+                              : null,
+                          child: photoBytes == null
+                              ? const Icon(
+                                  Icons.person_outline_rounded,
+                                  size: 36,
+                                  color: AppTheme.textTertiary,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Employee Photo',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              if (photoName != null)
+                                Text(
+                                  photoName!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                              Wrap(
+                                spacing: 4,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: saving ? null : pickPhoto,
+                                    icon: const Icon(
+                                      Icons.upload_rounded,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      photoBytes == null ? 'Choose' : 'Change',
+                                    ),
+                                  ),
+                                  if (photoBytes != null)
+                                    TextButton(
+                                      onPressed: saving
+                                          ? null
+                                          : () => refresh(() {
+                                              photoBytes = null;
+                                              photoName = null;
+                                              photoContentType = null;
+                                              photoError = null;
+                                            }),
+                                      child: const Text('Remove'),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (photoError != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            photoError!,
+                            style: const TextStyle(
+                              color: AppTheme.danger,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
                     for (final entry in {
                       'name': 'Full name',
                       'employeeId': 'Employee ID',
                       'phone': 'Phone',
                       'email': 'Email',
-                      'designation': 'Designation',
-                      'managerName': 'Manager name',
                     }.entries)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -79,20 +254,60 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                           controller: controllers[entry.key],
                           decoration: InputDecoration(labelText: entry.value),
                           validator: (v) =>
-                              [
-                                    'name',
-                                    'employeeId',
-                                    'phone',
-                                    'designation',
-                                  ].contains(entry.key) &&
+                              ['name', 'employeeId', 'phone'].contains(
+                                    entry.key,
+                                  ) &&
                                   (v == null || v.trim().isEmpty)
                               ? 'Required'
                               : null,
                         ),
                       ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: DropdownButtonFormField<String>(
+                        initialValue: designation,
+                        isExpanded: true,
+                        dropdownColor: AppTheme.surface,
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontSize: 14,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Designation',
+                          helperText: loadingDesignations
+                              ? 'Loading designations...'
+                              : (designations.isEmpty
+                                    ? (designationError ??
+                                          'No designations available')
+                                    : null),
+                        ),
+                        items: designations
+                            .map(
+                              (d) => DropdownMenuItem<String>(
+                                value: d,
+                                child: Text(d, overflow: TextOverflow.ellipsis),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (loadingDesignations || saving)
+                            ? null
+                            : (v) => designation = v,
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: TextFormField(
+                        controller: controllers['managerName'],
+                        decoration: const InputDecoration(
+                          labelText: 'Reporting manager',
+                        ),
+                      ),
+                    ),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('This employee is a manager'),
+                      title: const Text('Is manager'),
                       value: isManager,
                       onChanged: (v) => refresh(() => isManager = v ?? false),
                     ),
@@ -168,9 +383,20 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                           fields: {
                             for (final entry in controllers.entries)
                               entry.key: entry.value.text.trim(),
+                            'designation': designation ?? '',
                             'isManager': isManager.toString(),
                           },
                           repeatedFields: {'modules': selected.toList()},
+                          files: {
+                            if (photoBytes != null)
+                              'photo': [
+                                MultipartUploadFile(
+                                  fileName: photoName ?? 'photo.jpg',
+                                  bytes: photoBytes!,
+                                  contentType: photoContentType,
+                                ),
+                              ],
+                          },
                         );
                         if (dialogContext.mounted) Navigator.pop(dialogContext);
                         if (mounted)
@@ -193,9 +419,11 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                   : const Text('Create'),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
+    dialogOpen = false;
     for (final controller in controllers.values) {
       controller.dispose();
     }

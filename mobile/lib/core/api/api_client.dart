@@ -3,6 +3,7 @@ library mobile.core.api.api_client;
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:mobile/core/api/exceptions.dart';
 import 'package:mobile/core/config/app_config.dart';
 import 'package:mobile/core/storage/token_storage.dart';
@@ -88,6 +89,9 @@ class ApiClient {
             entry.key,
             file.bytes,
             filename: file.fileName,
+            contentType: file.contentType == null
+                ? null
+                : MediaType.parse(file.contentType!),
           ),
         );
       }
@@ -195,8 +199,16 @@ class ApiClient {
 }
 
 class MultipartUploadFile {
-  const MultipartUploadFile({required this.fileName, required this.bytes});
+  const MultipartUploadFile({
+    required this.fileName,
+    required this.bytes,
+    this.contentType,
+  });
 
   final String fileName;
   final List<int> bytes;
+
+  /// Optional MIME type (e.g. `image/jpeg`). When omitted the part is sent as
+  /// `application/octet-stream`, exactly as before.
+  final String? contentType;
 }
