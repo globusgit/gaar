@@ -82,7 +82,8 @@ export async function PUT(req, { params }) {
       sanitizeUserModules(modulesValue.filter(Boolean)),
       formData.get("designation"),
     );
-    if (modules.length > 0) {
+    const modulesSubmitted = formData.has("modules");
+    if (modulesSubmitted) {
       updateData.modules = modules;
     }
 
@@ -108,7 +109,7 @@ export async function PUT(req, { params }) {
         },
       };
 
-      if (modules.length > 0) {
+      if (modulesSubmitted) {
         userUpdate.$set.modules = modules;
       }
 
@@ -123,7 +124,7 @@ export async function PUT(req, { params }) {
 
     // Make sure the module change always reaches the linked login account,
     // even when its username is the old Employee ID or the phone number.
-    if (updated && modules.length > 0) {
+    if (updated && modulesSubmitted) {
       const linkKeys = [...new Set([existing.empId, updated.empId, existing.phone, updated.phone].filter(Boolean))];
       await User.updateMany(
         { orgId: token.orgId, $or: [{ username: { $in: linkKeys } }, { empId: { $in: linkKeys } }] },

@@ -71,9 +71,36 @@ class ApiClient {
     required Map<String, String> fields,
     Map<String, List<String>> repeatedFields = const {},
     Map<String, List<MultipartUploadFile>> files = const {},
+  }) => _sendMultipart(
+    'POST',
+    path,
+    fields: fields,
+    repeatedFields: repeatedFields,
+    files: files,
+  );
+
+  Future<http.Response> putMultipart(
+    String path, {
+    required Map<String, String> fields,
+    Map<String, List<String>> repeatedFields = const {},
+    Map<String, List<MultipartUploadFile>> files = const {},
+  }) => _sendMultipart(
+    'PUT',
+    path,
+    fields: fields,
+    repeatedFields: repeatedFields,
+    files: files,
+  );
+
+  Future<http.Response> _sendMultipart(
+    String method,
+    String path, {
+    required Map<String, String> fields,
+    Map<String, List<String>> repeatedFields = const {},
+    Map<String, List<MultipartUploadFile>> files = const {},
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
-    final request = http.MultipartRequest('POST', uri);
+    final request = http.MultipartRequest(method, uri);
     request.headers.addAll(await _headers());
     request.headers.remove('Content-Type');
     request.fields.addAll(fields);

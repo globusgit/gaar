@@ -17,6 +17,26 @@ import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 
+const _employeeModules = <String, String>{
+  'dashboard': 'Dashboard',
+  'employees': 'Employees',
+  'clients': 'Clients',
+  'work-orders': 'Work Orders',
+  'tasks': 'Tasks',
+  'task-dashboard': 'Task Dashboard (Director only)',
+  'tenders': 'Tenders',
+  'reports': 'Reports',
+  'fund-request': 'Fund Request',
+  'payments': 'Payments',
+  'receivables': 'Receivables',
+  'organizations': 'Organizations',
+  'users': 'Users',
+  'settings': 'Settings',
+  'master-lists': 'Master Lists',
+  'system-settings': 'System Settings',
+  'audit-logs': 'Audit Logs',
+};
+
 class EmployeeListScreen extends StatefulWidget {
   const EmployeeListScreen({super.key});
 
@@ -30,27 +50,11 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
 
   Future<void> _createEmployee() async {
     final controllers = {
-      for (final key in [
-        'name',
-        'employeeId',
-        'phone',
-        'email',
-        'managerName',
-      ])
+      for (final key in ['name', 'employeeId', 'phone', 'email', 'managerName'])
         key: TextEditingController(),
     };
     final selected = <String>{};
-    const modules = [
-      'tenders',
-      'work-orders',
-      'payments',
-      'receivables',
-      'fund-request',
-      'employees',
-      'clients',
-      'tasks',
-      'reports',
-    ];
+    // Same module list (and labels) as the web "Create Employee" page.
     final formKey = GlobalKey<FormState>();
     var isManager = false;
     var saving = false;
@@ -128,7 +132,9 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         }
         final bytes = await file.readAsBytes();
         if (bytes.length > 5 * 1024 * 1024) {
-          dialogRefresh?.call(() => photoError = 'Photo must be 5 MB or smaller');
+          dialogRefresh?.call(
+            () => photoError = 'Photo must be 5 MB or smaller',
+          );
           return;
         }
         dialogRefresh?.call(() {
@@ -151,275 +157,298 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         builder: (context, refresh) {
           dialogRefresh = refresh;
           return AlertDialog(
-          title: const Text('New Employee'),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 36,
-                          backgroundColor: AppTheme.divider,
-                          backgroundImage: photoBytes != null
-                              ? MemoryImage(photoBytes!)
-                              : null,
-                          child: photoBytes == null
-                              ? const Icon(
-                                  Icons.person_outline_rounded,
-                                  size: 36,
-                                  color: AppTheme.textTertiary,
-                                )
-                              : null,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Employee Photo',
-                                style: TextStyle(fontWeight: FontWeight.w600),
-                              ),
-                              if (photoName != null)
-                                Text(
-                                  photoName!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                              Wrap(
-                                spacing: 4,
-                                children: [
-                                  TextButton.icon(
-                                    onPressed: saving ? null : pickPhoto,
-                                    icon: const Icon(
-                                      Icons.upload_rounded,
-                                      size: 18,
-                                    ),
-                                    label: Text(
-                                      photoBytes == null ? 'Choose' : 'Change',
-                                    ),
-                                  ),
-                                  if (photoBytes != null)
-                                    TextButton(
-                                      onPressed: saving
-                                          ? null
-                                          : () => refresh(() {
-                                              photoBytes = null;
-                                              photoName = null;
-                                              photoContentType = null;
-                                              photoError = null;
-                                            }),
-                                      child: const Text('Remove'),
-                                    ),
-                                ],
-                              ),
-                            ],
+            title: const Text('New Employee'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 36,
+                            backgroundColor: AppTheme.divider,
+                            backgroundImage: photoBytes != null
+                                ? MemoryImage(photoBytes!)
+                                : null,
+                            child: photoBytes == null
+                                ? const Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 36,
+                                    color: AppTheme.textTertiary,
+                                  )
+                                : null,
                           ),
-                        ),
-                      ],
-                    ),
-                    if (photoError != null)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            photoError!,
-                            style: const TextStyle(
-                              color: AppTheme.danger,
-                              fontSize: 12,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Employee Photo',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                                if (photoName != null)
+                                  Text(
+                                    photoName!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppTheme.textSecondary,
+                                    ),
+                                  ),
+                                Wrap(
+                                  spacing: 4,
+                                  children: [
+                                    TextButton.icon(
+                                      onPressed: saving ? null : pickPhoto,
+                                      icon: const Icon(
+                                        Icons.upload_rounded,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        photoBytes == null
+                                            ? 'Choose'
+                                            : 'Change',
+                                      ),
+                                    ),
+                                    if (photoBytes != null)
+                                      TextButton(
+                                        onPressed: saving
+                                            ? null
+                                            : () => refresh(() {
+                                                photoBytes = null;
+                                                photoName = null;
+                                                photoContentType = null;
+                                                photoError = null;
+                                              }),
+                                        child: const Text('Remove'),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (photoError != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              photoError!,
+                              style: const TextStyle(
+                                color: AppTheme.danger,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    const SizedBox(height: 8),
-                    for (final entry in {
-                      'name': 'Full name',
-                      'employeeId': 'Employee ID',
-                      'phone': 'Phone',
-                      'email': 'Email',
-                    }.entries)
+                      const SizedBox(height: 8),
+                      for (final entry in {
+                        'name': 'Full name',
+                        'employeeId': 'Employee ID',
+                        'phone': 'Phone',
+                        'email': 'Email',
+                      }.entries)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: TextFormField(
+                            controller: controllers[entry.key],
+                            decoration: InputDecoration(labelText: entry.value),
+                            validator: (v) =>
+                                [
+                                      'name',
+                                      'employeeId',
+                                      'phone',
+                                    ].contains(entry.key) &&
+                                    (v == null || v.trim().isEmpty)
+                                ? 'Required'
+                                : null,
+                          ),
+                        ),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: TextFormField(
-                          controller: controllers[entry.key],
-                          decoration: InputDecoration(labelText: entry.value),
-                          validator: (v) =>
-                              ['name', 'employeeId', 'phone'].contains(
-                                    entry.key,
-                                  ) &&
-                                  (v == null || v.trim().isEmpty)
+                        child: DropdownButtonFormField<String>(
+                          initialValue: designation,
+                          isExpanded: true,
+                          dropdownColor: AppTheme.surface,
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 14,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'Designation',
+                            helperText: loadingDesignations
+                                ? 'Loading designations...'
+                                : (designations.isEmpty
+                                      ? (designationError ??
+                                            'No designations available')
+                                      : null),
+                          ),
+                          items: designations
+                              .map(
+                                (d) => DropdownMenuItem<String>(
+                                  value: d,
+                                  child: Text(
+                                    d,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (loadingDesignations || saving)
+                              ? null
+                              : (v) => refresh(() {
+                                  designation = v;
+                                  // Task Dashboard is Director-only; drop it
+                                  // when another designation is chosen.
+                                  if (v != 'Director') {
+                                    selected.remove('task-dashboard');
+                                  }
+                                }),
+                          validator: (v) => (v == null || v.trim().isEmpty)
                               ? 'Required'
                               : null,
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: DropdownButtonFormField<String>(
-                        initialValue: designation,
-                        isExpanded: true,
-                        dropdownColor: AppTheme.surface,
-                        style: const TextStyle(
-                          color: AppTheme.textPrimary,
-                          fontSize: 14,
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: TextFormField(
+                          controller: controllers['managerName'],
+                          decoration: const InputDecoration(
+                            labelText: 'Reporting manager',
+                          ),
                         ),
-                        decoration: InputDecoration(
-                          labelText: 'Designation',
-                          helperText: loadingDesignations
-                              ? 'Loading designations...'
-                              : (designations.isEmpty
-                                    ? (designationError ??
-                                          'No designations available')
-                                    : null),
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Is manager'),
+                        value: isManager,
+                        onChanged: (v) => refresh(() => isManager = v ?? false),
+                      ),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Modules',
+                          style: TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        items: designations
+                      ),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: _employeeModules.keys
+                            // Task Dashboard is only for the Director designation.
+                            .where(
+                              (module) =>
+                                  module != 'task-dashboard' ||
+                                  designation == 'Director',
+                            )
                             .map(
-                              (d) => DropdownMenuItem<String>(
-                                value: d,
-                                child: Text(d, overflow: TextOverflow.ellipsis),
+                              (module) => FilterChip(
+                                label: Text(
+                                  _employeeModules[module] ?? module,
+                                  style: TextStyle(
+                                    color: selected.contains(module)
+                                        ? Colors.white
+                                        : AppTheme.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                selected: selected.contains(module),
+                                selectedColor: AppTheme.primary,
+                                backgroundColor: Colors.white,
+                                checkmarkColor: Colors.white,
+                                side: BorderSide(
+                                  color: selected.contains(module)
+                                      ? AppTheme.primary
+                                      : AppTheme.divider,
+                                ),
+                                onSelected: (value) => refresh(() {
+                                  value
+                                      ? selected.add(module)
+                                      : selected.remove(module);
+                                }),
                               ),
                             )
                             .toList(),
-                        onChanged: (loadingDesignations || saving)
-                            ? null
-                            : (v) => designation = v,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Required' : null,
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: TextFormField(
-                        controller: controllers['managerName'],
-                        decoration: const InputDecoration(
-                          labelText: 'Reporting manager',
+                      if (error != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            error!,
+                            style: const TextStyle(color: AppTheme.danger),
+                          ),
                         ),
-                      ),
-                    ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Is manager'),
-                      value: isManager,
-                      onChanged: (v) => refresh(() => isManager = v ?? false),
-                    ),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Modules',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    Wrap(
-                      spacing: 4,
-                      children: modules
-                          .map(
-                            (module) => FilterChip(
-                              label: Text(
-                                module,
-                                style: TextStyle(
-                                  color: selected.contains(module)
-                                      ? Colors.white
-                                      : AppTheme.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              selected: selected.contains(module),
-                              selectedColor: AppTheme.primary,
-                              backgroundColor: Colors.white,
-                              checkmarkColor: Colors.white,
-                              side: BorderSide(
-                                color: selected.contains(module)
-                                    ? AppTheme.primary
-                                    : AppTheme.divider,
-                              ),
-                              onSelected: (value) => refresh(() {
-                                value
-                                    ? selected.add(module)
-                                    : selected.remove(module);
-                              }),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    if (error != null)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          error!,
-                          style: const TextStyle(color: AppTheme.danger),
-                        ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (!formKey.currentState!.validate()) return;
-                      refresh(() {
-                        saving = true;
-                        error = null;
-                      });
-                      try {
-                        await context.read<ApiClient>().postMultipart(
-                          '/api/employee',
-                          fields: {
-                            for (final entry in controllers.entries)
-                              entry.key: entry.value.text.trim(),
-                            'designation': designation ?? '',
-                            'isManager': isManager.toString(),
-                          },
-                          repeatedFields: {'modules': selected.toList()},
-                          files: {
-                            if (photoBytes != null)
-                              'photo': [
-                                MultipartUploadFile(
-                                  fileName: photoName ?? 'photo.jpg',
-                                  bytes: photoBytes!,
-                                  contentType: photoContentType,
-                                ),
-                              ],
-                          },
-                        );
-                        if (dialogContext.mounted) Navigator.pop(dialogContext);
-                        if (mounted)
-                          await context.read<EmployeeProvider>().loadEmployees(
-                            refresh: true,
-                          );
-                      } catch (e) {
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
                         refresh(() {
-                          saving = false;
-                          error = e.toString();
+                          saving = true;
+                          error = null;
                         });
-                      }
-                    },
-              child: saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Create'),
-            ),
-          ],
-        );
+                        try {
+                          await context.read<ApiClient>().postMultipart(
+                            '/api/employee',
+                            fields: {
+                              for (final entry in controllers.entries)
+                                entry.key: entry.value.text.trim(),
+                              'designation': designation ?? '',
+                              'isManager': isManager.toString(),
+                            },
+                            repeatedFields: {'modules': selected.toList()},
+                            files: {
+                              if (photoBytes != null)
+                                'photo': [
+                                  MultipartUploadFile(
+                                    fileName: photoName ?? 'photo.jpg',
+                                    bytes: photoBytes!,
+                                    contentType: photoContentType,
+                                  ),
+                                ],
+                            },
+                          );
+                          if (dialogContext.mounted)
+                            Navigator.pop(dialogContext);
+                          if (mounted)
+                            await context
+                                .read<EmployeeProvider>()
+                                .loadEmployees(refresh: true);
+                        } catch (e) {
+                          refresh(() {
+                            saving = false;
+                            error = e.toString();
+                          });
+                        }
+                      },
+                child: saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Create'),
+              ),
+            ],
+          );
         },
       ),
     );
@@ -435,22 +464,215 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
       employee.name,
       employee.toJson(),
       onEdit: () async {
-        final saved = await showRecordForm(
-          context,
-          title: 'Edit Employee',
-          endpoint: '/api/employee',
-          recordId: employee.id,
-          initialValues: employee.toJson(),
-          fields: const [
-            RecordField('name', 'Name', required: true),
-            RecordField('phone', 'Phone'),
-            RecordField('email', 'Email'),
-            RecordField('designation', 'Designation'),
-            RecordField('managerName', 'Manager name'),
-            RecordField('status', 'Status'),
-          ],
+        final controllers = {
+          for (final field in [
+            'name',
+            'phone',
+            'email',
+            'designation',
+            'managerName',
+          ])
+            field: TextEditingController(
+              text: employee.toJson()[field]?.toString() ?? '',
+            ),
+        };
+        final rawModules = employee.raw['modules'];
+        final selectedModules = rawModules is List
+            ? rawModules.whereType<String>().toSet()
+            : <String>{};
+        final formKey = GlobalKey<FormState>();
+        var isManager = employee.isManager;
+        var saving = false;
+        String? error;
+
+        final saved = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (context, refresh) => AlertDialog(
+              title: const Text('Edit Employee'),
+              content: SizedBox(
+                width: 480,
+                child: SingleChildScrollView(
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final entry in {
+                          'name': 'Name',
+                          'phone': 'Phone',
+                          'email': 'Email',
+                          'designation': 'Designation',
+                          'managerName': 'Reporting manager',
+                        }.entries)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: TextFormField(
+                              controller: controllers[entry.key],
+                              decoration: InputDecoration(
+                                labelText: entry.value,
+                                border: const OutlineInputBorder(),
+                              ),
+                              validator: entry.key == 'name'
+                                  ? (value) =>
+                                        value == null || value.trim().isEmpty
+                                        ? 'Required'
+                                        : null
+                                  : null,
+                              onChanged: entry.key == 'designation'
+                                  ? (value) {
+                                      refresh(() {
+                                        if (value != 'Director') {
+                                          selectedModules.remove(
+                                            'task-dashboard',
+                                          );
+                                        }
+                                      });
+                                    }
+                                  : null,
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: TextFormField(
+                            initialValue: employee.status,
+                            readOnly: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Status',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Is manager'),
+                          value: isManager,
+                          onChanged: saving
+                              ? null
+                              : (value) =>
+                                    refresh(() => isManager = value ?? false),
+                        ),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Modules',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: _employeeModules.keys
+                              .where(
+                                (module) =>
+                                    module != 'task-dashboard' ||
+                                    controllers['designation']!.text.trim() ==
+                                        'Director',
+                              )
+                              .map(
+                                (module) => FilterChip(
+                                  label: Text(
+                                    _employeeModules[module] ?? module,
+                                    style: TextStyle(
+                                      color: selectedModules.contains(module)
+                                          ? Colors.white
+                                          : AppTheme.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  selected: selectedModules.contains(module),
+                                  selectedColor: AppTheme.primary,
+                                  backgroundColor: Colors.white,
+                                  checkmarkColor: Colors.white,
+                                  side: BorderSide(
+                                    color: selectedModules.contains(module)
+                                        ? AppTheme.primary
+                                        : AppTheme.divider,
+                                  ),
+                                  onSelected: saving
+                                      ? null
+                                      : (value) => refresh(() {
+                                          value
+                                              ? selectedModules.add(module)
+                                              : selectedModules.remove(module);
+                                        }),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                        if (error != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                error!,
+                                style: const TextStyle(color: AppTheme.danger),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: saving
+                      ? null
+                      : () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          refresh(() {
+                            saving = true;
+                            error = null;
+                          });
+                          try {
+                            final fields = {
+                              for (final entry in controllers.entries)
+                                entry.key: entry.value.text.trim(),
+                              'isManager': isManager.toString(),
+                              if (selectedModules.isEmpty) 'modules': '',
+                            };
+                            await context.read<ApiClient>().putMultipart(
+                              '/api/employee/${employee.id}',
+                              fields: fields,
+                              repeatedFields: {
+                                'modules': selectedModules.toList(),
+                              },
+                            );
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext, true);
+                            }
+                          } catch (e) {
+                            refresh(() {
+                              saving = false;
+                              error = e.toString();
+                            });
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Save'),
+                ),
+              ],
+            ),
+          ),
         );
-        if (saved && mounted)
+        for (final controller in controllers.values) {
+          controller.dispose();
+        }
+        if (saved == true && mounted)
           await context.read<EmployeeProvider>().loadEmployees(refresh: true);
       },
     );
