@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
+import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/app_error.dart';
@@ -36,6 +37,203 @@ const _employeeModules = <String, String>{
   'system-settings': 'System Settings',
   'audit-logs': 'Audit Logs',
 };
+
+/// One selectable Reporting Manager (an employee or a user).
+class _ManagerOption {
+  const _ManagerOption({required this.name, this.subtitle = '', this.photo});
+
+  final String name;
+  final String subtitle;
+  final String? photo;
+}
+
+/// Loads the people offered in the "Reporting manager" picker, using the same
+/// data the web app uses:
+///  * managersOnly (web Create page): active employees marked as managers
+///    -> GET /api/employee?isManager=true&activeOnly=true
+///  * otherwise (web Edit page): active employees + users, merged and
+///    de-duplicated by name -> GET /api/employee/search and /api/user/search
+/// Returns null when nothing could be loaded.
+Future<List<_ManagerOption>?> _loadManagerOptions(
+  ApiClient api,
+  String? orgId, {
+  required bool managersOnly,
+}) async {
+  Future<List<dynamic>?> fetch(String path, Map<String, String> query) async {
+    try {
+      final res = await api.get(
+        path,
+        query: {
+          ...query,
+          if (orgId != null && orgId.isNotEmpty) 'orgId': orgId,
+        },
+      );
+      final decoded = jsonDecode(res.body);
+      final data = decoded is Map ? decoded['data'] : decoded;
+      return data is List ? data : <dynamic>[];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String text(dynamic v) => v == null ? '' : v.toString().trim();
+  String? photoOf(dynamic v) {
+    final p = text(v);
+    return p.isEmpty ? null : p;
+  }
+
+  final options = <_ManagerOption>[];
+  final seen = <String>{};
+  void add(_ManagerOption option) {
+    if (option.name.isEmpty || !seen.add(option.name)) return;
+    options.add(option);
+  }
+
+  if (managersOnly) {
+    final employees = await fetch('/api/employee', {
+      'limit': '200',
+      'isManager': 'true',
+      'activeOnly': 'true',
+    });
+    if (employees == null) return null;
+    for (final e in employees.whereType<Map>()) {
+      add(
+        _ManagerOption(
+          name: text(e['name']),
+          subtitle: [
+            text(e['empId']),
+            text(e['designation']),
+          ].where((v) => v.isNotEmpty).join(' • '),
+          photo: photoOf(e['photo']),
+        ),
+      );
+    }
+    return options;
+  }
+
+  final results = await Future.wait([
+    fetch('/api/employee/search', {'limit': '200', 'activeOnly': 'true'}),
+    fetch('/api/user/search', {'limit': '200', 'activeOnly': 'true'}),
+  ]);
+  final employees = results[0];
+  final users = results[1];
+  if (employees == null && users == null) return null;
+  for (final e in (employees ?? const <dynamic>[]).whereType<Map>()) {
+    final username = [
+      text(e['phone']),
+      text(e['empId']),
+      text(e['email']),
+    ].firstWhere((v) => v.isNotEmpty, orElse: () => '');
+    final role = text(e['designation']).isEmpty
+        ? 'EMPLOYEE'
+        : text(e['designation']);
+    add(
+      _ManagerOption(
+        name: text(e['name']).isNotEmpty
+            ? text(e['name'])
+            : text(e['employeeName']),
+        subtitle: '$username • $role',
+        photo: photoOf(e['photo']),
+      ),
+    );
+  }
+  for (final u in (users ?? const <dynamic>[]).whereType<Map>()) {
+    final username = [
+      text(u['username']),
+      text(u['phone']),
+      text(u['email']),
+    ].firstWhere((v) => v.isNotEmpty, orElse: () => '');
+    final role = text(u['role']).isEmpty ? 'USER' : text(u['role']);
+    add(
+      _ManagerOption(
+        name: text(u['employeeName']).isNotEmpty
+            ? text(u['employeeName'])
+            : text(u['name']),
+        subtitle: '$username • $role',
+        photo: photoOf(u['photo']),
+      ),
+    );
+  }
+  return options;
+}
+
+/// Searchable "Reporting manager" dropdown (search by name, ID, designation...).
+/// The chosen manager's name is what gets saved, exactly like the old text field.
+Widget _managerField({
+  required Future<List<_ManagerOption>?> future,
+  required String current,
+  required bool saving,
+  required ValueChanged<String?> onChanged,
+  bool outlined = false,
+}) {
+  return FutureBuilder<List<_ManagerOption>?>(
+    future: future,
+    builder: (context, snapshot) {
+      final loading = snapshot.connectionState != ConnectionState.done;
+      final loaded = snapshot.data;
+      final selected = current.trim();
+      // Keep the current manager selectable even if the list does not
+      // contain (or has not yet loaded) that person.
+      final options = <_ManagerOption>[
+        ...?loaded,
+        if (selected.isNotEmpty &&
+            !(loaded ?? const <_ManagerOption>[]).any(
+              (o) => o.name == selected,
+            ))
+          _ManagerOption(name: selected),
+      ];
+      return SearchableDropdownFormField<String>(
+        options: [
+          for (final o in options)
+            SearchableDropdownOption<String>(
+              value: o.name,
+              // Search matches the name and the ID / designation line.
+              label: '${o.name} ${o.subtitle}',
+              child: Row(
+                children: [
+                  EmployeeAvatar(name: o.name, photo: o.photo, radius: 14),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          o.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        if (o.subtitle.isNotEmpty)
+                          Text(
+                            o.subtitle,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        initialValue: selected.isEmpty ? null : selected,
+        enabled: !loading && !saving,
+        searchHint: 'Search manager...',
+        decoration: InputDecoration(
+          labelText: 'Reporting manager',
+          border: outlined ? const OutlineInputBorder() : null,
+          helperText: loading
+              ? 'Loading managers...'
+              : (loaded == null ? 'Could not load managers' : null),
+        ),
+        onChanged: onChanged,
+      );
+    },
+  );
+}
 
 class EmployeeListScreen extends StatefulWidget {
   const EmployeeListScreen({super.key});
@@ -149,6 +347,13 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
     }
 
     loadDesignations();
+
+    // Reporting manager options (same list the web "Create Employee" page uses).
+    final managersFuture = _loadManagerOptions(
+      context.read<ApiClient>(),
+      context.read<AuthProvider>().orgId,
+      managersOnly: true,
+    );
 
     await showDialog<void>(
       context: context,
@@ -319,10 +524,12 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: TextFormField(
-                          controller: controllers['managerName'],
-                          decoration: const InputDecoration(
-                            labelText: 'Reporting manager',
+                        child: _managerField(
+                          future: managersFuture,
+                          current: controllers['managerName']!.text,
+                          saving: saving,
+                          onChanged: (v) => refresh(
+                            () => controllers['managerName']!.text = v ?? '',
                           ),
                         ),
                       ),
@@ -475,6 +682,8 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
             field: TextEditingController(
               text: employee.toJson()[field]?.toString() ?? '',
             ),
+          // Employee ID: same field the web edit page sends as "employeeId".
+          'employeeId': TextEditingController(text: employee.empId),
         };
         final rawModules = employee.raw['modules'];
         final selectedModules = rawModules is List
@@ -484,6 +693,94 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         var isManager = employee.isManager;
         var saving = false;
         String? error;
+
+        // Designation dropdown options (same master list the web app uses).
+        // Resolves to null if the list could not be loaded.
+        final Future<List<String>?> designationsFuture = () async {
+          try {
+            final orgId = context.read<AuthProvider>().orgId;
+            final res = await context.read<ApiClient>().get(
+              '/api/system-list',
+              query: {
+                'listName': 'Designation',
+                if (orgId != null && orgId.isNotEmpty) 'orgId': orgId,
+              },
+            );
+            final decoded = jsonDecode(res.body);
+            var raw = decoded is Map ? decoded['data'] : null;
+            if (raw is List && raw.isNotEmpty && raw.first is List) {
+              raw = raw.first;
+            }
+            final items = <String>[];
+            if (raw is List) {
+              for (final item in raw) {
+                final value = (item is Map ? item['listItem'] : item)
+                    ?.toString();
+                if (value != null &&
+                    value.isNotEmpty &&
+                    !items.contains(value)) {
+                  items.add(value);
+                }
+              }
+            }
+            return items;
+          } catch (_) {
+            return null;
+          }
+        }();
+
+        // Reporting manager options (same list the web "Edit Employee" page uses).
+        final managersFuture = _loadManagerOptions(
+          context.read<ApiClient>(),
+          context.read<AuthProvider>().orgId,
+          managersOnly: false,
+        );
+
+        // Employee photo (same field name the web edit page posts: "photo").
+        // Only sent when a new photo is chosen; otherwise the current one is kept.
+        Uint8List? photoBytes;
+        String? photoName;
+        String? photoContentType;
+        String? photoError;
+
+        const photoTypes = {
+          'jpg': 'image/jpeg',
+          'jpeg': 'image/jpeg',
+          'png': 'image/png',
+          'webp': 'image/webp',
+          'gif': 'image/gif',
+        };
+
+        Future<void> pickPhoto(void Function(void Function()) refresh) async {
+          try {
+            final file = await FilePicker.pickFile(type: FileType.image);
+            if (file == null) return;
+            final ext = file.name.contains('.')
+                ? file.name.split('.').last.toLowerCase()
+                : '';
+            final type = photoTypes[ext];
+            if (type == null) {
+              refresh(
+                () => photoError =
+                    'Photo must be a JPEG, PNG, WebP, or GIF image',
+              );
+              return;
+            }
+            final bytes = await file.readAsBytes();
+            if (bytes.length > 5 * 1024 * 1024) {
+              refresh(() => photoError = 'Photo must be 5 MB or smaller');
+              return;
+            }
+            refresh(() {
+              photoBytes = bytes;
+              photoName = file.name;
+              photoContentType = type;
+              photoError = null;
+            });
+          } catch (e) {
+            refresh(() => photoError = 'Could not select photo: $e');
+          }
+        }
 
         final saved = await showDialog<bool>(
           context: context,
@@ -499,22 +796,174 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Row(
+                          children: [
+                            // New photo preview, or the employee's current photo.
+                            photoBytes != null
+                                ? CircleAvatar(
+                                    radius: 36,
+                                    backgroundColor: AppTheme.divider,
+                                    backgroundImage: MemoryImage(photoBytes!),
+                                  )
+                                : EmployeeAvatar(
+                                    name: employee.name,
+                                    photo: employee.photo,
+                                    radius: 36,
+                                  ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Employee Photo',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (photoName != null)
+                                    Text(
+                                      photoName!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppTheme.textSecondary,
+                                      ),
+                                    ),
+                                  Wrap(
+                                    spacing: 4,
+                                    children: [
+                                      TextButton.icon(
+                                        onPressed: saving
+                                            ? null
+                                            : () => pickPhoto(refresh),
+                                        icon: const Icon(
+                                          Icons.upload_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Change'),
+                                      ),
+                                      if (photoBytes != null)
+                                        TextButton(
+                                          onPressed: saving
+                                              ? null
+                                              : () => refresh(() {
+                                                  photoBytes = null;
+                                                  photoName = null;
+                                                  photoContentType = null;
+                                                  photoError = null;
+                                                }),
+                                          child: const Text('Undo'),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (photoError != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                photoError!,
+                                style: const TextStyle(
+                                  color: AppTheme.danger,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 8),
                         for (final entry in {
                           'name': 'Name',
+                          'employeeId': 'Employee ID',
                           'phone': 'Phone',
                           'email': 'Email',
                           'designation': 'Designation',
-                          'managerName': 'Reporting manager',
                         }.entries)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
-                            child: TextFormField(
+                            child: entry.key == 'designation'
+                                ? FutureBuilder<List<String>?>(
+                                    future: designationsFuture,
+                                    builder: (context, snapshot) {
+                                      final loading =
+                                          snapshot.connectionState !=
+                                          ConnectionState.done;
+                                      final loaded = snapshot.data;
+                                      final current =
+                                          controllers['designation']!.text
+                                              .trim();
+                                      // Keep the current value selectable even if
+                                      // it is not (or not yet) in the master list.
+                                      final options = <String>[
+                                        ...?loaded,
+                                        if (current.isNotEmpty &&
+                                            !(loaded ?? const <String>[])
+                                                .contains(current))
+                                          current,
+                                      ];
+                                      return DropdownButtonFormField<String>(
+                                        initialValue: current.isEmpty
+                                            ? null
+                                            : current,
+                                        isExpanded: true,
+                                        dropdownColor: AppTheme.surface,
+                                        style: const TextStyle(
+                                          color: AppTheme.textPrimary,
+                                          fontSize: 14,
+                                        ),
+                                        decoration: InputDecoration(
+                                          labelText: entry.value,
+                                          border: const OutlineInputBorder(),
+                                          helperText: loading
+                                              ? 'Loading designations...'
+                                              : (loaded == null
+                                                    ? 'Could not load designations'
+                                                    : null),
+                                        ),
+                                        items: options
+                                            .map(
+                                              (d) => DropdownMenuItem<String>(
+                                                value: d,
+                                                child: Text(
+                                                  d,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                        onChanged: (loading || saving)
+                                            ? null
+                                            : (v) => refresh(() {
+                                                controllers['designation']!
+                                                        .text =
+                                                    v ?? '';
+                                                // Task Dashboard is Director-only;
+                                                // drop it for any other designation.
+                                                if (v != 'Director') {
+                                                  selectedModules.remove(
+                                                    'task-dashboard',
+                                                  );
+                                                }
+                                              }),
+                                      );
+                                    },
+                                  )
+                                : TextFormField(
                               controller: controllers[entry.key],
                               decoration: InputDecoration(
                                 labelText: entry.value,
                                 border: const OutlineInputBorder(),
                               ),
-                              validator: entry.key == 'name'
+                              validator:
+                                  (entry.key == 'name' ||
+                                      entry.key == 'employeeId')
                                   ? (value) =>
                                         value == null || value.trim().isEmpty
                                         ? 'Required'
@@ -533,6 +982,18 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                                   : null,
                             ),
                           ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _managerField(
+                            future: managersFuture,
+                            current: controllers['managerName']!.text,
+                            saving: saving,
+                            outlined: true,
+                            onChanged: (v) => refresh(
+                              () => controllers['managerName']!.text = v ?? '',
+                            ),
+                          ),
+                        ),
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: TextFormField(
@@ -645,6 +1106,16 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                               fields: fields,
                               repeatedFields: {
                                 'modules': selectedModules.toList(),
+                              },
+                              files: {
+                                if (photoBytes != null)
+                                  'photo': [
+                                    MultipartUploadFile(
+                                      fileName: photoName ?? 'photo.jpg',
+                                      bytes: photoBytes!,
+                                      contentType: photoContentType,
+                                    ),
+                                  ],
                               },
                             );
                             if (dialogContext.mounted) {
