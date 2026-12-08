@@ -231,7 +231,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   final _quickSearch = TextEditingController();
   String _module = '';
-  String _period = 'monthly';
+  String _period = 'weekly';
   String _statusFilter = '';
   String _vertical = '';
   String _subVertical = '';
@@ -397,7 +397,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (module == null) return;
     setState(() {
       _module = module;
-      _period = 'monthly';
+      _period = 'weekly';
       _statusFilter = '';
       _vertical = '';
       _subVertical = '';
@@ -567,6 +567,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 if (_module.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
+                    // Re-created per module so the shown value matches the
+                    // weekly default that selecting a module resets to.
+                    key: ValueKey('period-$_module'),
                     initialValue: _period,
                     decoration: const InputDecoration(
                       labelText: 'Reporting period',
@@ -585,7 +588,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       DropdownMenuItem(value: 'all', child: Text('All time')),
                     ],
                     onChanged: (value) => setState(() {
-                      _period = value ?? 'monthly';
+                      _period = value ?? 'weekly';
                       _page = 1;
                     }),
                   ),
