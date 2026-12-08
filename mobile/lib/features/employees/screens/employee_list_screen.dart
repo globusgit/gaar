@@ -49,10 +49,11 @@ class _ManagerOption {
 
 /// Loads the people offered in the "Reporting manager" picker, using the same
 /// data the web app uses:
-///  * managersOnly (web Create page): active employees marked as managers
-///    -> GET /api/employee?isManager=true&activeOnly=true
-///  * otherwise (web Edit page): active employees + users, merged and
-///    de-duplicated by name -> GET /api/employee/search and /api/user/search
+///  * managersOnly (web Create and Edit pages): active employees marked as
+///    managers -> GET /api/employee?isManager=true&activeOnly=true
+///  * otherwise (no longer used by Create/Edit): active employees + users,
+///    merged and de-duplicated by name -> GET /api/employee/search and
+///    /api/user/search
 /// Returns null when nothing could be loaded.
 Future<List<_ManagerOption>?> _loadManagerOptions(
   ApiClient api,
@@ -729,11 +730,12 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
           }
         }();
 
-        // Reporting manager options (same list the web "Edit Employee" page uses).
+        // Reporting manager options: only active employees marked as manager
+        // (same list the web "Create" and "Edit Employee" pages use).
         final managersFuture = _loadManagerOptions(
           context.read<ApiClient>(),
           context.read<AuthProvider>().orgId,
-          managersOnly: false,
+          managersOnly: true,
         );
 
         // Employee photo (same field name the web edit page posts: "photo").

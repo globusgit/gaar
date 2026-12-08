@@ -122,107 +122,109 @@ class _TaskDashboardScreenState extends State<TaskDashboardScreen> {
           .map((row) => Map<String, dynamic>.from(row))
           .toList();
 
-  void _showBucket(Map<String, dynamic> row, String field, String title) {
-    final raw = row[field];
-    final tasks = (raw is List ? raw : const [])
-        .whereType<Map>()
-        .map((task) => Map<String, dynamic>.from(task))
-        .toList();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .78,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Column(
-                  children: [
-                    Text(
-                      '$title — ${row['name'] ?? row['empId']}',
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${tasks.length} ${tasks.length == 1 ? 'task' : 'tasks'}',
-                      style: const TextStyle(color: AppTheme.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: tasks.isEmpty
-                    ? const Center(child: Text('No tasks in this group.'))
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: tasks.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
-                        itemBuilder: (_, index) {
-                          final task = tasks[index];
-                          return Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppTheme.surface,
-                              border: Border.all(color: AppTheme.divider),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${index + 1}. ',
-                                      style: const TextStyle(
-                                        color: AppTheme.textSecondary,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        task['taskId']?.toString() ?? '—',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    _StatusBadge(
-                                      task['status']?.toString() ?? '—',
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  task['description']?.toString() ?? '—',
-                                  style: const TextStyle(
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Assigned: ${DateFormatUtils.formatDate(task['assignedAt'])}  ·  End: ${DateFormatUtils.formatDate(task['endDate'])}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppTheme.textTertiary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  // Task list popup on count tap is disabled (kept same as the web Task
+  // Dashboard table, where the counts are not clickable). Original logic:
+  // void _showBucket(Map<String, dynamic> row, String field, String title) {
+  //   final raw = row[field];
+  //   final tasks = (raw is List ? raw : const [])
+  //       .whereType<Map>()
+  //       .map((task) => Map<String, dynamic>.from(task))
+  //       .toList();
+  //   showModalBottomSheet<void>(
+  //     context: context,
+  //     isScrollControlled: true,
+  //     showDragHandle: true,
+  //     builder: (context) => SafeArea(
+  //       child: SizedBox(
+  //         height: MediaQuery.sizeOf(context).height * .78,
+  //         child: Column(
+  //           children: [
+  //             Padding(
+  //               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+  //               child: Column(
+  //                 children: [
+  //                   Text(
+  //                     '$title — ${row['name'] ?? row['empId']}',
+  //                     style: Theme.of(context).textTheme.titleLarge
+  //                         ?.copyWith(fontWeight: FontWeight.w700),
+  //                     textAlign: TextAlign.center,
+  //                   ),
+  //                   const SizedBox(height: 4),
+  //                   Text(
+  //                     '${tasks.length} ${tasks.length == 1 ? 'task' : 'tasks'}',
+  //                     style: const TextStyle(color: AppTheme.textSecondary),
+  //                   ),
+  //                 ],
+  //               ),
+  //             ),
+  //             const Divider(height: 1),
+  //             Expanded(
+  //               child: tasks.isEmpty
+  //                   ? const Center(child: Text('No tasks in this group.'))
+  //                   : ListView.separated(
+  //                       padding: const EdgeInsets.all(12),
+  //                       itemCount: tasks.length,
+  //                       separatorBuilder: (_, __) => const SizedBox(height: 8),
+  //                       itemBuilder: (_, index) {
+  //                         final task = tasks[index];
+  //                         return Container(
+  //                           padding: const EdgeInsets.all(12),
+  //                           decoration: BoxDecoration(
+  //                             color: AppTheme.surface,
+  //                             border: Border.all(color: AppTheme.divider),
+  //                             borderRadius: BorderRadius.circular(12),
+  //                           ),
+  //                           child: Column(
+  //                             crossAxisAlignment: CrossAxisAlignment.start,
+  //                             children: [
+  //                               Row(
+  //                                 children: [
+  //                                   Text(
+  //                                     '${index + 1}. ',
+  //                                     style: const TextStyle(
+  //                                       color: AppTheme.textSecondary,
+  //                                     ),
+  //                                   ),
+  //                                   Expanded(
+  //                                     child: Text(
+  //                                       task['taskId']?.toString() ?? '—',
+  //                                       style: const TextStyle(
+  //                                         fontWeight: FontWeight.w700,
+  //                                       ),
+  //                                     ),
+  //                                   ),
+  //                                   _StatusBadge(
+  //                                     task['status']?.toString() ?? '—',
+  //                                   ),
+  //                                 ],
+  //                               ),
+  //                               const SizedBox(height: 6),
+  //                               Text(
+  //                                 task['description']?.toString() ?? '—',
+  //                                 style: const TextStyle(
+  //                                   color: AppTheme.textSecondary,
+  //                                 ),
+  //                               ),
+  //                               const SizedBox(height: 8),
+  //                               Text(
+  //                                 'Assigned: ${DateFormatUtils.formatDate(task['assignedAt'])}  ·  End: ${DateFormatUtils.formatDate(task['endDate'])}',
+  //                                 style: const TextStyle(
+  //                                   fontSize: 11,
+  //                                   color: AppTheme.textTertiary,
+  //                                 ),
+  //                               ),
+  //                             ],
+  //                           ),
+  //                         );
+  //                       },
+  //                     ),
+  //             ),
+  //           ],
+  //         ),
+  //       ),
+  //     ),
+  //   );
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -365,8 +367,9 @@ class _TaskDashboardScreenState extends State<TaskDashboardScreen> {
                       _EmployeeRow(
                         row: row,
                         color: _rowColor(row),
-                        onCountTap: (field, title) =>
-                            _showBucket(row, field, title),
+                        // Task list on count tap disabled (same as web).
+                        // onCountTap: (field, title) =>
+                        //     _showBucket(row, field, title),
                       ),
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -513,11 +516,11 @@ class _EmployeeRow extends StatelessWidget {
   const _EmployeeRow({
     required this.row,
     required this.color,
-    required this.onCountTap,
+    this.onCountTap,
   });
   final Map<String, dynamic> row;
   final Color color;
-  final void Function(String field, String title) onCountTap;
+  final void Function(String field, String title)? onCountTap;
 
   @override
   Widget build(BuildContext context) {
@@ -579,7 +582,9 @@ class _EmployeeRow extends StatelessWidget {
               child: Center(
                 child: _CountCell(
                   value: row[bucket.$1],
-                  onTap: () => onCountTap(bucket.$2, bucket.$3),
+                  // Tap disabled: counts are display-only, like the web table.
+                  // onTap: () => onCountTap?.call(bucket.$2, bucket.$3),
+                  onTap: null,
                 ),
               ),
             ),
@@ -590,9 +595,9 @@ class _EmployeeRow extends StatelessWidget {
 }
 
 class _CountCell extends StatelessWidget {
-  const _CountCell({required this.value, required this.onTap});
+  const _CountCell({required this.value, this.onTap});
   final dynamic value;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final count = (value as num?)?.toInt() ?? 0;

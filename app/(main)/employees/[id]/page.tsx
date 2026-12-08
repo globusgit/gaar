@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import PageHeader from "@/app/_components/PageHeader";
@@ -27,7 +27,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 import { Separator } from "@/components/ui/separator";
 
-import UserSearch from "@/app/_components/searches/UserSearch";
+import EmployeeSearch from "@/app/_components/EmployeeSearch";
 import { ADMIN_MODULES, BASIC_USER_MODULES, sanitizeUserModules } from "@/lib/userModules";
 
 const ACCOUNTANT_MODULES = [
@@ -244,6 +244,14 @@ export default function CreateEmployee() {
     }
   };
 
+  const fetchManagerUrl = useMemo(() => {
+    const targetOrgId = form.orgId || session?.user?.orgId || "";
+    return (query: string) =>
+      `/api/employee?search=${encodeURIComponent(query)}&limit=20&isManager=true&activeOnly=true${
+        targetOrgId ? `&orgId=${encodeURIComponent(targetOrgId)}` : ""
+      }`;
+  }, [form.orgId, session?.user?.orgId]);
+
   return (
      <>
       <div className="space-y-3 p-2 sm:p-3 lg:p-4">
@@ -385,16 +393,16 @@ export default function CreateEmployee() {
             <div className="space-y-2">
 <Label>Reporting Manager</Label>
 
-                <UserSearch
-                  orgId={form.orgId || session?.user?.orgId || ""}
+                <EmployeeSearch
                   value={form.managerName}
                   valuePhoto={form.managerPhoto}
-                  onSelect={(user) => {
+                  fetchUrl={fetchManagerUrl}
+                  onSelect={(m) => {
                     setForm({
                       ...form,
-                      managerName: user.employeeName,
-                      managerObjId: user._id,
-                      managerPhoto: user.photo || "",
+                      managerName: m.name,
+                      managerObjId: m._id,
+                      managerPhoto: m.photo || "",
                     });
                   }}
                   placeholder="Search manager..."
