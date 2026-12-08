@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import DataTable, { ColumnDef } from "@/app/_components/DataTable";
 import SearchableSelect from "@/app/_components/SearchableSelect";
+import { PersonAvatar } from "@/app/_components/PersonAvatar";
 import {
   Dialog,
   DialogContent,
@@ -144,6 +145,28 @@ function fmtDate(d?: string | null) {
 }
 
 // Clickable reference number (opens the amount summary popup)
+// Avatar + name for the Reports tables. Unlike the shared PersonName it never truncates:
+// long names wrap inside their own cell so they cannot spill over the neighbouring column.
+// With no avatar (e.g. a Client in "Payment To") it renders plain wrapping text, as before.
+function ReportPerson({
+  name,
+  photo,
+  showAvatar = true,
+}: {
+  name?: string | null;
+  photo?: string | null;
+  showAvatar?: boolean;
+}) {
+  if (!name) return <>-</>;
+  if (!showAvatar) return <span className="break-words">{name}</span>;
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      <PersonAvatar name={name} photo={photo} size="sm" />
+      <span className="min-w-0 whitespace-normal break-words">{name}</span>
+    </div>
+  );
+}
+
 function refLink(
   type: AmountRefType,
   onOpen: (t: AmountRef) => void,
@@ -156,7 +179,7 @@ function refLink(
     <button
       type="button"
       onClick={() => onOpen({ type, ref: refOverride || String(value) })}
-      className="text-cyan-700 font-medium underline-offset-2 hover:underline hover:text-cyan-900 text-left"
+      className="max-w-full whitespace-normal break-words text-cyan-700 font-medium underline-offset-2 hover:underline hover:text-cyan-900 text-left"
       title="View amount details"
     >
       {value}
@@ -276,11 +299,12 @@ function getColumns(module: ModuleKey, onOpen: (t: AmountRef) => void = () => {}
         { key: "description", label: "Description", render: (v) => <span className="truncate block max-w-[180px]">{v || "-"}</span> },
         { key: "vertical", label: "Vertical", render: (v) => v || "-" },
         { key: "subVertical", label: "Sub-Vertical", render: (v) => v || "-" },
-        { key: "paymentTo", label: "Payment To", render: (v) => v || "-" },
+        { key: "paymentTo", label: "Payment To", render: (v, row) => <ReportPerson name={v} photo={row?.paymentToPhoto} showAvatar={!!row?.paymentToIsPerson} /> },
         { key: "requestAmount", label: "Requested", render: (v) => fmt(v) },
         { key: "paidAmount", label: "Paid", render: (v) => fmt(v) },
         { key: "balanceAmount", label: "Balance", render: (v) => fmt(v) },
         { key: "status", label: "Status", render: (v) => v || "-" },
+        { key: "requestedBy", label: "Requested By", render: (v, row) => <ReportPerson name={v} photo={row?.requestedByPhoto} /> },
         { key: "dueDate", label: "Due Date", render: (v) => fmtDate(v) },
         { key: "woNo", label: "WO No", render: (v) => refLink("work-order", onOpen, v) },
         { key: "tenderNo", label: "Tender No", render: (v) => refLink("tender", onOpen, v) },
@@ -314,10 +338,10 @@ function getColumns(module: ModuleKey, onOpen: (t: AmountRef) => void = () => {}
         { key: "description", label: "Description", render: (v) => <span className="truncate block max-w-[180px]">{v || "-"}</span> },
         { key: "vertical", label: "Vertical", render: (v) => v || "-" },
         { key: "subVertical", label: "Sub-Vertical", render: (v) => v || "-" },
-        { key: "paymentTo", label: "Payment To", render: (v) => v || "-" },
+        { key: "paymentTo", label: "Payment To", render: (v, row) => <ReportPerson name={v} photo={row?.paymentToPhoto} showAvatar={!!row?.paymentToIsPerson} /> },
         { key: "amount", label: "Amount", render: (v) => fmt(v) },
         { key: "status", label: "Status", render: (v) => v || "-" },
-        { key: "requestedBy", label: "Requested By", render: (v) => v || "-" },
+        { key: "requestedBy", label: "Requested By", render: (v, row) => <ReportPerson name={v} photo={row?.requestedByPhoto} /> },
         { key: "dueDate", label: "Due Date", render: (v) => fmtDate(v) },
         { key: "woNo", label: "WO No", render: (v) => refLink("work-order", onOpen, v) },
         { key: "tenderNo", label: "Tender No", render: (v) => refLink("tender", onOpen, v) },
@@ -336,7 +360,7 @@ function getColumns(module: ModuleKey, onOpen: (t: AmountRef) => void = () => {}
     case "employees":
       return [
         { key: "empId", label: "Emp ID", render: (v) => v || "-" },
-        { key: "name", label: "Name", render: (v) => v || "-" },
+        { key: "name", label: "Name", render: (v, row) => <ReportPerson name={v} photo={row?.photo} /> },
         { key: "designation", label: "Designation", render: (v) => v || "-" },
         { key: "status", label: "Status", render: (v) => v || "-" },
         { key: "phone", label: "Phone", render: (v) => v || "-" },
@@ -360,6 +384,7 @@ function exportToCSV(module: ModuleKey, data: any[]) {
     if (typeof v === "string" || typeof v === "number" || typeof v === "boolean")
       return String(v);
     if (v?.props?.children !== undefined) return toStr(v.props.children);
+    if (v?.props?.name !== undefined) return toStr(v.props.name);
     return "";
   };
   const headers = cols.map((c) => `"${c.label}"`).join(",");

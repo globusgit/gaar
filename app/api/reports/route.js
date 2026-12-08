@@ -8,6 +8,7 @@ import FundRequest from "@/models/FundRequest";
 import Task from "@/models/Task";
 import Employee from "@/models/Employee";
 import { requireAuth } from "@/lib/apiGuard";
+import { buildPersonPhotoMap, attachPersonPhotosToList } from "@/lib/personPhoto";
 
 // Escape user input for safe use inside a RegExp (reference numbers contain ( ) / . & etc.)
 const escapeRegex = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -510,6 +511,19 @@ export async function GET(req) {
         inactive: s.inactive || 0,
         managers: s.managers || 0,
       };
+    }
+
+    // Attach employee photos next to the stored name strings so the Reports table can show
+    // avatars. Purely additive: adds `<field>Photo` / `<field>IsPerson` properties only.
+    // (Employees rows already carry their own `photo` field.)
+    const PERSON_FIELDS_BY_MODULE = {
+      payments: ["paymentTo", "requestedBy"],
+      "fund-requests": ["paymentTo", "requestedBy"],
+    };
+    const personFields = PERSON_FIELDS_BY_MODULE[moduleName];
+    if (personFields && data.length) {
+      const photoMap = await buildPersonPhotoMap(orgId);
+      data = attachPersonPhotosToList(data, photoMap, personFields);
     }
 
     const { breakdown, breakdownMeta } = await buildBreakdown(moduleName, breakdownQuery);
