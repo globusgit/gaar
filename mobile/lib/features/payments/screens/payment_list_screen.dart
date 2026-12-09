@@ -611,11 +611,13 @@ class _PaymentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusColor = switch (payment.status.toLowerCase()) {
       'paid' || 'completed' => AppTheme.success,
+      'partially paid' || 'partial' || 'cheque issued' => AppTheme.warning,
+      // Pending payments are shown in red (they used to fall back to blue).
+      'pending payment' ||
       'pending' ||
-      'partially paid' ||
-      'partial' ||
-      'cheque issued' => AppTheme.warning,
-      'failed' || 'rejected' || 'cancelled' => AppTheme.danger,
+      'failed' ||
+      'rejected' ||
+      'cancelled' => AppTheme.danger,
       _ => AppTheme.info,
     };
     final amount = NumberFormat('#,##0.##', 'en_IN').format(payment.amount);
@@ -648,13 +650,15 @@ class _PaymentCard extends StatelessWidget {
                       Container(
                         width: 42,
                         height: 42,
+                        // Neutral brand colour (not green) so the icon is never
+                        // mistaken for a "paid" indicator; status is shown by the chip.
                         decoration: BoxDecoration(
-                          color: AppTheme.paymentColor.withValues(alpha: .12),
+                          color: AppTheme.accent.withValues(alpha: .12),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
-                          Icons.payments_rounded,
-                          color: AppTheme.paymentColor,
+                          Icons.request_quote_rounded,
+                          color: AppTheme.accent,
                         ),
                       ),
                       const SizedBox(width: 10),
