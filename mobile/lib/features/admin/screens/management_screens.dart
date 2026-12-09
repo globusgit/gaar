@@ -5,6 +5,7 @@ import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
+import 'package:mobile/core/widgets/full_screen_form_page.dart';
 import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
 
@@ -103,11 +104,17 @@ class _MasterListsScreenState extends State<MasterListsScreen> {
 
   Future<void> _edit(Map<String, dynamic> item) async {
     final c = TextEditingController(text: item['listItem']?.toString() ?? '');
-    final value = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit item'),
-        content: TextField(controller: c, autofocus: true),
+    final value = await pushFullScreenForm<String>(
+      context,
+      (ctx) => FullScreenFormPage(
+        title: 'Edit item',
+        content: SingleChildScrollView(
+          child: TextField(
+            controller: c,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Item name'),
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

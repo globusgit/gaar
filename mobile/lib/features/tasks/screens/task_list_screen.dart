@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
+import 'package:mobile/core/widgets/full_screen_form_page.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
@@ -567,14 +568,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
       }
     }
 
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          backgroundColor: AppTheme.surface,
-          title: const Text('Create Task'),
+    final result = await pushFullScreenForm<bool>(
+      context,
+      (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => FullScreenFormPage(
+          title: 'Create Task',
           content: SizedBox(
-            width: 480,
+            width: double.infinity,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

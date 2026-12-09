@@ -967,7 +967,8 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
               ),
               leading: IconButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                icon: const Icon(Icons.close),
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back),
               ),
               actions: [
                 IconButton(
@@ -1014,7 +1015,8 @@ class _FundRequestListScreenState extends State<FundRequestListScreen> {
                 ),
                 leading: IconButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(Icons.close),
+                  tooltip: 'Back',
+                  icon: const Icon(Icons.arrow_back),
                 ),
                 actions: [
                   IconButton(

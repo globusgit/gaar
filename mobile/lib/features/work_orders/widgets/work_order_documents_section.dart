@@ -132,7 +132,8 @@ class _WorkOrderDocumentsSectionState extends State<WorkOrderDocumentsSection> {
                 title: Text(document['fileName']?.toString() ?? 'Document'),
                 leading: IconButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(Icons.close),
+                  tooltip: 'Back',
+                  icon: const Icon(Icons.arrow_back),
                 ),
                 actions: [
                   IconButton(
@@ -161,7 +162,8 @@ class _WorkOrderDocumentsSectionState extends State<WorkOrderDocumentsSection> {
                 title: Text(document['fileName']?.toString() ?? 'PDF Preview'),
                 leading: IconButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(Icons.close),
+                  tooltip: 'Back',
+                  icon: const Icon(Icons.arrow_back),
                 ),
                 actions: [
                   IconButton(

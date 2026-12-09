@@ -6,6 +6,7 @@ import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/utils/date_utils.dart';
 import 'package:mobile/core/widgets/date_time_picker_text_form_field.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
+import 'package:mobile/core/widgets/full_screen_form_page.dart';
 import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
 
@@ -140,10 +141,9 @@ Future<bool> showRecordForm(
     } catch (_) {}
   }
 
-  final submitted = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => StatefulBuilder(
+  final submitted = await pushFullScreenForm<bool>(
+    context,
+    (dialogContext) => StatefulBuilder(
       builder: (context, refresh) {
         if (loadingOptions) {
           loadingOptions = false;
@@ -210,19 +210,11 @@ Future<bool> showRecordForm(
           });
         }
 
-        final screenSize = MediaQuery.sizeOf(context);
-        return AlertDialog(
-          insetPadding: EdgeInsets.symmetric(
-            horizontal: screenSize.width < 600 ? 12 : 40,
-            vertical: screenSize.height < 700 ? 12 : 24,
-          ),
-          constraints: BoxConstraints(
-            maxWidth: 560,
-            maxHeight: screenSize.height * .94,
-          ),
-          title: Text(title),
+        return FullScreenFormPage(
+          title: title,
+          busy: saving,
           content: SizedBox(
-            width: screenSize.width < 600 ? screenSize.width : 480,
+            width: double.infinity,
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(top: 8),
               child: Form(
@@ -490,9 +482,6 @@ Future<bool> showRecordForm(
               ),
             ),
           ),
-          actionsOverflowDirection: VerticalDirection.down,
-          actionsAlignment: MainAxisAlignment.end,
-          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           actions: [
             TextButton(
               onPressed: saving

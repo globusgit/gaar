@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
+import 'package:mobile/core/widgets/full_screen_form_page.dart';
 import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile/core/theme/app_theme.dart';
@@ -356,16 +357,16 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
       managersOnly: true,
     );
 
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
+    await pushFullScreenForm<void>(
+      context,
+      (dialogContext) => StatefulBuilder(
         builder: (context, refresh) {
           dialogRefresh = refresh;
-          return AlertDialog(
-            title: const Text('New Employee'),
+          return FullScreenFormPage(
+            title: 'New Employee',
+            busy: saving,
             content: SizedBox(
-              width: 480,
+              width: double.infinity,
               child: SingleChildScrollView(
                 child: Form(
                   key: formKey,
@@ -784,14 +785,14 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
           }
         }
 
-        final saved = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => StatefulBuilder(
-            builder: (context, refresh) => AlertDialog(
-              title: const Text('Edit Employee'),
+        final saved = await pushFullScreenForm<bool>(
+          context,
+          (dialogContext) => StatefulBuilder(
+            builder: (context, refresh) => FullScreenFormPage(
+              title: 'Edit Employee',
+              busy: saving,
               content: SizedBox(
-                width: 480,
+                width: double.infinity,
                 child: SingleChildScrollView(
                   child: Form(
                     key: formKey,
