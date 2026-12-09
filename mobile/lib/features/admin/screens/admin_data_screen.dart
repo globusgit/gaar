@@ -6,6 +6,7 @@ import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/record_actions.dart';
+import 'package:mobile/features/admin/screens/edit_user_screen.dart';
 import 'package:provider/provider.dart';
 
 class AdminDataScreen extends StatefulWidget {
@@ -74,6 +75,20 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
       row,
       onEdit: editable
           ? () async {
+              // Users open the full "Update User" page (same fields as web).
+              if (isUser) {
+                final saved = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => EditUserScreen(
+                      userId: id,
+                      name: _title(row),
+                      photo: row['photo']?.toString(),
+                    ),
+                  ),
+                );
+                if (saved == true && mounted) await _load();
+                return;
+              }
               final fields = isUser
                   ? const [
                       RecordField('role', 'Role'),
@@ -166,10 +181,59 @@ class _AdminDataScreenState extends State<AdminDataScreen> {
           : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() => _rows = rows);
+      if (_isUsers) _attachEmployeePhotos();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// The Users API only returns `User.photo`, which is empty for most users
+  /// because employee photos are stored on the Employee record. Look the
+  /// photo up from the matching employee (empId == username), like the
+  /// backend does for the other lists, so every user shows their picture.
+  Future<void> _attachEmployeePhotos() async {
+    try {
+      final api = context.read<ApiClient>();
+      final byEmpId = <String, String>{};
+      final byName = <String, String>{};
+      var page = 1;
+      var totalPages = 1;
+      do {
+        final res = await api.get(
+          '/api/employee',
+          query: {'page': '$page', 'limit': '100'},
+        );
+        final decoded = jsonDecode(res.body);
+        if (decoded is! Map) break;
+        final data = decoded['data'];
+        if (data is List) {
+          for (final e in data.whereType<Map>()) {
+            final photo = e['photo']?.toString().trim() ?? '';
+            if (photo.isEmpty) continue;
+            final empId = e['empId']?.toString().trim() ?? '';
+            final name = (e['name']?.toString() ?? '').trim().toLowerCase();
+            if (empId.isNotEmpty) byEmpId[empId] = photo;
+            if (name.isNotEmpty) byName.putIfAbsent(name, () => photo);
+          }
+        }
+        totalPages = (decoded['totalPages'] as num?)?.toInt() ?? 1;
+        page++;
+      } while (page <= totalPages && page <= 30);
+      if (!mounted) return;
+      setState(() {
+        for (final row in _rows) {
+          final username = row['username']?.toString().trim() ?? '';
+          final ownPhoto = row['photo']?.toString().trim() ?? '';
+          final name = (row['employeeName'] ?? '').toString().trim().toLowerCase();
+          final photo =
+              byEmpId[username] ?? (ownPhoto.isEmpty ? byName[name] : null);
+          if (photo != null && photo.isNotEmpty) row['photo'] = photo;
+        }
+      });
+    } catch (_) {
+      // Photos are optional; the default avatar is used if this fails.
     }
   }
 
