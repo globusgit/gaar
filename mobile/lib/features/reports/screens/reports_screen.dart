@@ -8,6 +8,7 @@ import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/widgets/searchable_dropdown_form_field.dart';
+import 'package:mobile/features/reports/widgets/breakdown_pie_card.dart';
 import 'package:provider/provider.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -245,6 +246,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _limit = 50;
   List<Map<String, dynamic>> _data = [];
   Map<String, dynamic> _summary = {};
+  // Pie chart data (same `breakdown` / `breakdownMeta` the web page uses).
+  List<Map<String, dynamic>> _breakdown = [];
+  Map<String, dynamic>? _breakdownMeta;
+  String _pieMetric = '';
   int _total = 0;
   int _totalPages = 1;
   bool _loading = false;
@@ -370,8 +375,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 .toList()
           : <Map<String, dynamic>>[];
       final rawSummary = decoded['summary'];
+      final rawBreakdown = decoded['breakdown'];
+      final rawBreakdownMeta = decoded['breakdownMeta'];
       if (!mounted || requestId != _requestId) return;
       setState(() {
+        _breakdown = rawBreakdown is List
+            ? rawBreakdown
+                  .whereType<Map>()
+                  .map((row) => Map<String, dynamic>.from(row))
+                  .toList()
+            : <Map<String, dynamic>>[];
+        _breakdownMeta = rawBreakdownMeta is Map
+            ? Map<String, dynamic>.from(rawBreakdownMeta)
+            : null;
         _data = rows;
         _summary = rawSummary is Map
             ? Map<String, dynamic>.from(rawSummary)
@@ -384,6 +400,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
         setState(() {
           _data = [];
           _summary = {};
+          _breakdown = [];
+          _breakdownMeta = null;
           _total = 0;
           _error = error.toString();
         });
@@ -409,6 +427,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       _page = 1;
       _data = [];
       _summary = {};
+      _breakdown = [];
+      _breakdownMeta = null;
+      _pieMetric = '';
       _total = 0;
       _hasRun = false;
       _error = null;
@@ -823,6 +844,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ),
                   );
                 },
+              ),
+            ],
+            if (_breakdownMeta != null) ...[
+              const SizedBox(height: 14),
+              BreakdownPieCard(
+                data: _breakdown,
+                meta: _breakdownMeta!,
+                metricKey: _pieMetric,
+                onMetricChange: (key) => setState(() => _pieMetric = key),
               ),
             ],
             const SizedBox(height: 18),
