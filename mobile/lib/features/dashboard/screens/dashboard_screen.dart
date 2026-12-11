@@ -125,6 +125,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const _BottomNavEntry(1, Icons.description_outlined, 'Tenders'),
       if (privileged || granted.contains('payments'))
         const _BottomNavEntry(2, Icons.payments_outlined, 'Payments'),
+      // Fund Requests tab: only for non-Directors (Directors keep their
+      // existing navigation; they reach it from the overview grid).
+      if (!isDirector && (privileged || granted.contains('fund-request')))
+        const _BottomNavEntry(6, Icons.request_quote_outlined, 'Funds'),
       if (privileged || granted.contains('employees'))
         const _BottomNavEntry(3, Icons.people_outline_rounded, 'Employees'),
       const _BottomNavEntry(4, Icons.settings_outlined, 'Settings'),
@@ -159,6 +163,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ? const EmployeeListScreen()
               : _selectedIndex == 4
               ? const SettingsScreen()
+              : _selectedIndex == 6
+              ? const FundRequestListScreen()
               : _modulePage ?? _buildHome(auth, isDirector),
           bottomNavigationBar: Container(
             decoration: const BoxDecoration(
