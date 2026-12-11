@@ -10,6 +10,7 @@ import 'package:mobile/core/widgets/empty_state.dart';
 import 'package:mobile/core/widgets/dashboard_navigation.dart';
 import 'package:mobile/core/widgets/employee_avatar.dart';
 import 'package:mobile/core/utils/date_utils.dart';
+import 'package:mobile/features/auth/models/auth_models.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/features/dashboard/providers/dashboard_provider.dart';
 import 'package:mobile/features/tenders/screens/tender_list_screen.dart';
@@ -39,6 +40,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
   final Set<int> _visitedTabs = {0};
   Widget? _modulePage;
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _overviewRequested = false;
 
   void _openModule(Widget page) {
     setState(() {
@@ -77,13 +80,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  @override
-  void initState() {
-    super.initState();
+  /// Statistics and recent activity only exist on the Director's overview, so
+  /// they are fetched (once) only when that overview is the home page.
+  void _loadOverviewDataOnce(bool isDirector) {
+    if (!isDirector || _overviewRequested) return;
+    _overviewRequested = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<DashboardProvider>().loadStats();
       context.read<DashboardProvider>().loadActivities();
     });
+  }
+
+  /// Home page (bottom-nav index 0):
+  ///  * Director designation -> the existing statistics overview.
+  ///  * everyone else        -> their task list (still filtered per-user by the
+  ///    server), with the modules reachable from the drawer.
+  Widget _buildHome(AuthProvider auth, bool isDirector) {
+    if (isDirector) return const _OverviewTab();
+    if (!auth.designationResolved) return const PageLoading();
+    return TaskListScreen(
+      onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+    );
   }
 
   @override
@@ -95,8 +113,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             .toSet() ??
         <String>{};
     final privileged = auth.user?.role == 'SYS_ADMIN';
+    final isDirector = auth.user?.isDirector ?? false;
+    _loadOverviewDataOnce(isDirector);
     final navigation = <_BottomNavEntry>[
-      const _BottomNavEntry(0, Icons.grid_view_rounded, 'Overview'),
+      _BottomNavEntry(
+        0,
+        isDirector ? Icons.grid_view_rounded : Icons.task_alt_rounded,
+        isDirector ? 'Overview' : 'Tasks',
+      ),
       if (privileged || granted.contains('tenders'))
         const _BottomNavEntry(1, Icons.description_outlined, 'Tenders'),
       if (privileged || granted.contains('payments'))
@@ -113,9 +137,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (!didPop) _handleBack();
         },
         child: Scaffold(
+          key: _scaffoldKey,
           backgroundColor: AppTheme.background,
+          drawer: !isDirector && auth.designationResolved
+              ? _ModulesDrawer(
+                  items: _buildModuleItems(
+                    _ModuleAccess.fromUser(auth.user),
+                    includeTasks: false,
+                  ),
+                  onSelect: _openModule,
+                )
+              : null,
+          drawerEnableOpenDragGesture: !isDirector && _selectedIndex == 0,
           body: _selectedIndex == 0
-              ? const _OverviewTab()
+              ? _buildHome(auth, isDirector)
               : _selectedIndex == 1
               ? const TenderListScreen()
               : _selectedIndex == 2
@@ -124,7 +159,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ? const EmployeeListScreen()
               : _selectedIndex == 4
               ? const SettingsScreen()
-              : _modulePage ?? const _OverviewTab(),
+              : _modulePage ?? _buildHome(auth, isDirector),
           bottomNavigationBar: Container(
             decoration: const BoxDecoration(
               color: AppTheme.surface,
@@ -178,45 +213,11 @@ class _OverviewTab extends StatelessWidget {
       backgroundColor: AppTheme.background,
       body: Consumer2<DashboardProvider, AuthProvider>(
         builder: (_, dashboard, auth, __) {
-          final moduleNames =
-              auth.user?.modules
-                  .map((m) => m.toLowerCase().replaceAll('_', '-'))
-                  .toSet() ??
-              <String>{};
-          final isSystemAdmin = auth.user?.role == 'SYS_ADMIN';
-          final canTasks =
-              isSystemAdmin ||
-              moduleNames.contains('tasks') ||
-              moduleNames.contains('task');
-          final canTaskDashboard =
-              auth.user?.role == 'DIRECTOR' ||
-              auth.user?.role == 'SYS_ADMIN' ||
-              moduleNames.contains('task-dashboard');
-          final canReports = isSystemAdmin || moduleNames.contains('reports');
-          final allowed = <String>{
-            if (isSystemAdmin) ...[
-              'tenders',
-              'work-orders',
-              'payments',
-              'receivables',
-              'fund-request',
-              'employees',
-              'clients',
-              'users',
-              'organizations',
-              'audit-logs',
-              'system-settings',
-              'master-lists',
-              'ai',
-              'director-dashboard',
-              'organization-settings',
-              'director-dashboard',
-              'tasks',
-              'task-dashboard',
-              'reports',
-            ] else
-              ...moduleNames,
-          };
+          final access = _ModuleAccess.fromUser(auth.user);
+          final canTasks = access.canTasks;
+          final canTaskDashboard = access.canTaskDashboard;
+          final canReports = access.canReports;
+          final allowed = access.allowed;
           return NestedScrollView(
             headerSliverBuilder: (ctx, _) => [
               _buildAppBar(ctx, auth, dashboard),
@@ -605,6 +606,226 @@ class _StatItem {
   );
 }
 
+// ── Module access + list (shared by the Director grid and the drawer) ───────
+class _ModuleAccess {
+  final bool canTasks;
+  final bool canTaskDashboard;
+  final bool canReports;
+  final Set<String> allowed;
+  const _ModuleAccess({
+    required this.canTasks,
+    required this.canTaskDashboard,
+    required this.canReports,
+    required this.allowed,
+  });
+
+  factory _ModuleAccess.fromUser(AuthUser? user) {
+    final moduleNames =
+        user?.modules
+            .map((m) => m.toLowerCase().replaceAll('_', '-'))
+            .toSet() ??
+        <String>{};
+    final isSystemAdmin = user?.role == 'SYS_ADMIN';
+    final canTasks =
+        isSystemAdmin ||
+        moduleNames.contains('tasks') ||
+        moduleNames.contains('task');
+    final canTaskDashboard =
+        user?.role == 'DIRECTOR' ||
+        user?.role == 'SYS_ADMIN' ||
+        moduleNames.contains('task-dashboard');
+    final canReports = isSystemAdmin || moduleNames.contains('reports');
+    final allowed = <String>{
+      if (isSystemAdmin) ...[
+        'tenders',
+        'work-orders',
+        'payments',
+        'receivables',
+        'fund-request',
+        'employees',
+        'clients',
+        'users',
+        'organizations',
+        'audit-logs',
+        'system-settings',
+        'master-lists',
+        'ai',
+        'director-dashboard',
+        'organization-settings',
+        'director-dashboard',
+        'tasks',
+        'task-dashboard',
+        'reports',
+      ] else
+        ...moduleNames,
+    };
+    return _ModuleAccess(
+      canTasks: canTasks,
+      canTaskDashboard: canTaskDashboard,
+      canReports: canReports,
+      allowed: allowed,
+    );
+  }
+}
+
+/// The modules a user may open. [includeTasks] is false for the drawer, because
+/// Tasks is already the home page there.
+List<_ModuleItem> _buildModuleItems(
+  _ModuleAccess access, {
+  bool includeTasks = true,
+}) {
+  final allModules = [
+    _ModuleItem(
+      'Tenders',
+      Icons.description_rounded,
+      AppTheme.tenderColor,
+      const TenderListScreen(),
+      'tenders',
+    ),
+    _ModuleItem(
+      'Work Orders',
+      Icons.work_outline_rounded,
+      AppTheme.workOrderColor,
+      const WorkOrderListScreen(),
+      'work-orders',
+    ),
+    _ModuleItem(
+      'Payments',
+      Icons.payments_rounded,
+      AppTheme.paymentColor,
+      const PaymentListScreen(),
+      'payments',
+    ),
+    _ModuleItem(
+      'Receivables',
+      Icons.account_balance_wallet_rounded,
+      AppTheme.receivableColor,
+      const ReceivableListScreen(),
+      'receivables',
+    ),
+    _ModuleItem(
+      'Fund Requests',
+      Icons.request_quote_rounded,
+      AppTheme.fundReqColor,
+      const FundRequestListScreen(),
+      'fund-request',
+    ),
+    _ModuleItem(
+      'Employees',
+      Icons.people_rounded,
+      AppTheme.employeeColor,
+      const EmployeeListScreen(),
+      'employees',
+    ),
+    _ModuleItem(
+      'Clients',
+      Icons.business_center_rounded,
+      AppTheme.clientColor,
+      const ClientListScreen(),
+      'clients',
+    ),
+    if (access.canTasks && includeTasks)
+      _ModuleItem(
+        'Tasks',
+        Icons.task_alt_rounded,
+        AppTheme.primary,
+        const TaskListScreen(),
+      ),
+    if (access.canTaskDashboard)
+      _ModuleItem(
+        'Task Dashboard',
+        Icons.assignment_ind_rounded,
+        AppTheme.info,
+        const TaskDashboardScreen(),
+      ),
+    if (access.canReports)
+      _ModuleItem(
+        'Reports',
+        Icons.bar_chart_rounded,
+        AppTheme.secondary,
+        const ReportsScreen(),
+      ),
+    if (access.allowed.contains('users'))
+      _ModuleItem(
+        'Users',
+        Icons.manage_accounts_rounded,
+        AppTheme.primary,
+        const AdminDataScreen(title: 'Users', endpoint: '/api/user'),
+        'users',
+      ),
+    if (access.allowed.contains('organizations'))
+      _ModuleItem(
+        'Organizations',
+        Icons.apartment_rounded,
+        AppTheme.teal,
+        const AdminDataScreen(
+          title: 'Organizations',
+          endpoint: '/api/organization',
+        ),
+        'organizations',
+      ),
+    if (access.allowed.contains('audit-logs'))
+      _ModuleItem(
+        'Audit Logs',
+        Icons.history_rounded,
+        AppTheme.info,
+        const AdminDataScreen(
+          title: 'Audit Logs',
+          endpoint: '/api/activity-log',
+        ),
+        'audit-logs',
+      ),
+    if (access.allowed.contains('system-settings'))
+      _ModuleItem(
+        'System Settings',
+        Icons.tune_rounded,
+        AppTheme.secondary,
+        const SystemSettingsScreen(),
+        'system-settings',
+      ),
+    if (access.allowed.contains('master-lists'))
+      _ModuleItem(
+        'Master Lists',
+        Icons.list_alt_rounded,
+        AppTheme.info,
+        const MasterListsScreen(),
+        'master-lists',
+      ),
+    if (access.allowed.contains('organization-settings'))
+      _ModuleItem(
+        'Organization Settings',
+        Icons.apartment_rounded,
+        AppTheme.teal,
+        const OrganizationSettingsScreen(),
+        'organization-settings',
+      ),
+    if (access.allowed.contains('director-dashboard'))
+      _ModuleItem(
+        'Director Dashboard',
+        Icons.insights_rounded,
+        AppTheme.primary,
+        const DirectorDashboardScreen(),
+        'director-dashboard',
+      ),
+    if (access.allowed.contains('ai'))
+      _ModuleItem(
+        'AI Assistant',
+        Icons.auto_awesome_rounded,
+        AppTheme.secondary,
+        const AiAssistantScreen(),
+        'ai',
+      ),
+  ];
+  final modules = allModules
+      .where(
+        (item) =>
+            item.permission == null ||
+            access.allowed.contains(item.permission),
+      )
+      .toList();
+  return modules;
+}
+
 // ── Module Grid ─────────────────────────────────────────────────────────────
 class _ModuleGrid extends StatelessWidget {
   final bool canTasks;
@@ -620,155 +841,14 @@ class _ModuleGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allModules = [
-      _ModuleItem(
-        'Tenders',
-        Icons.description_rounded,
-        AppTheme.tenderColor,
-        const TenderListScreen(),
-        'tenders',
+    final modules = _buildModuleItems(
+      _ModuleAccess(
+        canTasks: canTasks,
+        canTaskDashboard: canTaskDashboard,
+        canReports: canReports,
+        allowed: allowedModules,
       ),
-      _ModuleItem(
-        'Work Orders',
-        Icons.work_outline_rounded,
-        AppTheme.workOrderColor,
-        const WorkOrderListScreen(),
-        'work-orders',
-      ),
-      _ModuleItem(
-        'Payments',
-        Icons.payments_rounded,
-        AppTheme.paymentColor,
-        const PaymentListScreen(),
-        'payments',
-      ),
-      _ModuleItem(
-        'Receivables',
-        Icons.account_balance_wallet_rounded,
-        AppTheme.receivableColor,
-        const ReceivableListScreen(),
-        'receivables',
-      ),
-      _ModuleItem(
-        'Fund Requests',
-        Icons.request_quote_rounded,
-        AppTheme.fundReqColor,
-        const FundRequestListScreen(),
-        'fund-request',
-      ),
-      _ModuleItem(
-        'Employees',
-        Icons.people_rounded,
-        AppTheme.employeeColor,
-        const EmployeeListScreen(),
-        'employees',
-      ),
-      _ModuleItem(
-        'Clients',
-        Icons.business_center_rounded,
-        AppTheme.clientColor,
-        const ClientListScreen(),
-        'clients',
-      ),
-      if (canTasks)
-        _ModuleItem(
-          'Tasks',
-          Icons.task_alt_rounded,
-          AppTheme.primary,
-          const TaskListScreen(),
-        ),
-      if (canTaskDashboard)
-        _ModuleItem(
-          'Task Dashboard',
-          Icons.assignment_ind_rounded,
-          AppTheme.info,
-          const TaskDashboardScreen(),
-        ),
-      if (canReports)
-        _ModuleItem(
-          'Reports',
-          Icons.bar_chart_rounded,
-          AppTheme.secondary,
-          const ReportsScreen(),
-        ),
-      if (allowedModules.contains('users'))
-        _ModuleItem(
-          'Users',
-          Icons.manage_accounts_rounded,
-          AppTheme.primary,
-          const AdminDataScreen(title: 'Users', endpoint: '/api/user'),
-          'users',
-        ),
-      if (allowedModules.contains('organizations'))
-        _ModuleItem(
-          'Organizations',
-          Icons.apartment_rounded,
-          AppTheme.teal,
-          const AdminDataScreen(
-            title: 'Organizations',
-            endpoint: '/api/organization',
-          ),
-          'organizations',
-        ),
-      if (allowedModules.contains('audit-logs'))
-        _ModuleItem(
-          'Audit Logs',
-          Icons.history_rounded,
-          AppTheme.info,
-          const AdminDataScreen(
-            title: 'Audit Logs',
-            endpoint: '/api/activity-log',
-          ),
-          'audit-logs',
-        ),
-      if (allowedModules.contains('system-settings'))
-        _ModuleItem(
-          'System Settings',
-          Icons.tune_rounded,
-          AppTheme.secondary,
-          const SystemSettingsScreen(),
-          'system-settings',
-        ),
-      if (allowedModules.contains('master-lists'))
-        _ModuleItem(
-          'Master Lists',
-          Icons.list_alt_rounded,
-          AppTheme.info,
-          const MasterListsScreen(),
-          'master-lists',
-        ),
-      if (allowedModules.contains('organization-settings'))
-        _ModuleItem(
-          'Organization Settings',
-          Icons.apartment_rounded,
-          AppTheme.teal,
-          const OrganizationSettingsScreen(),
-          'organization-settings',
-        ),
-      if (allowedModules.contains('director-dashboard'))
-        _ModuleItem(
-          'Director Dashboard',
-          Icons.insights_rounded,
-          AppTheme.primary,
-          const DirectorDashboardScreen(),
-          'director-dashboard',
-        ),
-      if (allowedModules.contains('ai'))
-        _ModuleItem(
-          'AI Assistant',
-          Icons.auto_awesome_rounded,
-          AppTheme.secondary,
-          const AiAssistantScreen(),
-          'ai',
-        ),
-    ];
-    final modules = allModules
-        .where(
-          (item) =>
-              item.permission == null ||
-              allowedModules.contains(item.permission),
-        )
-        .toList();
+    );
 
     final columns = MediaQuery.sizeOf(context).width >= 600 ? 3 : 2;
     return GridView.count(
@@ -863,6 +943,188 @@ class _ModuleCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ── Modules Drawer (home for everyone except Directors) ──────────────────────
+// Tasks is the home page, so the other modules live behind the menu button.
+class _ModulesDrawer extends StatelessWidget {
+  final List<_ModuleItem> items;
+  final ValueChanged<Widget> onSelect;
+  const _ModulesDrawer({required this.items, required this.onSelect});
+
+  Future<void> _signOut(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Sign Out'),
+        content: const Text('Are you sure you want to sign out?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.danger,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await context.read<AuthProvider>().logout();
+    if (!context.mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final employeeName = auth.user?.employeeName;
+    final displayName = (employeeName != null && employeeName.isNotEmpty)
+        ? employeeName
+        : (auth.user?.username ?? 'User');
+    final companyName = auth.user?.orgName;
+    return Drawer(
+      backgroundColor: AppTheme.background,
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF083344), Color(0xFF164E63), Color(0xFF134E4A)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              MediaQuery.paddingOf(context).top + 20,
+              20,
+              20,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                EmployeeAvatar(
+                  name: displayName,
+                  photo: auth.user?.photo,
+                  radius: 26,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (companyName != null && companyName.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    companyName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'MODULES',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                  color: AppTheme.textTertiary,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: items.isEmpty
+                ? const Center(
+                    child: Text(
+                      'No other modules available',
+                      style: TextStyle(color: AppTheme.textSecondary),
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    children: [
+                      for (final item in items)
+                        ListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: item.color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(item.icon, color: item.color, size: 22),
+                          ),
+                          title: Text(
+                            item.label,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppTheme.textTertiary,
+                          ),
+                          onTap: () {
+                            Navigator.pop(context); // close the drawer
+                            onSelect(item.page);
+                          },
+                        ),
+                    ],
+                  ),
+          ),
+          const Divider(height: 1),
+          SafeArea(
+            top: false,
+            child: ListTile(
+              leading: const Icon(Icons.logout_rounded, color: AppTheme.danger),
+              title: const Text(
+                'Sign Out',
+                style: TextStyle(
+                  color: AppTheme.danger,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onTap: () => _signOut(context),
+            ),
+          ),
+        ],
       ),
     );
   }

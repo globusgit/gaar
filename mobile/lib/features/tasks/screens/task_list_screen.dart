@@ -17,7 +17,11 @@ import 'package:mobile/core/widgets/record_actions.dart';
 import 'package:provider/provider.dart';
 
 class TaskListScreen extends StatefulWidget {
-  const TaskListScreen({super.key});
+  const TaskListScreen({super.key, this.onMenuPressed});
+
+  /// When set, the screen is acting as the app's home page: the app bar shows a
+  /// menu button (which opens the modules drawer) instead of a back arrow.
+  final VoidCallback? onMenuPressed;
 
   @override
   State<TaskListScreen> createState() => _TaskListScreenState();
@@ -1646,7 +1650,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
-        leading: const DashboardBackButton(color: Colors.white),
+        leading: widget.onMenuPressed != null
+            ? IconButton(
+                tooltip: 'Modules',
+                icon: const Icon(Icons.menu_rounded, color: Colors.white),
+                onPressed: widget.onMenuPressed,
+              )
+            : const DashboardBackButton(color: Colors.white),
         title: const Text('Tasks'),
         backgroundColor: AppTheme.primary,
         actions: [

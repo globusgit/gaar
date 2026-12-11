@@ -23,12 +23,21 @@ class AuthProvider extends ChangeNotifier {
   String? _orgId;
   String? _error;
   bool _loading = false;
+  bool _profileResolved = false;
+  int _profileSeq = 0; // guards against a stale lookup from a previous session
 
   bool get isAuthenticated => _isAuthenticated;
   AuthUser? get user => _user;
   String? get orgId => _orgId;
   String? get error => _error;
   bool get loading => _loading;
+
+  /// True once we know whether the user is a Director: either the designation
+  /// is already stored, or the employee-profile lookup has finished (even if it
+  /// failed). The home screen waits for this so it never flashes the wrong
+  /// layout.
+  bool get designationResolved =>
+      _profileResolved || _user?.designation != null || _user?.role == 'DIRECTOR';
 
   Future<bool> login(String username, String password) async {
     _setLoading(true);
@@ -49,6 +58,7 @@ class AuthProvider extends ChangeNotifier {
       _user = AuthUser.fromJson(loginResp.user);
       _orgId = loginResp.orgId;
       _isAuthenticated = true;
+      _profileResolved = false;
       notifyListeners();
       unawaited(_loadEmployeeProfile());
       return true;
@@ -83,6 +93,7 @@ class AuthProvider extends ChangeNotifier {
       _user = AuthUser.fromJson(user);
       _orgId = orgId;
       _isAuthenticated = true;
+      _profileResolved = false;
       notifyListeners();
       unawaited(_loadEmployeeProfile());
       return true;
@@ -101,13 +112,28 @@ class AuthProvider extends ChangeNotifier {
     _user = null;
     _orgId = null;
     _isAuthenticated = false;
+    _profileResolved = false;
+    _profileSeq++;
     _clearError();
     notifyListeners();
   }
 
   Future<void> _loadEmployeeProfile() async {
+    final seq = ++_profileSeq;
     final current = _user;
-    if (current == null || current.username.isEmpty) return;
+    if (current == null || current.username.isEmpty) {
+      _profileResolved = true;
+      notifyListeners();
+      return;
+    }
+    // Never leave the home page on a spinner because of a slow network: after a
+    // few seconds treat the designation as resolved. If the profile arrives
+    // later it still updates the user (and the home page) as normal.
+    Timer(const Duration(seconds: 8), () {
+      if (seq != _profileSeq || _profileResolved) return;
+      _profileResolved = true;
+      notifyListeners();
+    });
     try {
       final response = await _client.get(
         '/api/employee/profile',
@@ -117,18 +143,23 @@ class AuthProvider extends ChangeNotifier {
       final profile = decoded is Map && decoded['data'] is Map
           ? Map<String, dynamic>.from(decoded['data'] as Map)
           : null;
-      if (profile == null) return;
+      if (profile == null || seq != _profileSeq) return;
       final hydrated = AuthUser.fromJson({
         ...current.toJson(),
         'employeeName': profile['name'] ?? current.employeeName,
         'photo': profile['photo'] ?? current.photo,
         'orgName': profile['orgName'] ?? current.orgName,
+        'designation': profile['designation']?.toString() ?? '',
       });
       _user = hydrated;
       await _storage.saveUser(hydrated.toJson());
-      notifyListeners();
     } catch (_) {
       // Keep the locally stored login profile if profile lookup is unavailable.
+    } finally {
+      if (seq == _profileSeq) {
+        _profileResolved = true;
+        notifyListeners();
+      }
     }
   }
 

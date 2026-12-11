@@ -37,6 +37,11 @@ class AuthUser {
   final String? photo;
   final List<String> modules;
 
+  /// Employee designation (e.g. "Director"). `null` means it has not been
+  /// loaded yet; the login response does not carry it, so it is filled in from
+  /// the employee profile after sign-in.
+  final String? designation;
+
   AuthUser({
     required this.id,
     required this.username,
@@ -48,7 +53,14 @@ class AuthUser {
     this.phone,
     this.photo,
     this.modules = const [],
+    this.designation,
   });
+
+  /// Same rule as the web app: a Director is someone whose designation is
+  /// "Director" (or whose role is DIRECTOR).
+  bool get isDirector =>
+      role == 'DIRECTOR' ||
+      (designation ?? '').trim().toLowerCase() == 'director';
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
@@ -64,6 +76,7 @@ class AuthUser {
       photo: json['photo']?.toString(),
       modules:
           (json['modules'] as List?)?.whereType<String>().toList() ?? const [],
+      designation: json['designation']?.toString(),
     );
   }
 
@@ -78,5 +91,6 @@ class AuthUser {
     'phone': phone,
     'photo': photo,
     'modules': modules,
+    'designation': designation,
   };
 }
