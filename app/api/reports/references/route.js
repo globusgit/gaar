@@ -7,6 +7,8 @@ import ReceivableInfo from "@/models/ReceivableInfo";
 import FundRequest from "@/models/FundRequest";
 import Task from "@/models/Task";
 import Employee from "@/models/Employee";
+import Client from "@/models/Client";
+import Vendor from "@/models/Vendor";
 import { requireAuth } from "@/lib/apiGuard";
 
 // Upper limit so the dropdown never ships an unbounded list
@@ -23,11 +25,25 @@ const uniqueSorted = (arr) =>
 
 const toOptions = (values) => uniqueSorted(cleanStrings(values)).slice(0, MAX_OPTIONS).map((v) => ({ value: v, label: v }));
 
+// Person / party names: full list, unique ignoring letter case and extra spaces, sorted A-Z
+const uniqueNames = (values) => {
+  const byKey = new Map();
+  for (const value of cleanStrings(values)) {
+    const name = value.replace(/\s+/g, " ");
+    const key = name.toLowerCase();
+    if (!byKey.has(key)) byKey.set(key, name);
+  }
+  return uniqueSorted(Array.from(byKey.values()));
+};
+
 /**
  * GET /api/reports/references?module=<tenders|work-orders|payments|receivables|fund-requests|tasks|employees>
  * Returns { label, options: [{ value, label }] } - the list of reference numbers
  * (Tender No, WO No, Request No, FR No, Task ID, Emp ID ...) for the module, used by
  * the searchable dropdown on the Reports page.
+ * For fund-requests it also returns requestedByOptions (all employees) and
+ * paymentToOptions (all employees, clients and vendors), read live from the database.
+ * Names already stored on fund requests are included as well.
  */
 export async function GET(req) {
   const token = await requireAuth(req);
@@ -41,6 +57,8 @@ export async function GET(req) {
 
     let label = "";
     let options = [];
+    // Extra dropdown lists that only some modules provide
+    let extra = {};
 
     if (moduleName === "tenders") {
       label = "Tender No";
@@ -62,7 +80,19 @@ export async function GET(req) {
       options = toOptions([...woNos, ...tenderNos]);
     } else if (moduleName === "fund-requests") {
       label = "FR No";
-      options = toOptions(await FundRequest.distinct("frNo", { orgId }));
+      const [frNos, requestedByNames, paymentToNames, employeeNames, clientNames, vendorNames] = await Promise.all([
+        FundRequest.distinct("frNo", { orgId }),
+        FundRequest.distinct("requestedBy", { orgId }),
+        FundRequest.distinct("paymentTo", { orgId }),
+        Employee.distinct("name", { orgId }),
+        Client.distinct("client", { orgId }),
+        Vendor.distinct("name", { orgId }),
+      ]);
+      options = toOptions(frNos);
+      extra = {
+        requestedByOptions: uniqueNames([...employeeNames, ...requestedByNames]),
+        paymentToOptions: uniqueNames([...employeeNames, ...clientNames, ...vendorNames, ...paymentToNames]),
+      };
     } else if (moduleName === "tasks") {
       label = "Task ID";
       options = toOptions(await Task.distinct("taskId", { orgId }));
@@ -84,7 +114,7 @@ export async function GET(req) {
       return NextResponse.json({ message: "Unsupported module" }, { status: 400 });
     }
 
-    return NextResponse.json({ module: moduleName, label, options });
+    return NextResponse.json({ module: moduleName, label, options, ...extra });
   } catch (err) {
     console.error("Reports references error:", err);
     return NextResponse.json({ message: "Something went wrong!" }, { status: 500 });

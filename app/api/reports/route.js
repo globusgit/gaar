@@ -17,6 +17,12 @@ const escapeRegex = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // The dropdown lists trimmed values, so a stored value such as " WO-1 " must still match.
 const refMatch = (v) => ({ $regex: `^\\s*${escapeRegex(v)}\\s*$`, $options: "i" });
 
+// Like refMatch, but for names: also tolerates repeated spaces between words
+const nameMatch = (v) => ({
+  $regex: `^\\s*${String(v).trim().split(/\s+/).map(escapeRegex).join("\\s+")}\\s*$`,
+  $options: "i",
+});
+
 /**
  * Build a date filter for the given field, period, or custom range.
  * period: "weekly" | "monthly" | "custom"
@@ -398,6 +404,10 @@ export async function GET(req) {
       if (verticalFilter) query.vertical = verticalFilter;
       if (subVerticalFilter) query.subVertical = subVerticalFilter;
       if (refNoFilter) query.frNo = refMatch(refNoFilter);
+      const requestedByFilter = (searchParams.get("requestedBy") || "").trim();
+      const paymentToFilter = (searchParams.get("paymentTo") || "").trim();
+      if (requestedByFilter) query.requestedBy = nameMatch(requestedByFilter);
+      if (paymentToFilter) query.paymentTo = nameMatch(paymentToFilter);
 
       [data, total] = await Promise.all([
         FundRequest.find(query)

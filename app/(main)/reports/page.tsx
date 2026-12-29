@@ -133,6 +133,10 @@ const MODULES: ModuleConfig[] = [
   },
 ];
 
+// Same height / look as the other filter fields; long names are cut with "..."
+const PERSON_SELECT_CLASS =
+  "min-w-0 [&_button]:relative [&_button]:block [&_button]:h-10 [&_button]:w-full [&_button]:overflow-hidden [&_button]:text-ellipsis [&_button]:whitespace-nowrap [&_button]:rounded-lg [&_button]:border-slate-300 [&_button]:bg-white [&_button]:py-0 [&_button]:pl-3 [&_button]:pr-9 [&_button]:text-left [&_button]:text-sm [&_button]:font-medium [&_button]:text-slate-800 [&_button]:shadow-sm [&_button_svg]:absolute [&_button_svg]:right-3 [&_button_svg]:top-1/2 [&_button_svg]:-translate-y-1/2";
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmt(n: number) {
@@ -651,6 +655,14 @@ export default function ReportsPage() {
   const [refNo, setRefNo] = useState(""); // selected, applied on Search
   const [appliedRefNo, setAppliedRefNo] = useState("");
 
+  // Fund Requests only: searchable "Requested By" and "Payment To" dropdowns
+  const [requestedByOptions, setRequestedByOptions] = useState<string[]>([]);
+  const [paymentToOptions, setPaymentToOptions] = useState<string[]>([]);
+  const [requestedBy, setRequestedBy] = useState("");
+  const [paymentTo, setPaymentTo] = useState("");
+  const [appliedRequestedBy, setAppliedRequestedBy] = useState("");
+  const [appliedPaymentTo, setAppliedPaymentTo] = useState("");
+
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [loading, setLoading] = useState(false);
@@ -718,6 +730,8 @@ export default function ReportsPage() {
     setRefNo("");
     setRefOptions([]);
     setRefLabel("");
+    setRequestedByOptions([]);
+    setPaymentToOptions([]);
     if (!orgId || !selectedModule) return;
     const ctrl = new AbortController();
     setRefLoading(true);
@@ -730,6 +744,8 @@ export default function ReportsPage() {
         const json = await res.json();
         setRefLabel(json?.label || "");
         setRefOptions(Array.isArray(json?.options) ? json.options : []);
+        setRequestedByOptions(Array.isArray(json?.requestedByOptions) ? json.requestedByOptions : []);
+        setPaymentToOptions(Array.isArray(json?.paymentToOptions) ? json.paymentToOptions : []);
       } catch (err) {
         if ((err as Error)?.name !== "AbortError") console.error("Failed to load reference list", err);
       } finally {
@@ -738,6 +754,26 @@ export default function ReportsPage() {
     })();
     return () => ctrl.abort();
   }, [orgId, selectedModule]);
+
+  // ── Re-read the name lists so newly added employees / clients / vendors show up ──
+  // Runs when a name dropdown is clicked and when the user comes back to this tab.
+  const refreshNameOptions = useCallback(async () => {
+    if (!orgId || selectedModule !== "fund-requests") return;
+    try {
+      const res = await fetch("/api/reports/references?module=fund-requests", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (Array.isArray(json?.requestedByOptions)) setRequestedByOptions(json.requestedByOptions);
+      if (Array.isArray(json?.paymentToOptions)) setPaymentToOptions(json.paymentToOptions);
+    } catch (err) {
+      console.error("Failed to refresh name lists", err);
+    }
+  }, [orgId, selectedModule]);
+
+  useEffect(() => {
+    window.addEventListener("focus", refreshNameOptions);
+    return () => window.removeEventListener("focus", refreshNameOptions);
+  }, [refreshNameOptions]);
 
   const fetchReport = useCallback(async () => {
     if (!orgId || !hasSearched || !activeModule) return;
@@ -763,6 +799,10 @@ export default function ReportsPage() {
       if (woNoFilter) params.set("woNo", woNoFilter);
       if (tenderNoFilter) params.set("tenderNo", tenderNoFilter);
       if (appliedRefNo) params.set("refNo", appliedRefNo);
+      if (activeModule === "fund-requests") {
+        if (appliedRequestedBy) params.set("requestedBy", appliedRequestedBy);
+        if (appliedPaymentTo) params.set("paymentTo", appliedPaymentTo);
+      }
 
       const res = await fetch(`/api/reports?${params.toString()}`, {
         signal: ctrl.signal,
@@ -800,6 +840,8 @@ export default function ReportsPage() {
     woNoFilter,
     tenderNoFilter,
     appliedRefNo,
+    appliedRequestedBy,
+    appliedPaymentTo,
   ]);
 
   useEffect(() => {
@@ -826,6 +868,10 @@ export default function ReportsPage() {
     setTenderNoFilter("");
     setRefNo("");
     setAppliedRefNo("");
+    setRequestedBy("");
+    setPaymentTo("");
+    setAppliedRequestedBy("");
+    setAppliedPaymentTo("");
     setSearch("");
     setPage(1);
     setData([]);
@@ -848,6 +894,8 @@ export default function ReportsPage() {
     setAppliedVertical(vertical);
     setAppliedSubVertical(subVertical);
     setAppliedRefNo(refNo);
+    setAppliedRequestedBy(requestedBy);
+    setAppliedPaymentTo(paymentTo);
     setPage(1);
     setSearch("");
     setStatusFilter("");
@@ -865,7 +913,7 @@ export default function ReportsPage() {
     if (!refNo && period === "custom" && (!startDate || !endDate)) return;
     handleSearch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orgId, selectedModule, period, startDate, endDate, vertical, subVertical, refNo]);
+  }, [orgId, selectedModule, period, startDate, endDate, vertical, subVertical, refNo, requestedBy, paymentTo]);
 
   const summaryCards = activeModule ? getSummaryCards(activeModule, summary) : [];
 
@@ -1012,6 +1060,38 @@ export default function ReportsPage() {
                 />
               </div>
             </div>
+          )}
+
+          {/* Requested By / Payment To (Fund Requests only) */}
+          {selectedModule === "fund-requests" && (
+            <>
+              <div className="flex flex-col gap-1.5 w-[220px]">
+                <Label className="text-xs font-semibold text-slate-700">Requested By</Label>
+                <div title={requestedBy || undefined} className={PERSON_SELECT_CLASS} onClick={refreshNameOptions}>
+                  <SearchableSelect
+                    options={requestedByOptions}
+                    value={requestedBy}
+                    allLabel="-- All --"
+                    placeholder={refLoading ? "Loading..." : "Select Requested By..."}
+                    disabled={refLoading}
+                    onChange={setRequestedBy}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 w-[220px]">
+                <Label className="text-xs font-semibold text-slate-700">Payment To</Label>
+                <div title={paymentTo || undefined} className={PERSON_SELECT_CLASS} onClick={refreshNameOptions}>
+                  <SearchableSelect
+                    options={paymentToOptions}
+                    value={paymentTo}
+                    allLabel="-- All --"
+                    placeholder={refLoading ? "Loading..." : "Select Payment To..."}
+                    disabled={refLoading}
+                    onChange={setPaymentTo}
+                  />
+                </div>
+              </div>
+            </>
           )}
 
           {/* Custom Date Range (displays when custom date is selected) */}
